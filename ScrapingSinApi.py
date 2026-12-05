@@ -1,0 +1,190 @@
+import re
+from html.parser import HTMLParser
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+
+
+class _PlaylistHTMLParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.tracks = []
+        self.cover_url = None
+        self._track = None
+        self._capture = None
+        self._inside_explicit_tag = False
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        test_id = attributes.get("data-testid", "")
+
+        if tag == "img" and self.cover_url is None:
+            self.cover_url = attributes.get("src")
+
+        if tag == "li" and re.fullmatch(r"tracklist-row-\d+", test_id):
+            self._track = {"name": "", "artist": "", "duration_str": ""}
+
+        if self._track is None:
+            return
+
+        if tag == "span" and test_id == "tag":
+            self._inside_explicit_tag = True
+        elif tag == "h3":
+            self._capture = "name"
+        elif tag == "h4":
+            self._capture = "artist"
+        elif tag == "div" and test_id == "duration-cell":
+            self._capture = "duration_str"
+
+    def handle_endtag(self, tag):
+        if tag == "span" and self._inside_explicit_tag:
+            self._inside_explicit_tag = False
+        elif tag in ("h3", "h4"):
+            self._capture = None
+        elif tag == "div" and self._capture == "duration_str":
+            self._capture = None
+        elif tag == "li" and self._track is not None:
+            name = self._track["name"].strip()
+            artist = self._track["artist"].strip()
+            duration_str = self._track["duration_str"].strip()
+            duration_ms = _duration_to_milliseconds(duration_str)
+            if name and artist and duration_ms is not None:
+                self._track["duration_ms"] = duration_ms
+                self.tracks.append(self._track)
+            self._track = None
+            self._capture = None
+            self._inside_explicit_tag = False
+
+    def handle_data(self, data):
+        if (
+            self._track is not None
+            and self._capture is not None
+            and not self._inside_explicit_tag
+        ):
+            self._track[self._capture] += data
+
+
+def _duration_to_milliseconds(duration):
+    parts = duration.split(":")
+    if not parts or any(not part.isdigit() for part in parts):
+        return None
+
+    seconds = 0
+    for part in parts:
+        seconds = seconds * 60 + int(part)
+    return seconds * 1000
+
+
+class ScrapingSinApi:
+    MAX_PLAYLIST_TRACKS = 100
+    USER_AGENT = (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+    )
+
+    @staticmethod
+    def spotify_resource_from_url(url):
+        spotify_uri = re.fullmatch(
+            r"spotify:(playlist|album|track):([A-Za-z0-9]+)",
+            url.strip().split("?", 1)[0],
+            re.IGNORECASE,
+        )
+        if spotify_uri:
+            return spotify_uri.group(1).lower(), spotify_uri.group(2)
+
+        parsed_url = urlparse(url)
+        if parsed_url.netloc.lower() not in {
+            "open.spotify.com",
+            "www.spotify.com",
+        }:
+            return None, None
+
+        match = re.match(
+            r"^/(?:intl-[a-z]{2}(?:-[A-Z]{2})?/)?"
+            r"(playlist|album|track)/([A-Za-z0-9]+)(?:/|$)",
+            parsed_url.path,
+            re.IGNORECASE,
+        )
+        if not match:
+            return None, None
+        return match.group(1), match.group(2)
+
+    @classmethod
+    def playlist_id_from_url(cls, url):
+        resource_type, resource_id = cls.spotify_resource_from_url(url)
+        return resource_id if resource_type == "playlist" else None
+
+    @classmethod
+    def supports_url(cls, url):
+        resource_type, _ = cls.spotify_resource_from_url(url)
+        return resource_type in ("playlist", "album")
+
+    def search_songs(self, url):
+        resource_type, resource_id = self.spotify_resource_from_url(url)
+        if resource_type not in ("playlist", "album"):
+            raise ValueError(
+                "El modo sin API solo admite enlaces públicos a playlists o "
+                "álbumes de Spotify."
+            )
+
+        embed_url = (
+            f"https://open.spotify.com/embed/{resource_type}/{resource_id}"
+        )
+        request = Request(
+            embed_url,
+            headers={
+                "User-Agent": self.USER_AGENT,
+                "Accept": "text/html",
+                "Accept-Language": "es,en;q=0.8",
+            },
+        )
+
+        try:
+            with urlopen(request, timeout=20) as response:
+                html = response.read().decode("utf-8", errors="replace")
+        except HTTPError as error:
+            raise RuntimeError(
+                f"Spotify respondió con HTTP {error.code} al leer el recurso."
+            ) from error
+        except URLError as error:
+            raise RuntimeError(
+                f"No se pudo conectar con la página pública de Spotify: {error.reason}"
+            ) from error
+
+        parser = _PlaylistHTMLParser()
+        parser.feed(html)
+        parser.close()
+
+        if not parser.tracks:
+            raise RuntimeError(
+                "Spotify no mostró canciones. El recurso puede ser privado, "
+                "estar vacío o haber cambiado el formato de su página."
+            )
+
+        spotify_url = f"https://open.spotify.com/{resource_type}/{resource_id}"
+        metadata_source = f"spotify_public_{resource_type}"
+        tracks = (
+            parser.tracks[: self.MAX_PLAYLIST_TRACKS]
+            if resource_type == "playlist"
+            else parser.tracks
+        )
+        songs = []
+        for track in tracks:
+            duration_seconds = track["duration_ms"] // 1000
+            minutes, seconds = divmod(duration_seconds, 60)
+            songs.append(
+                {
+                    "name": track["name"],
+                    "artist": track["artist"],
+                    "url": spotify_url,
+                    "album": "Desconocido",
+                    "duration_ms": track["duration_ms"],
+                    "duration_str": f"{minutes}:{seconds:02d}",
+                    "year": "Desconocido",
+                    "cover_url": (
+                        parser.cover_url if resource_type == "album" else None
+                    ),
+                    "metadata_source": metadata_source,
+                }
+            )
+        return songs

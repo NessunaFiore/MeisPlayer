@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+.covers_cache/
+.cache/
+build/
+dist/
+Output/
+
+config.json
+error_debug.txt
+ultima_busqueda.json
+.cache
+
+instalador.iss
+
