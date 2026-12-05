@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from Conf_idioma.idioma_manager import tr
 from Downloader import (
     MODO_API,
     MODO_SIN_API,
@@ -33,7 +34,7 @@ class ConfigApp(QDialog):
         self.on_cancel_callback = on_cancel_callback
         self._saved = False
 
-        self.setWindowTitle("Configuración inicial - Mei's Player")
+        self.setWindowTitle(tr("config_titulo"))
         icon_path = resource_path(os.path.join("recursos", "imagenes", "Mei.ico"))
         if os.path.exists(icon_path):
             self.setWindowIcon(QIcon(icon_path))
@@ -43,23 +44,19 @@ class ConfigApp(QDialog):
         layout.setContentsMargins(26, 22, 26, 22)
         layout.setSpacing(12)
 
-        title = QLabel("¡Bienvenido a Mei's Player!")
+        title = QLabel(tr("config_bienvenida"))
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setStyleSheet("font-size: 16pt; font-weight: 700;")
         layout.addWidget(title)
 
-        description = QLabel(
-            "El Modo con API requiere tus llaves y permite leer playlists "
-            "completas. El Modo sin API no las necesita; lee playlists públicas "
-            "de hasta 100 canciones y álbumes públicos."
-        )
+        description = QLabel(tr("config_descripcion"))
         description.setAlignment(Qt.AlignmentFlag.AlignCenter)
         description.setWordWrap(True)
         layout.addWidget(description)
 
         self.mode_combo = QComboBox()
-        self.mode_combo.addItem("Modo con API", MODO_API)
-        self.mode_combo.addItem("Modo sin API", MODO_SIN_API)
+        self.mode_combo.addItem(tr("config_modo_api"), MODO_API)
+        self.mode_combo.addItem(tr("config_modo_sin_api"), MODO_SIN_API)
         self.mode_combo.setFixedHeight(32)
         try:
             current_mode = obtener_modo_spotify()
@@ -69,12 +66,10 @@ class ConfigApp(QDialog):
             max(0, self.mode_combo.findData(current_mode))
         )
         self.mode_combo.currentIndexChanged.connect(self._actualizar_campos_api)
-        layout.addWidget(QLabel("Modo de lectura de Spotify:"))
+        layout.addWidget(QLabel(tr("config_modo_label")))
         layout.addWidget(self.mode_combo)
 
-        self.api_description = QLabel(
-            "El Modo con API requiere tus credenciales de Spotify."
-        )
+        self.api_description = QLabel(tr("config_api_descripcion_api"))
         self.api_description.setWordWrap(True)
         self.api_description.setFixedHeight(44)
         layout.addWidget(self.api_description)
@@ -83,14 +78,14 @@ class ConfigApp(QDialog):
         self.entry_id = QLineEdit()
         self.entry_secret = QLineEdit()
         self.entry_secret.setEchoMode(QLineEdit.EchoMode.Password)
-        form.addRow("Client ID:", self.entry_id)
-        form.addRow("Client Secret:", self.entry_secret)
+        form.addRow(tr("config_client_id"), self.entry_id)
+        form.addRow(tr("config_client_secret"), self.entry_secret)
         layout.addLayout(form)
 
         buttons = QHBoxLayout()
-        tutorial_button = QPushButton("Ver tutorial")
+        tutorial_button = QPushButton(tr("config_ver_tutorial"))
         tutorial_button.clicked.connect(self.mostrar_tutorial)
-        save_button = QPushButton("Guardar y continuar")
+        save_button = QPushButton(tr("config_guardar"))
         save_button.clicked.connect(self.guardar_config)
         buttons.addWidget(tutorial_button)
         buttons.addWidget(save_button)
@@ -103,12 +98,9 @@ class ConfigApp(QDialog):
         self.entry_id.setEnabled(usa_api)
         self.entry_secret.setEnabled(usa_api)
         self.api_description.setText(
-            "El Modo con API requiere tus credenciales de Spotify."
+            tr("config_api_descripcion_api")
             if usa_api
-            else (
-                "El Modo sin API admite playlists públicas de hasta 100 "
-                "canciones y álbumes públicos; algunas carátulas pueden fallar."
-            )
+            else tr("config_api_descripcion_sin_api")
         )
 
     def _centrar(self):
@@ -120,7 +112,7 @@ class ConfigApp(QDialog):
 
     def mostrar_tutorial(self):
         tutorial = QDialog(self)
-        tutorial.setWindowTitle("Tutorial: Cómo obtener tus API Keys")
+        tutorial.setWindowTitle(tr("tutorial_titulo"))
         tutorial.setWindowIcon(self.windowIcon())
         tutorial.resize(800, 600)
 
@@ -131,47 +123,34 @@ class ConfigApp(QDialog):
         content_layout = QVBoxLayout(content)
         content_layout.setContentsMargins(20, 12, 20, 12)
 
-        modes_title = QLabel("Diferencia entre los modos")
+        modes_title = QLabel(tr("tutorial_modos_titulo"))
         modes_title.setStyleSheet("font-size: 13pt; font-weight: 700;")
         content_layout.addWidget(modes_title)
-        modes_text = QLabel(
-            "Modo con API: requiere tus llaves y permite leer playlists "
-            "completas.\n"
-            "Modo sin API: no requiere llaves; admite playlists públicas de "
-            "hasta 100 canciones y álbumes públicos. Algunas carátulas pueden "
-            "fallar al descargarse."
-        )
+        modes_text = QLabel(tr("tutorial_modos_texto"))
         modes_text.setWordWrap(True)
         content_layout.addWidget(modes_text)
 
-        disclaimer_title = QLabel("Antes de comenzar")
+        disclaimer_title = QLabel(tr("tutorial_antes_titulo"))
         disclaimer_title.setStyleSheet("font-size: 12pt; font-weight: 700;")
         content_layout.addWidget(disclaimer_title)
-        disclaimer = QLabel(
-            "Este tutorial solo es necesario si elegiste Modo con API. Si "
-            "elegiste Modo sin API, no necesitas API Keys: cierra este tutorial "
-            "y pulsa «Guardar y continuar»."
-        )
+        disclaimer = QLabel(tr("tutorial_antes_texto"))
         disclaimer.setWordWrap(True)
         content_layout.addWidget(disclaimer)
 
         pasos = [
             (
-                "1. Ve al Spotify Developer Dashboard",
-                "Inicia sesión con tu cuenta de Spotify y haz clic en 'Create app'.",
+                tr("tutorial_paso1_titulo"),
+                tr("tutorial_paso1_texto"),
                 "tutorial_1.jpg",
             ),
             (
-                "2. Configura tu app",
-                "Llena los datos. En 'Redirect URIs' coloca exactamente: "
-                "http://127.0.0.1:8080/callback\nHaz clic en 'Save' y luego "
-                "copia tu Client ID y Client Secret.",
+                tr("tutorial_paso2_titulo"),
+                tr("tutorial_paso2_texto"),
                 "tutorial_2.jpg",
             ),
             (
-                "3. Pega tus llaves aquí",
-                "Vuelve a esta ventana y pega el Client ID y el Client Secret "
-                "en los recuadros correspondientes.",
+                tr("tutorial_paso3_titulo"),
+                tr("tutorial_paso3_texto"),
                 "tutorial_3.jpg",
             ),
         ]
@@ -184,7 +163,7 @@ class ConfigApp(QDialog):
                 link_label = QLabel(
                     text
                     + ' <a href="https://developer.spotify.com/dashboard">'
-                    "Spotify Developer Dashboard</a>"
+                    f'{tr("tutorial_paso1_link")}</a>'
                 )
                 link_label.setOpenExternalLinks(True)
                 link_label.setWordWrap(True)
@@ -199,7 +178,9 @@ class ConfigApp(QDialog):
             )
             image = QPixmap(image_path)
             if image.isNull():
-                image_label = QLabel(f"[Imagen no encontrada: {image_name}]")
+                image_label = QLabel(
+                    tr("tutorial_imagen_no_encontrada", nombre=image_name)
+                )
                 image_label.setStyleSheet("color: #E53935;")
             else:
                 image_label = QLabel()
@@ -216,7 +197,7 @@ class ConfigApp(QDialog):
 
         scroll.setWidget(content)
         layout.addWidget(scroll)
-        close_button = QPushButton("Cerrar tutorial")
+        close_button = QPushButton(tr("tutorial_cerrar"))
         close_button.clicked.connect(tutorial.accept)
         layout.addWidget(close_button, alignment=Qt.AlignmentFlag.AlignLeft)
         tutorial.exec()
@@ -228,8 +209,8 @@ class ConfigApp(QDialog):
         if mode == MODO_API and (not client_id or not client_secret):
             QMessageBox.warning(
                 self,
-                "Campos vacíos",
-                "Por favor, introduce ambas llaves.",
+                tr("config_campos_vacios_titulo"),
+                tr("config_campos_vacios_msg"),
             )
             return
 
@@ -257,20 +238,18 @@ class ConfigApp(QDialog):
         except (OSError, ValueError) as error:
             QMessageBox.critical(
                 self,
-                "Error",
-                f"No se pudo guardar la configuración: {error}",
+                tr("config_error_titulo"),
+                tr("config_error_guardar", error=error),
             )
             return
 
         self._saved = True
         QMessageBox.information(
             self,
-            "Configuración guardada",
-            (
-                "Las llaves y el modo de Spotify se guardaron correctamente."
-                if mode == MODO_API
-                else "El modo de lectura sin API se guardó correctamente."
-            ),
+            tr("config_guardado_titulo"),
+            tr("config_guardado_msg_api")
+            if mode == MODO_API
+            else tr("config_guardado_msg_sin_api"),
         )
         self.on_save_callback()
         self.accept()

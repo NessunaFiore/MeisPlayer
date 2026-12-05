@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from Conf_idioma.idioma_manager import tr, obtener_idioma
 from ui.styles import (
     FUENTE_MINECRAFT,
     FUENTE_WINDOWS,
@@ -54,6 +55,7 @@ class _FoxyOverlay(QLabel):
 class ConfiguracionPage(QWidget):
     cambiar_api_solicitado = Signal()
     modo_spotify_solicitado = Signal(str)
+    idioma_solicitado = Signal(str)
 
     def __init__(self, parent=None, theme_id=None, spotify_mode=MODO_API):
         super().__init__(parent)
@@ -61,26 +63,37 @@ class ConfiguracionPage(QWidget):
         layout.setContentsMargins(30, 30, 30, 30)
         layout.setSpacing(12)
 
-        title = QLabel("Configuración")
+        title = QLabel(tr("configuracion_titulo"))
         title.setStyleSheet(
             f"font-size: 20pt; font-weight: 700; color: {THEME_DARK['accent']};"
         )
         layout.addWidget(title)
 
-        description = QLabel(
-            "El Modo con API requiere llaves y permite leer playlists completas. "
-            "El Modo sin API no las necesita; admite playlists públicas de hasta "
-            "100 canciones y álbumes públicos, aunque algunas carátulas pueden "
-            "fallar."
-        )
+        description = QLabel(tr("configuracion_descripcion"))
         description.setWordWrap(True)
         layout.addWidget(description)
 
-        mode_label = QLabel("Modo de lectura de Spotify:")
+        language_label = QLabel(tr("configuracion_idioma_label"))
+        layout.addWidget(language_label)
+        self.language_combo = QComboBox()
+        self.language_combo.addItem(tr("configuracion_idioma_esp"), "esp")
+        self.language_combo.addItem(tr("configuracion_idioma_eng"), "eng")
+        self.language_combo.addItem(tr("configuracion_idioma_prt"), "prt")
+        self.language_combo.addItem(tr("configuracion_idioma_itl"), "itl")
+        self.language_combo.setFixedHeight(32)
+        self.language_combo.setFixedWidth(320)
+        current_lang = obtener_idioma()
+        idx = self.language_combo.findData(current_lang)
+        if idx >= 0:
+            self.language_combo.setCurrentIndex(idx)
+        self.language_combo.currentIndexChanged.connect(self._solicitar_cambio_idioma)
+        layout.addWidget(self.language_combo)
+
+        mode_label = QLabel(tr("configuracion_modo_label"))
         layout.addWidget(mode_label)
         self.mode_combo = QComboBox()
-        self.mode_combo.addItem("Modo con API", MODO_API)
-        self.mode_combo.addItem("Modo sin API", MODO_SIN_API)
+        self.mode_combo.addItem(tr("config_modo_api"), MODO_API)
+        self.mode_combo.addItem(tr("config_modo_sin_api"), MODO_SIN_API)
         self.mode_combo.setFixedHeight(32)
         self.mode_combo.setFixedWidth(320)
         self.set_spotify_mode(spotify_mode)
@@ -88,7 +101,7 @@ class ConfiguracionPage(QWidget):
 
         self.font_combo = None
         if theme_id in ("tema1", "tema2"):
-            layout.addWidget(QLabel("Fuente de la aplicación:"))
+            layout.addWidget(QLabel(tr("configuracion_fuente_label")))
             self.font_combo = QComboBox()
             self.font_combo.addItem("Segoe UI", FUENTE_WINDOWS)
             self.font_combo.addItem("Minecraft", FUENTE_MINECRAFT)
@@ -101,11 +114,11 @@ class ConfiguracionPage(QWidget):
             self.font_combo.currentIndexChanged.connect(self._cambiar_fuente)
             layout.addWidget(self.font_combo)
 
-        apply_mode_button = QPushButton("Aplicar modo")
+        apply_mode_button = QPushButton(tr("configuracion_aplicar_modo"))
         apply_mode_button.clicked.connect(self._solicitar_cambio_modo)
         layout.addWidget(apply_mode_button, alignment=Qt.AlignmentFlag.AlignLeft)
 
-        change_api_button = QPushButton("Cambiar API Keys")
+        change_api_button = QPushButton(tr("configuracion_cambiar_api"))
         change_api_button.clicked.connect(self.cambiar_api_solicitado.emit)
         layout.addWidget(change_api_button, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addStretch()
@@ -121,6 +134,11 @@ class ConfiguracionPage(QWidget):
     def _solicitar_cambio_modo(self):
         self.modo_spotify_solicitado.emit(self.mode_combo.currentData())
 
+    def _solicitar_cambio_idioma(self):
+        codigo = self.language_combo.currentData()
+        if codigo != obtener_idioma():
+            self.idioma_solicitado.emit(codigo)
+
     def _cambiar_fuente(self):
         if self.font_combo is None:
             return
@@ -134,7 +152,7 @@ class ConfiguracionPage(QWidget):
         except (OSError, ValueError) as error:
             QMessageBox.warning(
                 self,
-                "No se pudo cambiar la fuente",
+                tr("configuracion_error_fuente_titulo"),
                 str(error),
             )
             self.font_combo.blockSignals(True)
@@ -152,8 +170,8 @@ class ConfiguracionPage(QWidget):
         self.egg_button.setObjectName("eggButton")
         self.egg_button.setFixedSize(30, 30)
         self.egg_button.setAutoRaise(True)
-        self.egg_button.setToolTip("Huevo de Pascua")
-        self.egg_button.setAccessibleName("Huevo de Pascua")
+        self.egg_button.setToolTip(tr("configuracion_egg_tooltip"))
+        self.egg_button.setAccessibleName(tr("configuracion_egg_tooltip"))
 
         egg_path = resource_path(
             os.path.join("recursos", "Egg", "Egg.png")
@@ -212,8 +230,8 @@ class ConfiguracionPage(QWidget):
             )
             QMessageBox.information(
                 self,
-                "Huevo de Pascua",
-                f"Aún faltan estos recursos: {missing_names}.",
+                tr("configuracion_egg_info_titulo"),
+                tr("configuracion_egg_faltan", nombres=missing_names),
             )
             return
 
@@ -221,8 +239,8 @@ class ConfiguracionPage(QWidget):
         if not movie.isValid():
             QMessageBox.critical(
                 self,
-                "Huevo de Pascua",
-                f"No se pudo cargar la animación: {gif_path}",
+                tr("configuracion_egg_info_titulo"),
+                tr("configuracion_egg_error_anim", ruta=gif_path),
             )
             return
         movie.jumpToFrame(0)
@@ -279,6 +297,6 @@ class ConfiguracionPage(QWidget):
     def _audio_playback_error(self, error, message):
         QMessageBox.warning(
             self,
-            "Error de audio",
-            f"No se pudo reproducir Foxy.mp3 ({error}):\n{message}",
+            tr("configuracion_error_audio_titulo"),
+            tr("configuracion_error_audio_msg", error=error, mensaje=message),
         )

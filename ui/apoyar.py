@@ -4,6 +4,7 @@ from PySide6.QtCore import QSize, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
+from Conf_idioma.idioma_manager import tr
 from ui.styles import THEME_DARK, resource_path
 
 
@@ -13,16 +14,13 @@ class ApoyarPage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(30, 30, 30, 30)
 
-        title = QLabel("Apoya Mei's Player")
+        title = QLabel(tr("apoyar_titulo"))
         title.setStyleSheet(
             f"font-size: 20pt; font-weight: 700; color: {THEME_DARK['accent']};"
         )
         layout.addWidget(title)
 
-        message = QLabel(
-            "Si te gusta la app y quieres invitarme un café, ¡puedes hacerlo aquí! "
-            "Cada propina me ayuda a seguir mejorando. ¡Muah lov u!"
-        )
+        message = QLabel(tr("apoyar_mensaje"))
         message.setWordWrap(True)
         layout.addWidget(message)
 
@@ -37,8 +35,8 @@ class ApoyarPage(QWidget):
         self.kofi_button.setIcon(QIcon(logo))
         self.kofi_button.setIconSize(QSize(215, 58))
         self.kofi_button.setFixedSize(225, 68)
-        self.kofi_button.setAccessibleName("Apóyame en Ko-fi")
-        self.kofi_button.setToolTip("Apóyame en Ko-fi")
+        self.kofi_button.setAccessibleName(tr("apoyar_kofi_tooltip"))
+        self.kofi_button.setToolTip(tr("apoyar_kofi_tooltip"))
         self.kofi_button.setStyleSheet(
             f"""
             QPushButton {{
@@ -58,14 +56,10 @@ class ApoyarPage(QWidget):
             alignment=Qt.AlignmentFlag.AlignLeft,
         )
 
-        # --- NUEVO: Texto de contacto de Discord ---
-        # Usamos HTML para poder poner el nombre de usuario en negrita y con color
         contacto_label = QLabel(
-            "Si tienes sugerencias, dudas o inconvenientes, puedes contactarme en "
-            f"Discord como: <b style='color: {THEME_DARK['accent']};'>mermer45</b>"
+            tr("apoyar_contacto", color=THEME_DARK["accent"])
         )
         contacto_label.setWordWrap(True)
-        # Le damos un margen superior para que no quede pegado al botón
         contacto_label.setStyleSheet("margin-top: 20px; font-size: 11pt;")
         layout.addWidget(contacto_label)
 

@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QSystemTrayIcon,
 )
 
+from Conf_idioma.idioma_manager import tr
 from Downloader import (
     MODO_API,
     MODO_SIN_API,
@@ -71,7 +72,7 @@ class UiDispatcher(QObject):
 class MusicApp(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Mei's Player")
+        self.setWindowTitle(tr("app_titulo"))
         if theme_manager.current_theme.layout == "vinyl":
             self.setWindowFlags(
                 Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint
@@ -119,26 +120,84 @@ class MusicApp(QMainWindow):
     def _create_widgets(self):
         self.ui = UiVentanaPrincipal(self)
         self.ui.setup_ui()
+        self._aplicar_textos()
+
+    def _aplicar_textos(self):
+        self.setWindowTitle(tr("app_titulo"))
+        if hasattr(self, "btn_buscar"):
+            self.btn_buscar.setText(tr("btn_buscar"))
+        if hasattr(self, "btn_limpiar"):
+            self.btn_limpiar.setText(tr("btn_limpiar"))
+        if hasattr(self, "btn_descargar"):
+            self.btn_descargar.setText(tr("btn_descargar"))
+        if hasattr(self, "btn_pausar"):
+            self.btn_pausar.setText(tr("btn_pausar"))
+        if hasattr(self, "btn_detener"):
+            self.btn_detener.setText(tr("btn_detener"))
+        if hasattr(self, "btn_seleccionar_todo"):
+            self.btn_seleccionar_todo.setText(tr("btn_seleccionar_todo"))
+        self._actualizar_contador_canciones()
 
     def _select_page(self, page_index):
         self.page_stack.setCurrentIndex(page_index)
         self.nav_buttons[page_index].setChecked(True)
 
+    def cambiar_idioma(self, codigo):
+        from Conf_idioma.idioma_manager import guardar_idioma, obtener_idioma
+        from PySide6.QtWidgets import QMessageBox
+        import subprocess
+        import sys
+
+        if obtener_idioma() == codigo:
+            return
+
+        respuesta = QMessageBox.question(
+            self,
+            tr("configuracion_idioma_reiniciar_titulo"),
+            tr("configuracion_idioma_reiniciar_msg"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if respuesta != QMessageBox.StandardButton.Yes:
+            return
+
+        try:
+            guardar_idioma(codigo)
+        except Exception as error:
+            QMessageBox.critical(self, tr("config_error_titulo"), str(error))
+            return
+
+        if getattr(sys, "frozen", False):
+            command = [sys.executable, "--aplicar-cambios"]
+            working_directory = os.path.dirname(sys.executable)
+        else:
+            main_path = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)),
+                "Main.py",
+            )
+            command = [sys.executable, main_path, "--aplicar-cambios"]
+            working_directory = os.path.dirname(main_path)
+
+        try:
+            subprocess.Popen(command, cwd=working_directory)
+            self.salir_programa()
+        except Exception as error:
+            QMessageBox.critical(self, tr("config_error_titulo"), str(error))
+            
     def seleccionar_tema(self, theme_id):
         if theme_manager.current_theme_id == theme_id:
             theme_name = theme_manager.get_theme(theme_id).name
             QMessageBox.information(
                 self,
-                "Tema ya seleccionado",
-                f"El tema {theme_name} ya está seleccionado.",
+                tr("msg_tema_seleccionado_titulo"),
+                tr("msg_tema_seleccionado", nombre=theme_name),
             )
             return
         if self.descargando:
             response = QMessageBox.question(
                 self,
-                "Reiniciar para aplicar tema",
-                "La aplicación se reiniciará y la descarga activa podría "
-                "interrumpirse. ¿Quieres continuar?",
+                tr("msg_tema_reiniciar_titulo"),
+                tr("msg_tema_reiniciar"),
                 QMessageBox.StandardButton.Yes
                 | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
@@ -167,13 +226,12 @@ class MusicApp(QMainWindow):
                 theme_manager.select_theme(current_theme)
             except (OSError, ValueError) as rollback_error:
                 restore_error = rollback_error
-            message = f"No se pudo reiniciar para aplicar el tema:\n{error}"
+            message = tr("msg_tema_error", error=error)
             if restore_error is not None:
-                message += (
-                    "\nTampoco se pudo restaurar la preferencia anterior: "
-                    f"{restore_error}"
-                )
-            QMessageBox.critical(self, "Error al aplicar tema", message)
+                message += tr("msg_tema_error_rollback", error=restore_error)
+            QMessageBox.critical(
+                self, tr("msg_tema_error_titulo"), message
+            )
             return
 
         self.salir_programa()
@@ -197,19 +255,19 @@ class MusicApp(QMainWindow):
         self.tray_icon = QSystemTrayIcon(self)
         if os.path.exists(self.icon_path):
             self.tray_icon.setIcon(QIcon(self.icon_path))
-        self.tray_icon.setToolTip("Mei's Player")
+        self.tray_icon.setToolTip(tr("app_titulo"))
         menu = QMenu(self)
-        self.action_show = QAction("Abrir", self)
+        self.action_show = QAction(tr("tray_abrir"), self)
         self.action_show.triggered.connect(self.mostrar_ventana)
         menu.addAction(self.action_show)
-        self.action_pause = QAction("Pausar", self)
+        self.action_pause = QAction(tr("tray_pausar"), self)
         self.action_pause.triggered.connect(self.forzar_pausa)
         menu.addAction(self.action_pause)
-        self.action_resume = QAction("Reanudar", self)
+        self.action_resume = QAction(tr("tray_reanudar"), self)
         self.action_resume.triggered.connect(self.forzar_reanudar)
         menu.addAction(self.action_resume)
         menu.addSeparator()
-        action_exit = QAction("Salir", self)
+        action_exit = QAction(tr("tray_salir"), self)
         action_exit.triggered.connect(self.salir_programa)
         menu.addAction(action_exit)
         self.tray_icon.setContextMenu(menu)
@@ -259,7 +317,11 @@ class MusicApp(QMainWindow):
                     )
             self._dispatcher.post(
                 self.actualizar_estado,
-                f"Buscando portadas: {index}/{total}",
+                tr(
+                    "estado_buscando_portadas",
+                    actual=index,
+                    total=total,
+                ),
                 "",
             )
 
@@ -290,7 +352,11 @@ class MusicApp(QMainWindow):
                 cached_covers[cover_url] = path
             self._dispatcher.post(
                 self.actualizar_estado,
-                f"Cargando portadas: {index}/{len(pending)}",
+                tr(
+                    "estado_cargando_portadas",
+                    actual=index,
+                    total=len(pending),
+                ),
                 "",
             )
         return cached_covers
@@ -314,13 +380,15 @@ class MusicApp(QMainWindow):
         self.songs = canciones
         self.actualizar_lista_visual(canciones, cached_covers)
         self.actualizar_estado(
-            f"Se cargaron {len(canciones)} canciones de la búsqueda anterior."
+            tr("estado_cache_cargada", n=len(canciones))
         )
         self.btn_buscar.setEnabled(True)
         self.btn_limpiar.setEnabled(True)
 
     def _cache_sin_api_fallida(self, error):
-        self.actualizar_estado(f"No se pudo preparar la búsqueda anterior: {error}")
+        self.actualizar_estado(
+            tr("estado_cache_error", error=error)
+        )
         self.btn_buscar.setEnabled(True)
         self.btn_limpiar.setEnabled(True)
 
@@ -383,8 +451,8 @@ class MusicApp(QMainWindow):
 
     def _actualizar_contador_canciones(self):
         total = len(self.songs)
-        nombre = "canción" if total == 1 else "canciones"
-        self.lbl_lista_count.setText(f"{total} {nombre}")
+        clave = "lbl_lista_count_uno" if total == 1 else "lbl_lista_count_varias"
+        self.lbl_lista_count.setText(tr(clave, n=total))
 
     def enviar_notificacion(self, titulo, mensaje):
         if not os.path.isfile(self.icon_path):
@@ -393,7 +461,7 @@ class MusicApp(QMainWindow):
 
         try:
             notification = Notification(
-                app_id="Mei's Player",
+                app_id=tr("app_titulo"),
                 title=titulo,
                 msg=mensaje,
                 icon=self.icon_path,
@@ -405,8 +473,8 @@ class MusicApp(QMainWindow):
 
     def notificar_minimizado(self):
         self.enviar_notificacion(
-            "Mei's Player minimizado",
-            "El programa sigue ejecutándose en segundo plano.",
+            tr("tray_minimizado_titulo"),
+            tr("tray_minimizado_msg"),
         )
 
     def cambiar_formato(self, formato):
@@ -453,9 +521,13 @@ class MusicApp(QMainWindow):
 
     def actualizar_tooltip(self):
         if self.descargando and self.progreso_total > 0:
-            tooltip = f"Descargando: {self.progreso_actual}/{self.progreso_total}"
+            tooltip = tr(
+                "tray_tooltip_descargando",
+                actual=self.progreso_actual,
+                total=self.progreso_total,
+            )
         else:
-            tooltip = "Mei's Player - En espera"
+            tooltip = tr("tray_tooltip_espera")
         self.tray_icon.setToolTip(tooltip)
         self._update_tray_actions()
 
@@ -468,7 +540,7 @@ class MusicApp(QMainWindow):
                     self.btn_buscar.setEnabled(False)
                     self.btn_limpiar.setEnabled(False)
                     self.actualizar_estado(
-                        "Preparando portadas de la búsqueda anterior..."
+                        tr("estado_preparando_portadas")
                     )
                     threading.Thread(
                         target=self._preparar_cache_sin_api,
@@ -480,10 +552,12 @@ class MusicApp(QMainWindow):
                 self.songs = songs
                 self.actualizar_lista_visual(self.songs)
                 self.actualizar_estado(
-                    f"Se cargaron {len(self.songs)} canciones de la búsqueda anterior."
+                    tr("estado_cache_cargada", n=len(self.songs))
                 )
             except (OSError, ValueError) as error:
-                self.actualizar_estado(f"Error al cargar caché: {error}")
+                self.actualizar_estado(
+                    tr("estado_cache_lectura_error", error=error)
+                )
 
     def guardar_busqueda(self):
         try:
@@ -497,8 +571,8 @@ class MusicApp(QMainWindow):
             return
         answer = QMessageBox.question(
             self,
-            "Limpiar",
-            "¿Estás seguro de que deseas borrar la búsqueda actual?",
+            tr("msg_limpiar_titulo"),
+            tr("msg_limpiar_pregunta"),
         )
         if answer != QMessageBox.StandardButton.Yes:
             return
@@ -516,16 +590,16 @@ class MusicApp(QMainWindow):
         except OSError as error:
             QMessageBox.warning(
                 self,
-                "Error",
-                f"No se pudo borrar la caché: {error}",
+                tr("msg_limpiar_error_titulo"),
+                tr("msg_limpiar_error", error=error),
             )
-        self.actualizar_estado("Búsqueda limpiada.", "")
+        self.actualizar_estado(tr("estado_busqueda_limpiada"), "")
 
     def cambiar_api_keys(self):
         answer = QMessageBox.question(
             self,
-            "Cambiar API Keys",
-            "¿Estás seguro de que deseas cambiar tus llaves de API?",
+            tr("msg_cambiar_api_titulo"),
+            tr("msg_cambiar_api_pregunta"),
         )
         if answer != QMessageBox.StandardButton.Yes:
             return
@@ -551,8 +625,8 @@ class MusicApp(QMainWindow):
         if mode not in (MODO_API, MODO_SIN_API):
             QMessageBox.warning(
                 self,
-                "Modo no válido",
-                "Selecciona un modo de Spotify válido.",
+                tr("msg_modo_invalido_titulo"),
+                tr("msg_modo_invalido"),
             )
             return
 
@@ -562,19 +636,20 @@ class MusicApp(QMainWindow):
         except (OSError, ValueError, RuntimeError) as error:
             QMessageBox.warning(
                 self,
-                "No se pudo cambiar el modo",
-                f"No se pudo activar el modo seleccionado:\n{error}",
+                tr("msg_modo_error_titulo"),
+                tr("msg_modo_error", error=error),
             )
             self.configuracion_page.set_spotify_mode(self.downloader_sp.mode)
             return
 
         self.downloader_sp = downloader
         self.configuracion_page.set_spotify_mode(mode)
-        mode_name = "API de Spotify" if mode == MODO_API else "sin API"
         QMessageBox.information(
             self,
-            "Modo actualizado",
-            f"El modo de lectura ahora es: {mode_name}.",
+            tr("msg_modo_actualizado_titulo"),
+            tr("msg_modo_actualizado_api")
+            if mode == MODO_API
+            else tr("msg_modo_actualizado_sin_api"),
         )
 
     def _marcar_api_keys_pendientes(self):
@@ -595,8 +670,8 @@ class MusicApp(QMainWindow):
         except (OSError, ValueError) as error:
             QMessageBox.critical(
                 self,
-                "Error",
-                f"No se pudo preparar el cambio de API Keys: {error}",
+                tr("config_error_titulo"),
+                tr("msg_cambiar_api_error_prep", error=error),
             )
             return False
         return True
@@ -607,8 +682,8 @@ class MusicApp(QMainWindow):
         except Exception as error:
             QMessageBox.critical(
                 self.config_window,
-                "Error",
-                f"No se pudo iniciar el backend con las nuevas llaves: {error}",
+                tr("config_error_titulo"),
+                tr("msg_backend_error", error=error),
             )
             self.mostrar_ventana()
             return
@@ -620,15 +695,19 @@ class MusicApp(QMainWindow):
             return
         self.pausado = not self.pausado
         if self.pausado:
-            self.btn_pausar.setText("Reanudar")
+            self.btn_pausar.setText(tr("btn_reanudar"))
         else:
-            self.btn_pausar.setText("Pausar")
+            self.btn_pausar.setText(tr("btn_pausar"))
         self.actualizar_tooltip()
 
     def iniciar_busqueda(self):
         url = self.url_entry.text().strip()
         if not url:
-            QMessageBox.warning(self, "URL vacía", "Por favor, introduce una URL.")
+            QMessageBox.warning(
+                self,
+                tr("msg_url_vacia_titulo"),
+                tr("msg_url_vacia"),
+            )
             return
         self.btn_buscar.setEnabled(False)
         self.btn_limpiar.setEnabled(False)
@@ -644,7 +723,7 @@ class MusicApp(QMainWindow):
             if "youtube.com" in url or "youtu.be" in url:
                 self._dispatcher.post(
                     self.actualizar_estado,
-                    "Obteniendo metadatos de YouTube...",
+                    tr("estado_buscando_yt"),
                     "",
                 )
                 canciones = self.downloader_yt.search_songs(url)
@@ -653,7 +732,7 @@ class MusicApp(QMainWindow):
                 if self.downloader_sp.mode == MODO_SIN_API:
                     self._dispatcher.post(
                         self.actualizar_estado,
-                        "Leyendo la playlist pública de Spotify...",
+                        tr("estado_leyendo_playlist"),
                         "",
                     )
                     canciones = self.downloader_sp.search_songs(url)
@@ -665,7 +744,7 @@ class MusicApp(QMainWindow):
                 else:
                     self._dispatcher.post(
                         self.actualizar_estado,
-                        "Buscando canciones en Spotify...",
+                        tr("estado_buscando_spotify"),
                         "",
                     )
                     try:
@@ -704,12 +783,8 @@ class MusicApp(QMainWindow):
     def _ofrecer_scraping_sin_api(self, url, error):
         answer = QMessageBox.question(
             self,
-            "Spotify API no disponible",
-            "No se pudo leer la playlist con la API de Spotify.\n\n"
-            f"Detalle: {error}\n\n"
-            "¿Quieres cambiar al modo sin API e intentar leer la página "
-            "pública? Este modo funciona con playlists o álbumes públicos y "
-            "puede obtener solo una parte de las canciones.",
+            tr("msg_scraping_titulo"),
+            tr("msg_scraping_pregunta", error=error),
         )
         if answer != QMessageBox.StandardButton.Yes:
             self._busqueda_fallida(error)
@@ -721,8 +796,8 @@ class MusicApp(QMainWindow):
         except (OSError, ValueError, RuntimeError) as save_error:
             QMessageBox.critical(
                 self,
-                "No se pudo cambiar de modo",
-                f"No se pudo activar el modo sin API:\n{save_error}",
+                tr("msg_modo_error_titulo"),
+                tr("msg_scraping_error_modo", error=save_error),
             )
             self._busqueda_fallida(save_error)
             return
@@ -732,7 +807,7 @@ class MusicApp(QMainWindow):
         self._buscar_playlist_sin_api(url)
 
     def _buscar_playlist_sin_api(self, url):
-        self.actualizar_estado("Leyendo la playlist pública de Spotify...", "")
+        self.actualizar_estado(tr("estado_leyendo_playlist"), "")
         threading.Thread(
             target=self._buscar_playlist_sin_api_en_hilo,
             args=(url,),
@@ -756,7 +831,10 @@ class MusicApp(QMainWindow):
             self._dispatcher.post(self._busqueda_fallida, error)
 
     def _busqueda_fallida(self, error):
-        self.actualizar_estado(f"Error en la búsqueda: {error}", "")
+        self.actualizar_estado(
+            tr("estado_error_busqueda", error=error),
+            "",
+        )
         self.btn_buscar.setEnabled(True)
         self.btn_limpiar.setEnabled(True)
 
@@ -791,7 +869,7 @@ class MusicApp(QMainWindow):
         cached_covers=None,
     ):
         if not canciones:
-            self.actualizar_estado("No se encontraron canciones.", "")
+            self.actualizar_estado(tr("estado_sin_canciones"), "")
             self.btn_buscar.setEnabled(True)
             self.btn_limpiar.setEnabled(True)
             return
@@ -823,13 +901,15 @@ class MusicApp(QMainWindow):
         self._actualizar_contador_canciones()
         self._actualizar_reportes()
         if desde_scraping:
-            mensaje_estado = (
-                f"Se cargaron {len(canciones)} canciones desde Spotify público."
+            mensaje_estado = tr(
+                "estado_playlist_publica",
+                n=len(canciones),
             )
         else:
-            mensaje_estado = (
-                f"Se cargaron {len(canciones)} canciones nuevas. "
-                f"Total: {len(self.songs)}"
+            mensaje_estado = tr(
+                "estado_nuevas_canciones",
+                n=len(canciones),
+                total=len(self.songs),
             )
         self.actualizar_estado(mensaje_estado, "")
         self.list_view.scrollToTop()
@@ -887,14 +967,14 @@ class MusicApp(QMainWindow):
         if not canciones:
             QMessageBox.information(
                 self,
-                "Selección",
-                "Marca al menos una canción.",
+                tr("msg_seleccion_titulo"),
+                tr("msg_seleccion_vacia"),
             )
             return
 
         carpeta = QFileDialog.getExistingDirectory(
             self,
-            "Selecciona la carpeta",
+            tr("msg_carpeta_titulo"),
             self.ultima_ruta,
         )
         if not carpeta:
@@ -919,9 +999,9 @@ class MusicApp(QMainWindow):
         self.btn_buscar.setEnabled(False)
         self.btn_limpiar.setEnabled(False)
         self.btn_pausar.setEnabled(True)
-        self.btn_pausar.setText("Pausar")
+        self.btn_pausar.setText(tr("btn_pausar"))
         self.btn_detener.setEnabled(True)
-        self.btn_detener.setText("Detener")
+        self.btn_detener.setText(tr("btn_detener"))
         self.scrollbar.setEnabled(False)
         self._progress_timer.start()
         self.actualizar_tooltip()
@@ -946,7 +1026,11 @@ class MusicApp(QMainWindow):
             self.progreso_actual = idx + 1
             texto_izq = f"[{self.progreso_actual}/{total}] {cancion['name']}"
             self._dispatcher.post(self.actualizar_estado, texto_izq, None)
-            self._dispatcher.post(self._actualizar_estado_ui, ui_item, "Descargando...")
+            self._dispatcher.post(
+                self._actualizar_estado_ui,
+                ui_item,
+                "downloading",
+            )
             self._dispatcher.post(self._centrar_cancion_en_lista, ui_item)
 
             downloader = (
@@ -967,7 +1051,7 @@ class MusicApp(QMainWindow):
             else:
                 error_reason = (
                     getattr(downloader, "last_error", None)
-                    or "El descargador no indicó el motivo del fallo."
+                    or tr("estado_error_item")
                 )
 
             if path:
@@ -975,7 +1059,7 @@ class MusicApp(QMainWindow):
                 self._dispatcher.post(
                     self._actualizar_estado_ui,
                     ui_item,
-                    "Descargado",
+                    "completed",
                     True,
                 )
             else:
@@ -983,7 +1067,7 @@ class MusicApp(QMainWindow):
                 self._dispatcher.post(
                     self._actualizar_estado_ui,
                     ui_item,
-                    "Error",
+                    "error",
                     False,
                     error_reason,
                 )
@@ -999,11 +1083,11 @@ class MusicApp(QMainWindow):
         self._stop_download_event.set()
         self.pausado = False
         self.btn_pausar.setEnabled(False)
-        self.btn_pausar.setText("Pausar")
+        self.btn_pausar.setText(tr("btn_pausar"))
         self.btn_detener.setEnabled(False)
-        self.btn_detener.setText("Deteniendo...")
+        self.btn_detener.setText(tr("btn_deteniendo"))
         self.actualizar_estado(
-            texto_der="Se detendrá al terminar la canción actual."
+            texto_der=tr("estado_detener_aviso")
         )
         self.actualizar_tooltip()
 
@@ -1025,23 +1109,20 @@ class MusicApp(QMainWindow):
         desmarcar=False,
         error_reason=None,
     ):
-        state_by_label = {
-            "Descargando...": "downloading",
-            "Descargado": "completed",
-            "Error": "error",
-        }
-        ui_item["state"] = state_by_label[estado]
-        ui_item["started_at"] = time.monotonic() if estado == "Descargando..." else None
+        ui_item["state"] = estado
+        ui_item["started_at"] = (
+            time.monotonic() if estado == "downloading" else None
+        )
         song = self.songs[ui_item["index"]]
-        if estado == "Error":
+        if estado == "error":
             ui_item["error_reason"] = (
-                error_reason or "El descargador no indicó el motivo del fallo."
+                error_reason or tr("estado_error_item")
             )
             song["_download_error"] = ui_item["error_reason"]
-        elif estado == "Descargado":
+        elif estado == "completed":
             ui_item["error_reason"] = None
             song.pop("_download_error", None)
-        elif estado == "Descargando...":
+        elif estado == "downloading":
             ui_item["error_reason"] = None
             song.pop("_download_error", None)
         if desmarcar:
@@ -1080,9 +1161,9 @@ class MusicApp(QMainWindow):
         self.btn_buscar.setEnabled(True)
         self.btn_limpiar.setEnabled(True)
         self.btn_pausar.setEnabled(False)
-        self.btn_pausar.setText("Pausar")
+        self.btn_pausar.setText(tr("btn_pausar"))
         self.btn_detener.setEnabled(False)
-        self.btn_detener.setText("Detener")
+        self.btn_detener.setText(tr("btn_detener"))
         self._stop_download_event.clear()
         self.scrollbar.setEnabled(True)
         if fallos:
@@ -1092,20 +1173,31 @@ class MusicApp(QMainWindow):
         if getattr(self, "vinyl_ui", None) is not None:
             self.vinyl_ui.refresh()
 
-        estado = "Descarga detenida." if detenida else "Proceso finalizado."
-        self.actualizar_estado(estado, f"{exitos} exitosas, {fallos} fallidas.")
+        estado = (
+            tr("estado_descarga_detenida")
+            if detenida
+            else tr("estado_proceso_finalizado")
+        )
+        self.actualizar_estado(
+            estado,
+            tr("estado_resultado_descarga", exitos=exitos, fallos=fallos),
+        )
         self.actualizar_tooltip()
         if detenida:
             return
         if fallos:
             self.enviar_notificacion(
-                "Descarga finalizada",
-                f"Se procesaron {exitos} canciones.\nHubo {fallos} errores.",
+                tr("notif_descarga_titulo"),
+                tr(
+                    "notif_descarga_con_errores",
+                    exitos=exitos,
+                    fallos=fallos,
+                ),
             )
         else:
             self.enviar_notificacion(
-                "Descarga finalizada",
-                f"¡Todas las {exitos} canciones se descargaron correctamente!",
+                tr("notif_descarga_titulo"),
+                tr("notif_descarga_ok", exitos=exitos),
             )
 
     def closeEvent(self, event):

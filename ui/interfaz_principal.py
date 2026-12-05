@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from Conf_idioma.idioma_manager import tr
 from ui.acerca import AcercaPage
 from ui.apoyar import ApoyarPage
 from ui.configuracion import ConfiguracionPage
@@ -314,12 +315,12 @@ class UiVentanaPrincipal:
         window.nav_group.setExclusive(True)
         window.nav_buttons = []
         navigation = [
-            ("Inicio", 0, "home"),
-            ("Reportes", 1, "report"),
-            ("Apoyar", 2, "kofi"),
-            ("Temas", 3, "palette"),
-            ("Configuración", 4, "settings"),
-            ("Acerca de", 5, "info"),
+            (tr("nav_inicio"), 0, "home"),
+            (tr("nav_reportes"), 1, "report"),
+            (tr("nav_apoyar"), 2, "kofi"),
+            (tr("nav_temas"), 3, "palette"),
+            (tr("nav_configuracion"), 4, "settings"),
+            (tr("nav_acerca"), 5, "info"),
         ]
         for label, page_index, icon_name in navigation:
             button = QToolButton()
@@ -342,8 +343,8 @@ class UiVentanaPrincipal:
         sidebar_layout.addStretch(1)
 
         exit_button = QToolButton()
-        exit_button.setText("Cerrar")
-        exit_button.setToolTip("Cerrar aplicación")
+        exit_button.setText(tr("nav_cerrar"))
+        exit_button.setToolTip(tr("nav_cerrar_tooltip"))
         exit_button.setIcon(make_icon("exit"))
         exit_button.setIconSize(QSize(22, 22))
         exit_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
@@ -398,7 +399,7 @@ class UiVentanaPrincipal:
         )
         logo_layout.addStretch()
         heading_layout.addLayout(logo_layout)
-        subtitle = QLabel("Descarga tu música favorita de Spotify y YouTube")
+        subtitle = QLabel(tr("home_subtitulo"))
         subtitle.setStyleSheet(
             f"color: {THEME_DARK['subtitle']}; font-size: 11pt;"
         )
@@ -407,19 +408,17 @@ class UiVentanaPrincipal:
 
         search_layout = QHBoxLayout()
         window.url_entry = QLineEdit()
-        window.url_entry.setPlaceholderText(
-            "Pega aquí el enlace de Spotify o YouTube"
-        )
+        window.url_entry.setPlaceholderText(tr("home_placeholder"))
         window.url_entry.returnPressed.connect(window.iniciar_busqueda)
         search_layout.addWidget(window.url_entry, 1)
-        window.btn_buscar = QPushButton("Buscar")
+        window.btn_buscar = QPushButton(tr("btn_buscar"))
         window.btn_buscar.setIcon(
             make_icon("search", THEME_DARK["accent_foreground"])
         )
         window.btn_buscar.setObjectName("primaryButton")
         window.btn_buscar.clicked.connect(window.iniciar_busqueda)
         search_layout.addWidget(window.btn_buscar)
-        window.btn_limpiar = QPushButton("Limpiar")
+        window.btn_limpiar = QPushButton(tr("btn_limpiar"))
         window.btn_limpiar.setIcon(make_icon("trash"))
         window.btn_limpiar.clicked.connect(window.limpiar_busqueda)
         layout.addLayout(search_layout)
@@ -429,13 +428,13 @@ class UiVentanaPrincipal:
         actions_layout = QHBoxLayout(action_bar)
         actions_layout.setContentsMargins(10, 5, 10, 5)
         actions_layout.setSpacing(8)
-        window.btn_marcar = QPushButton("Marcar Todo")
+        window.btn_marcar = QPushButton(tr("home_marcar_todo"))
         window.btn_marcar.setIcon(make_icon("check"))
         window.btn_marcar.setFlat(True)
         window.btn_marcar.clicked.connect(window.toggle_all)
         actions_layout.addWidget(window.btn_marcar)
         actions_layout.addWidget(_separator())
-        actions_layout.addWidget(QLabel("Formato:"))
+        actions_layout.addWidget(QLabel(tr("home_formato_label")))
         window.combo_formato = QComboBox()
         window.combo_formato.addItems(["mp3", "m4a"])
         formato = obtener_ultimo_formato()
@@ -445,19 +444,19 @@ class UiVentanaPrincipal:
         window.combo_formato.setFixedWidth(92)
         actions_layout.addWidget(window.combo_formato)
         actions_layout.addWidget(_separator())
-        window.btn_descargar = QPushButton("Descargar seleccionadas")
+        window.btn_descargar = QPushButton(tr("home_descargar_sel"))
         window.btn_descargar.setIcon(make_icon("download"))
         window.btn_descargar.setFlat(True)
         window.btn_descargar.clicked.connect(window.iniciar_descarga)
         actions_layout.addWidget(window.btn_descargar)
         actions_layout.addWidget(_separator())
-        window.btn_pausar = QPushButton("Pausar")
+        window.btn_pausar = QPushButton(tr("btn_pausar"))
         window.btn_pausar.setIcon(make_icon("pause"))
         window.btn_pausar.setFlat(True)
         window.btn_pausar.setEnabled(False)
         window.btn_pausar.clicked.connect(window.toggle_pausa)
         actions_layout.addWidget(window.btn_pausar)
-        window.btn_detener = QPushButton("Detener")
+        window.btn_detener = QPushButton(tr("btn_detener"))
         window.btn_detener.setIcon(make_icon("stop"))
         window.btn_detener.setFlat(True)
         window.btn_detener.setEnabled(False)
@@ -475,7 +474,7 @@ class UiVentanaPrincipal:
         )
 
         status_layout = QHBoxLayout()
-        window.lbl_estado_izq = QLabel("Listo.")
+        window.lbl_estado_izq = QLabel(tr("home_estado_listo"))
         window.lbl_estado_izq.setStyleSheet(
             f"color: {THEME_DARK['secondary']};"
         )
@@ -492,11 +491,11 @@ class UiVentanaPrincipal:
         song_panel_layout.setSpacing(0)
         list_header = QHBoxLayout()
         list_header.setContentsMargins(14, 8, 14, 6)
-        window.lbl_lista_header = QLabel("Lista de canciones")
+        window.lbl_lista_header = QLabel(tr("home_lista_header"))
         window.lbl_lista_header.setStyleSheet(
             "font-weight: 700; font-size: 11pt;"
         )
-        window.lbl_lista_count = QLabel("0 canciones")
+        window.lbl_lista_count = QLabel("")
         window.lbl_lista_count.setStyleSheet(
             f"color: {THEME_DARK['secondary']};"
         )
@@ -543,6 +542,9 @@ class UiVentanaPrincipal:
         )
         window.configuracion_page.modo_spotify_solicitado.connect(
             window.cambiar_modo_spotify
+        )
+        window.configuracion_page.idioma_solicitado.connect(
+            window.cambiar_idioma
         )
         window.page_stack.addWidget(window.configuracion_page)
         window.acerca_page = AcercaPage()

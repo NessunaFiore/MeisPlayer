@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from Conf_idioma.idioma_manager import tr
 from Downloader import obtener_ultimo_formato
 from ui.progress_bar import draw_progress_bar
 from ui.styles import THEME_DARK, resource_path
@@ -523,33 +524,31 @@ class VinylPlayerUi:
         window.setCentralWidget(self.surface)
 
         window.url_entry = QLineEdit(self.surface)
-        window.url_entry.setPlaceholderText(
-            "Pega aquí el enlace de Spotify o YouTube"
-        )
+        window.url_entry.setPlaceholderText(tr("home_placeholder"))
         window.url_entry.returnPressed.connect(window.iniciar_busqueda)
 
-        window.btn_buscar = QPushButton("Buscar", self.surface)
+        window.btn_buscar = QPushButton(tr("btn_buscar"), self.surface)
         window.btn_buscar.setObjectName("primaryButton")
         window.btn_buscar.clicked.connect(window.iniciar_busqueda)
 
-        window.btn_limpiar = QPushButton("Limpiar", self.surface)
+        window.btn_limpiar = QPushButton(tr("btn_limpiar"), self.surface)
         window.btn_limpiar.clicked.connect(window.limpiar_busqueda)
 
         window.btn_descargar = QPushButton(
-            "Descargar seleccionadas",
+            tr("home_descargar_sel"),
             self.surface,
         )
         window.btn_descargar.clicked.connect(window.iniciar_descarga)
 
-        window.btn_pausar = QPushButton("Pausar", self.surface)
+        window.btn_pausar = QPushButton(tr("btn_pausar"), self.surface)
         window.btn_pausar.setEnabled(False)
         window.btn_pausar.clicked.connect(window.toggle_pausa)
 
-        window.btn_detener = QPushButton("Detener", self.surface)
+        window.btn_detener = QPushButton(tr("btn_detener"), self.surface)
         window.btn_detener.setEnabled(False)
         window.btn_detener.clicked.connect(window.detener_descarga)
 
-        window.lbl_formato = QLabel("Formato:", self.surface)
+        window.lbl_formato = QLabel(tr("home_formato_label"), self.surface)
         window.lbl_formato.setStyleSheet(
             f"color: {THEME_DARK['foreground']}; background: transparent;"
         )
@@ -560,13 +559,13 @@ class VinylPlayerUi:
             window.combo_formato.setCurrentText(formato)
         window.combo_formato.currentTextChanged.connect(window.cambiar_formato)
 
-        self.theme_button = QPushButton("Cambiar tema", self.surface)
+        self.theme_button = QPushButton(tr("temas_cambiar_tema"), self.surface)
         self.theme_button.clicked.connect(self._show_themes)
-        self.previous_button = QPushButton("↑ Anterior", self.surface)
+        self.previous_button = QPushButton(tr("vinyl_anterior"), self.surface)
         self.previous_button.clicked.connect(
             lambda: self.surface.move_selection(-1)
         )
-        self.next_button = QPushButton("Siguiente ↓", self.surface)
+        self.next_button = QPushButton(tr("vinyl_siguiente"), self.surface)
         self.next_button.clicked.connect(
             lambda: self.surface.move_selection(1)
         )
@@ -579,7 +578,7 @@ class VinylPlayerUi:
             lambda: self.surface.move_selection(1)
         )
 
-        window.lbl_estado_izq = QLabel("Listo.", self.surface)
+        window.lbl_estado_izq = QLabel(tr("home_estado_listo"), self.surface)
         window.lbl_estado_der = QLabel("", self.surface)
         for label in (window.lbl_estado_izq, window.lbl_estado_der):
             label.setStyleSheet(
@@ -589,14 +588,14 @@ class VinylPlayerUi:
         self.minimize_button = QToolButton(self.surface)
         self.minimize_button.setObjectName("windowControlButton")
         self.minimize_button.setText("-")
-        self.minimize_button.setToolTip("Minimizar")
-        self.minimize_button.setAccessibleName("Minimizar")
+        self.minimize_button.setToolTip(tr("vinyl_minimizar"))
+        self.minimize_button.setAccessibleName(tr("vinyl_minimizar"))
         self.minimize_button.clicked.connect(window.showMinimized)
         self.close_button = QToolButton(self.surface)
         self.close_button.setObjectName("windowControlButton")
         self.close_button.setText("X")
-        self.close_button.setToolTip("Cerrar")
-        self.close_button.setAccessibleName("Cerrar")
+        self.close_button.setToolTip(tr("vinyl_cerrar"))
+        self.close_button.setAccessibleName(tr("vinyl_cerrar"))
         self.close_button.clicked.connect(window.salir_programa)
         for button in (self.minimize_button, self.close_button):
             button.setStyleSheet(
@@ -687,7 +686,7 @@ class VinylPlayerUi:
 
     def _show_themes(self):
         dialog = QDialog(self.window)
-        dialog.setWindowTitle("Temas")
+        dialog.setWindowTitle(tr("temas_titulo"))
         dialog.resize(720, 660)
         layout = QVBoxLayout(dialog)
         scroll_area = QScrollArea(dialog)
@@ -700,5 +699,3 @@ class VinylPlayerUi:
         layout.addWidget(scroll_area)
         self._theme_dialog = dialog
         dialog.exec()
-
-

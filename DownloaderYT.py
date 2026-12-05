@@ -1,4 +1,3 @@
-# DownloaderYT.py
 import os
 import sys
 import time
@@ -14,10 +13,12 @@ import syncedlyrics
 from lyrics_utils import buscar_y_guardar_letra, guardar_letra
 from Downloader import FORMATOS_SOPORTADOS
 
+
 def obtener_ruta_ffmpeg():
     if getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS'):
         return sys._MEIPASS
     return os.path.abspath(".")
+
 
 class MusicDownloaderYT:
     def __init__(self):
@@ -51,6 +52,7 @@ class MusicDownloaderYT:
             audio = MP4(ruta_audio)
             audio['covr'] = [MP4Cover(datos_portada, imageformat=MP4Cover.FORMAT_JPEG)]
             audio.save()
+
     @staticmethod
     def _normalizar_titulo(titulo):
         titulo = re.sub(r"\([^)]*\)|\[[^]]*\]", " ", titulo.lower())
@@ -106,7 +108,6 @@ class MusicDownloaderYT:
         return urls
 
     def _buscar_metadatos_ytmusic(self, titulo_video, artista_video, duracion_video):
-        """Acepta un resultado de YouTube Music solo con título y duración cercanos."""
         try:
             query = f"{titulo_video} {artista_video}".strip()
             resultados = self.ytmusic.search(query, filter="songs", limit=10)
@@ -178,16 +179,11 @@ class MusicDownloaderYT:
         }
 
     def search_songs(self, url):
-        """Extrae metadatos de un video, playlist normal o radio de YouTube."""
-        
         es_radio = "list=RD" in url or "start_radio=1" in url
         es_playlist_real = "list=" in url and not es_radio
-        
+
         songs = []
-        
-        # ==========================================
-        # CASO 1: PLAYLIST REAL (Extraer todos los videos)
-        # ==========================================
+
         if es_playlist_real:
             print("Detectada Playlist Real de YouTube. Extrayendo todos los videos...")
             ydl_opts = {
@@ -206,11 +202,10 @@ class MusicDownloaderYT:
                 if 'entries' in info:
                     for entry in info['entries'] or ():
                         if entry is None: continue
-                        
+
                         titulo = entry.get('title', 'Desconocido')
                         artista = entry.get('uploader', 'Desconocido')
-                        
-                        # Limpieza del " - Topic"
+
                         if artista.endswith(" - Topic"):
                             artista = artista[:-8]
 
@@ -221,12 +216,12 @@ class MusicDownloaderYT:
                         thumbnail = entry.get('thumbnail')
                         if not thumbnail and video_id:
                             thumbnail = f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
-                        
+
                         songs.append({
-                            'name': titulo, # Título original del video
-                            'artist': artista, # Nombre del canal
+                            'name': titulo,
+                            'artist': artista,
                             'url': f"https://www.youtube.com/watch?v={video_id}",
-                            'album': 'YouTube', # Sin álbum real
+                            'album': 'YouTube',
                             'duration_ms': int(duration) * 1000,
                             'duration_str': time.strftime('%M:%S', time.gmtime(int(duration))),
                             'year': 'Desconocido',
@@ -237,18 +232,15 @@ class MusicDownloaderYT:
                 print(f"Error obteniendo metadatos de Playlist: {e}")
                 raise RuntimeError(f"No se pudo cargar la playlist de YouTube: {e}") from e
 
-        # ==========================================
-        # CASO 2: RADIO O VIDEO INDIVIDUAL
-        # ==========================================
         else:
             print("Detectada Radio o Video Individual. Extrayendo solo este video...")
             match = re.search(r'(?:v=|youtu\.be/)([a-zA-Z0-9_-]{11})', url)
             if not match:
                 return []
-            
+
             video_id = match.group(1)
             url_limpia = f"https://www.youtube.com/watch?v={video_id}"
-            
+
             ydl_opts = {
                 'quiet': True,
                 'no_warnings': True,
@@ -268,7 +260,7 @@ class MusicDownloaderYT:
 
                 titulo = datos_cancion['name']
                 artista = datos_cancion['artist']
-                
+
                 if artista.endswith(" - Topic"):
                     artista = artista[:-8]
 
@@ -297,10 +289,11 @@ class MusicDownloaderYT:
                 raise RuntimeError(f"No se pudo cargar el video de YouTube: {e}") from e
 
     def download_song(self, song_dict, formato, carpeta_destino):
-        """Descarga audio y usa metadatos de YouTube Music solo si título y duración coinciden."""
         self.last_error = None
         if formato not in FORMATOS_SOPORTADOS:
-            raise ValueError("El formato de descarga seleccionado no está disponible.")
+            raise ValueError(
+                "El formato de descarga seleccionado no está disponible."
+            )
         downloaded_file = None
         temp_output = None
         temp_cover = None
@@ -401,7 +394,6 @@ class MusicDownloaderYT:
 
             directorio_ffmpeg = obtener_ruta_ffmpeg()
 
-            # 1. Descargar solo el audio
             ydl_opts = {
                 'format': 'bestaudio/best',
                 'outtmpl': temp_download_path,
@@ -436,9 +428,9 @@ class MusicDownloaderYT:
                 '-codec:a', 'copy',
                 temp_output,
             ]
-            
+
             subprocess.run(comando, check=True, creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
-            
+
             os.remove(downloaded_file)
             os.replace(temp_output, output_path)
             if cover_ready:

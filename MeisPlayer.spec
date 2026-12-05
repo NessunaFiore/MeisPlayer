@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 import os
 
-from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 datas = [
     ('recursos/imagenes/Mei.ico', 'recursos/imagenes'),
@@ -31,8 +31,19 @@ datas.extend(
     for source, destination in egg_resources
     if os.path.isfile(source)
 )
+
 binaries = []
 hiddenimports = []
+
+# --- NUEVO: incluir los módulos de idioma ---
+# Recopila todos los submódulos de Conf_idioma para que PyInstaller
+# empaquete idioma_manager, seleccion_idioma y los diccionarios esp/eng/prt/itl.
+hiddenimports += collect_submodules('Conf_idioma')
+# También los añadimos como datos por si acaso (por si el usuario edita los .py
+# después de compilar y quiere mantener la carpeta visible).
+datas.append(('Conf_idioma', 'Conf_idioma'))
+# ------------------------------------------
+
 tmp_ret = collect_all('ytmusicapi')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 tmp_ret = collect_all('winotify')

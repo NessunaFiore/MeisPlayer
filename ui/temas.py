@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from Conf_idioma.idioma_manager import tr
 from ui.styles import THEME_DARK, resource_path
 from ui.theme_manager import Theme, theme_manager
 
@@ -24,13 +25,13 @@ class TemasPage(QWidget):
         layout.setContentsMargins(30, 30, 30, 30)
         layout.setSpacing(12)
 
-        title = QLabel("Temas")
+        title = QLabel(tr("temas_titulo"))
         title.setStyleSheet(
             f"font-size: 20pt; font-weight: 700; color: {THEME_DARK['accent']};"
         )
         layout.addWidget(title)
 
-        description = QLabel("Selecciona el tema de la interfaz.")
+        description = QLabel(tr("temas_descripcion"))
         description.setWordWrap(True)
         layout.addWidget(description)
 
@@ -68,10 +69,10 @@ class TemasPage(QWidget):
                 )
             else:
                 print(f"No se pudo cargar la vista previa del tema: {image_path}")
-                preview.setText("Vista previa no disponible")
+                preview.setText(tr("temas_preview_no_disp"))
         else:
             print(f"No se encontró la vista previa del tema: {image_path}")
-            preview.setText("Vista previa no disponible")
+            preview.setText(tr("temas_preview_no_disp"))
         card_layout.addWidget(preview, 1)
 
         details = QVBoxLayout()
@@ -79,13 +80,13 @@ class TemasPage(QWidget):
         theme_name.setStyleSheet("font-size: 14pt; font-weight: 700;")
         details.addWidget(theme_name)
 
-        current_theme_label = QLabel("Tema actual")
+        current_theme_label = QLabel(tr("temas_actual"))
         current_theme_label.setStyleSheet(
             f"color: {THEME_DARK['accent']}; font-weight: 700;"
         )
         self.current_theme_labels[theme_id] = current_theme_label
         details.addWidget(current_theme_label)
-        select_theme_button = QPushButton("Seleccionar tema")
+        select_theme_button = QPushButton(tr("temas_seleccionar"))
 
         def emit_theme_selection():
             self.aplicar_tema_solicitado.emit(theme_id)

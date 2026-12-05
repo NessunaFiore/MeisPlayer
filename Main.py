@@ -12,6 +12,10 @@ from ui.styles import (
     aplicar_barra_titulo_oscura,
     instalar_filtro_barra_titulo,
 )
+from Conf_idioma.idioma_manager import (
+    idioma_esta_configurado,
+    tr,
+)
 
 
 MINIMUM_SPLASH_DURATION_MS = 4000
@@ -82,6 +86,21 @@ def _programar_apertura(ventana, splash, app):
     )
 
 
+def _abrir_seleccion_idioma(app):
+    """Muestra la ventana de selección de idioma (modal, no bloquea el arranque)."""
+    from Conf_idioma.seleccion_idioma import SeleccionIdioma
+
+    resultado = {"continuar": False}
+
+    def al_elegir(_codigo):
+        resultado["continuar"] = True
+
+    dialogo = SeleccionIdioma(on_seleccion_callback=al_elegir)
+    app._mei_idioma_window = dialogo
+    dialogo.exec()
+    return resultado["continuar"]
+
+
 def iniciar_app():
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("Mei's Player")
@@ -92,16 +111,23 @@ def iniciar_app():
     except (OSError, ValueError) as error:
         QMessageBox.critical(
             None,
-            "Error de tema",
-            f"No se pudo cargar el tema seleccionado:\n{error}",
+            tr("msg_error_tema_titulo"),
+            tr("msg_error_tema", error=error),
         )
         return 1
     instalar_filtro_barra_titulo(app)
 
     applying_changes = "--aplicar-cambios" in sys.argv[1:]
+
+    # --- NUEVO: selección de idioma en el primer arranque ---
+    if not idioma_esta_configurado():
+        if not _abrir_seleccion_idioma(app):
+            # El usuario cerró la ventana sin elegir: salimos limpiamente.
+            return 0
+
     splash = StartupSplash()
     if applying_changes:
-        splash.set_status("Aplicando cambios")
+        splash.set_status(tr("splash_aplicando_cambios"))
     app._mei_startup_splash = splash
     splash.show()
     app.processEvents()
@@ -115,15 +141,15 @@ def iniciar_app():
         splash.close()
         QMessageBox.critical(
             None,
-            "Error de configuración",
-            f"No se pudo leer {config_path}:\n{error}",
+            tr("msg_error_config_titulo"),
+            tr("msg_error_config", ruta=config_path, error=error),
         )
         return 1
 
     if config_completa:
         cache_exists = os.path.exists(_ruta_archivo_inicio("ultima_busqueda.json"))
         if cache_exists and not applying_changes:
-            splash.set_status("Cargando archivos backup...")
+            splash.set_status(tr("splash_cargando_backup"))
             app.processEvents()
 
         from VentanaPrincipal import MusicApp
@@ -132,7 +158,7 @@ def iniciar_app():
         if cache_exists:
             ventana.cargar_ultima_busqueda()
         if not applying_changes:
-            splash.set_status("Abriendo programa...")
+            splash.set_status(tr("splash_abriendo"))
         app._mei_main_window = ventana
 
     else:

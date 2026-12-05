@@ -1,5 +1,4 @@
 #ENG: Need to install the next librarys - ESP: Instala estas librerias, porfis
-spotdl
 pyinstaller
 spotipy
 yt-dlp

@@ -3,6 +3,7 @@ import platform
 from PySide6.QtCore import Qt, qVersion
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
+from Conf_idioma.idioma_manager import tr
 from ui.styles import THEME_DARK
 
 
@@ -13,30 +14,27 @@ class AcercaPage(QWidget):
         layout.setContentsMargins(30, 30, 30, 30)
         layout.setSpacing(12)
 
-        title = QLabel("Acerca de Mei's Player")
+        title = QLabel(tr("acerca_titulo"))
         title.setStyleSheet(
             f"font-size: 20pt; font-weight: 700; color: {THEME_DARK['accent']};"
         )
         layout.addWidget(title)
 
-        description = QLabel(
-            "Aplicación de escritorio para gestionar búsquedas y descargas de música."
-        )
+        description = QLabel(tr("acerca_descripcion"))
         description.setWordWrap(True)
         layout.addWidget(description)
 
-        system_title = QLabel("Información del sistema")
-        system_title.setStyleSheet("font-size: 12pt; font-weight: 700;")
+        system_title = QLabel(tr("acerca_sistema_titulo"))
+        system_title.setStyleSheet("font-size: 14pt; font-weight: 700;")
         layout.addWidget(system_title)
 
-        system_info = QLabel(
-            f"Sistema operativo: {platform.system()} {platform.release()}\n"
-            f"Arquitectura: {platform.machine()}\n"
-            f"Python: {platform.python_version()}\n"
-            f"Qt: {qVersion()}"
+        info = QLabel(
+            f"<b>OS:</b> {platform.system()} {platform.release()}<br>"
+            f"<b>Python:</b> {platform.python_version()}<br>"
+            f"<b>Qt:</b> {qVersion()}"
         )
-        system_info.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextSelectableByMouse
-        )
-        layout.addWidget(system_info)
+        info.setTextFormat(Qt.TextFormat.RichText)
+        info.setWordWrap(True)
+        layout.addWidget(info)
+
         layout.addStretch()

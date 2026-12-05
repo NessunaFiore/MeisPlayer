@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from Conf_idioma.idioma_manager import tr
 from ui.styles import THEME_DARK, resource_path
 
 
@@ -131,7 +132,7 @@ class StartupSplash(QWidget):
         )
         super().__init__(None, flags)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setWindowTitle("Mei's Player")
+        self.setWindowTitle(tr("app_titulo"))
         self.setFixedSize(390, 430)
 
         layout = QVBoxLayout(self)
@@ -165,7 +166,7 @@ class StartupSplash(QWidget):
         image.setGraphicsEffect(shadow)
         layout.addWidget(image, 0, Qt.AlignmentFlag.AlignCenter)
 
-        self.status_label = QLabel("Abriendo programa...")
+        self.status_label = QLabel(tr("splash_abriendo"))
         self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.status_label.setWordWrap(True)
         self.status_label.setSizePolicy(
