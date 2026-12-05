@@ -128,7 +128,7 @@ class ScrapingSinApi:
                 "álbumes o canciones individuales de Spotify."
             )
 
-        # --- NUEVO: Manejo de canciones individuales ---
+        
         if resource_type == "track":
             track_url = f"https://open.spotify.com/track/{resource_id}"
             oembed_url = f"https://open.spotify.com/oembed?url={track_url}"
@@ -166,9 +166,7 @@ class ScrapingSinApi:
                 "cover_url": cover_url,
                 "metadata_source": "spotify_public_track",
             }]
-        # -----------------------------------------------
-
-        # Lógica para playlists y álbumes (sin cambios)
+        
         embed_url = (
             f"https://open.spotify.com/embed/{resource_type}/{resource_id}"
         )
