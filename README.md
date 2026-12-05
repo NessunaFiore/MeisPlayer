@@ -2,13 +2,14 @@
 
 ![Status](https://img.shields.io/badge/Status-Release-brightgreen)
 ![Python](https://img.shields.io/badge/Python-3.10+-yellow)
+<<<<<<< HEAD
 ![License](https://img.shields.io/badge/License-MIT-green)
 ![yt-dlp](https://img.shields.io/badge/yt--dlp-API-red)
 
 **[English](#english) | [Español](#español)**
 
 ---
-
+s
 ## English
 
 Mei's Player is an Open Source desktop application designed to help preserve Spotify music in local format (MP3 and M4A) so you can listen to it offline.
@@ -65,6 +66,14 @@ Many thanks to Mei, for inspiring me every day and giving me the idea to start t
 Mei's Player es una aplicación de escritorio Open Source diseñada para ayudar a conservar música de Spotify en formato local (MP3 y M4A) para escucharla sin conexión a internet.
 
 **Repositorio:** [tu-enlace-de-repositorio-aqui]
+=======
+![Licencia](https://img.shields.io/badge/Licencia-MIT-green)
+![yt-dlp](https://img.shields.io/badge/yt--dlp-API-red)
+
+Mei's Player es una aplicación de escritorio Open Source diseñada para ayudar a conservar música de Spotify en formato local (MP3 y M4A) para escucharla sin conexión a internet.
+
+**Repositorio:** 
+>>>>>>> e54d8833c48e4c42fd9248f9766d44799a0c3908
 
 Este proyecto nació de la necesidad de tener un respaldo personal de la música, ya que las plataformas a veces eliminan contenido de forma repentina. La aplicación obtiene metadatos de Spotify mediante la API o, en modo sin API, desde las páginas públicas; busca el audio en YouTube Music (con un sistema de respaldo en YouTube normal) y usa el repositorio de `yt-dlp` https://github.com/yt-dlp/yt-dlp para extraer y descargar el audio con sus etiquetas y carátulas incrustadas.
 

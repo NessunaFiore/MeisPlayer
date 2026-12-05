@@ -1,4 +1,5 @@
 import re
+import json
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
@@ -117,16 +118,57 @@ class ScrapingSinApi:
     @classmethod
     def supports_url(cls, url):
         resource_type, _ = cls.spotify_resource_from_url(url)
-        return resource_type in ("playlist", "album")
+        return resource_type in ("playlist", "album", "track")
 
     def search_songs(self, url):
         resource_type, resource_id = self.spotify_resource_from_url(url)
-        if resource_type not in ("playlist", "album"):
+        if resource_type not in ("playlist", "album", "track"):
             raise ValueError(
-                "El modo sin API solo admite enlaces públicos a playlists o "
-                "álbumes de Spotify."
+                "El modo sin API solo admite enlaces públicos a playlists, "
+                "álbumes o canciones individuales de Spotify."
             )
 
+        # --- NUEVO: Manejo de canciones individuales ---
+        if resource_type == "track":
+            track_url = f"https://open.spotify.com/track/{resource_id}"
+            oembed_url = f"https://open.spotify.com/oembed?url={track_url}"
+            
+            try:
+                req = Request(oembed_url, headers={"User-Agent": self.USER_AGENT})
+                with urlopen(req, timeout=10) as response:
+                    oembed_data = json.loads(response.read().decode("utf-8"))
+            except Exception as error:
+                raise RuntimeError(
+                    f"No se pudieron obtener los metadatos de la canción: {error}"
+                ) from error
+
+            title = oembed_data.get("title", "Desconocido")
+            # El oEmbed no separa artista y título, así que buscamos la primera " - "
+            # para intentar separar. Si no hay guion, ponemos "Desconocido".
+            if " - " in title:
+                parts = title.split(" - ", 1)
+                artist = parts[0].strip()
+                name = parts[1].strip()
+            else:
+                artist = "Desconocido"
+                name = title
+
+            cover_url = oembed_data.get("thumbnail_url")
+
+            return [{
+                "name": name,
+                "artist": artist,
+                "url": track_url,
+                "album": "Desconocido",
+                "duration_ms": 0,
+                "duration_str": "--:--",
+                "year": "Desconocido",
+                "cover_url": cover_url,
+                "metadata_source": "spotify_public_track",
+            }]
+        # -----------------------------------------------
+
+        # Lógica para playlists y álbumes (sin cambios)
         embed_url = (
             f"https://open.spotify.com/embed/{resource_type}/{resource_id}"
         )
