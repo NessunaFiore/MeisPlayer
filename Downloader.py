@@ -1,3 +1,4 @@
+#Downloader.py
 import spotipy
 import os
 import sys
@@ -23,6 +24,7 @@ REDIRECT_URI = "http://127.0.0.1:8080/callback"
 MODO_API = "api"
 MODO_SIN_API = "scraping"
 FORMATOS_SOPORTADOS = ("mp3", "m4a")
+ARTISTA_DESCONOCIDO = "desconocido"
 
 
 def obtener_ruta_config():
@@ -167,6 +169,10 @@ class MusicDownloader:
         self._ytmusic_lock = threading.Lock()
 
     def _verificar_audio(self, ruta_audio, artista_esperado, titulo_esperado):
+        """
+        Devuelve (ok, query, artista): query = "artista titulo" según Shazam
+        y artista = solo el artista según Shazam.
+        """
         try:
             if getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS'):
                 directorio_ffmpeg = sys._MEIPASS
@@ -185,7 +191,7 @@ class MusicDownloader:
             subprocess.run(comando, check=True, creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
 
             if not os.path.exists(temp_fragmento):
-                return False, None
+                return False, None, None
 
             with open(temp_fragmento, "rb") as f:
                 audio_bytes = f.read()
@@ -202,17 +208,17 @@ class MusicDownloader:
                 except: pass
 
             if not resultado.matched:
-                return False, None
+                return False, None, None
 
             track = resultado.track
-            return True, f"{track.subtitle} {track.title}"
+            return True, f"{track.subtitle} {track.title}", track.subtitle
 
         except Exception as e:
             print(f"Aviso: Error en la verificacion con Shazam: {e}")
             if 'temp_fragmento' in locals() and os.path.exists(temp_fragmento):
                 try: os.remove(temp_fragmento)
                 except: pass
-            return False, None
+            return False, None, None
 
     def search_songs(self, url):
         if self.mode == MODO_SIN_API:
@@ -329,6 +335,55 @@ class MusicDownloader:
             )
         )
 
+    @staticmethod
+    def _artista_desconocido(song_dict):
+        artista = (song_dict.get("artist") or "").strip().casefold()
+        return not artista or artista == ARTISTA_DESCONOCIDO
+
+    @staticmethod
+    def _artista_desde_resultado(resultado):
+        """Devuelve el nombre del primer artista de un resultado de YT Music."""
+        if not resultado:
+            return None
+        artistas = resultado.get("artists") or []
+        for artista in artistas:
+            if isinstance(artista, dict) and artista.get("name"):
+                return artista["name"]
+        return None
+
+    def _resolver_artista_desconocido(self, song_dict):
+        """
+        Si el artista es desconocido (modo sin API, canciones individuales),
+        lo completa con el que devuelve YouTube Music. Solo se acepta si el
+        título del resultado se parece lo suficiente al de la canción.
+        """
+        if not self._es_metadatos_publicos_sin_api(song_dict):
+            return
+        if not self._artista_desconocido(song_dict):
+            return
+
+        resultado = self._buscar_resultado_ytmusic(song_dict)
+        if not resultado:
+            return
+
+        similitud = difflib.SequenceMatcher(
+            None,
+            song_dict.get("name", "").lower(),
+            resultado.get("title", "").lower(),
+        ).ratio()
+        if similitud < 0.80:
+            return
+
+        artista = self._artista_desde_resultado(resultado)
+        if not artista:
+            return
+
+        song_dict["artist"] = artista
+        # Reutiliza el resultado ya encontrado con la nueva clave (con artista)
+        # para no repetir la búsqueda en YouTube Music.
+        with self._ytmusic_lock:
+            self._ytmusic_result_cache[self._ytmusic_cache_key(song_dict)] = resultado
+
     def _actualizar_metadatos_desde_ytmusic(self, song_dict, resultado):
         if not self._es_metadatos_publicos_sin_api(song_dict):
             return
@@ -370,6 +425,12 @@ class MusicDownloader:
                         or cover_url
                     )
 
+        # Si el scraping no pudo obtener el artista, se toma el de YouTube Music.
+        if self._artista_desconocido(song_dict):
+            artista = self._artista_desde_resultado(resultado)
+            if artista:
+                song_dict["artist"] = artista
+
         if album:
             song_dict["album"] = album
         if year:
@@ -389,7 +450,12 @@ class MusicDownloader:
             if cache_key in self._ytmusic_result_cache:
                 return self._ytmusic_result_cache[cache_key]
 
-            query = f"{song_dict['artist']} {song_dict['name']}"
+            # Si no se conoce el artista, se busca solo por el título
+            # para no contaminar la consulta con la palabra "Desconocido".
+            if self._artista_desconocido(song_dict):
+                query = song_dict['name']
+            else:
+                query = f"{song_dict['artist']} {song_dict['name']}"
             search_results = self.ytmusic.search(
                 query,
                 filter="songs",
@@ -419,10 +485,10 @@ class MusicDownloader:
             return selected_result
 
     def obtener_metadatos_preview(self, song_dict):
-        if (
-            not self._es_metadatos_publicos_sin_api(song_dict)
-            or song_dict.get("cover_url")
-        ):
+        if not self._es_metadatos_publicos_sin_api(song_dict):
+            return None
+        # Solo se consulta si falta la portada o si el artista es desconocido.
+        if song_dict.get("cover_url") and not self._artista_desconocido(song_dict):
             return None
 
         resultado = self._buscar_resultado_ytmusic(song_dict)
@@ -441,7 +507,7 @@ class MusicDownloader:
         self._actualizar_metadatos_desde_ytmusic(metadatos, resultado)
         return {
             key: metadatos[key]
-            for key in ("album", "year", "cover_url")
+            for key in ("artist", "album", "year", "cover_url")
             if key in metadatos
         }
 
@@ -453,6 +519,14 @@ class MusicDownloader:
             )
         if self._es_playlist_publica_sin_api(song_dict):
             song_dict["cover_url"] = None
+
+        # Antes de nada, intenta resolver el artista si el scraping no lo dio.
+        # Así el nombre de archivo, la búsqueda, los tags y la letra usan el artista real.
+        try:
+            self._resolver_artista_desconocido(song_dict)
+        except Exception as e:
+            print(f"Aviso: no se pudo resolver el artista de '{song_dict.get('name')}': {e}")
+
         try:
             safe_title = "".join([c for c in song_dict['name'] if c.isalpha() or c.isdigit() or c in ' -_,']).rstrip()
 
@@ -546,7 +620,7 @@ class MusicDownloader:
 
                         downloaded_file = f"{temp_download_path}.{formato}"
                         if os.path.exists(downloaded_file):
-                            shazam_ok, shazam_query = self._verificar_audio(downloaded_file, song_dict['artist'], song_dict['name'])
+                            shazam_ok, shazam_query, shazam_artista = self._verificar_audio(downloaded_file, song_dict['artist'], song_dict['name'])
 
                             if shazam_ok and shazam_query:
                                 shazam_query_lower = shazam_query.lower()
@@ -556,6 +630,9 @@ class MusicDownloader:
                                 if sim_titulo >= 0.70:
                                     nombre_para_rescate = shazam_query
                                     print(f"Shazam confirmado por similitud de titulo. Preparando rescate usando: {nombre_para_rescate}")
+                                    # Si aún no se conoce el artista, se usa el que identificó Shazam.
+                                    if self._artista_desconocido(song_dict) and shazam_artista:
+                                        song_dict["artist"] = shazam_artista
                                 else:
                                     print(f"Shazam se equivoco (dijo: '{shazam_query}' con {sim_titulo*100:.1f}% de similitud). Ignorando y usando metadatos de Spotify.")
                                     nombre_para_rescate = None
@@ -574,8 +651,11 @@ class MusicDownloader:
                         print(f"Usando query de Shazam: {query_rescate}")
                     else:
                         clean_name = song_dict['name'].replace('-', ' ').replace('_', ' ')
-                        clean_artist = song_dict['artist'].replace('-', ' ').replace('_', ' ')
-                        query_rescate = f"{clean_artist} {clean_name}"
+                        if self._artista_desconocido(song_dict):
+                            query_rescate = clean_name
+                        else:
+                            clean_artist = song_dict['artist'].replace('-', ' ').replace('_', ' ')
+                            query_rescate = f"{clean_artist} {clean_name}"
                         print(f"Usando query de Spotify: {query_rescate}")
 
                     url_rescate = f"ytsearch1:{query_rescate}"

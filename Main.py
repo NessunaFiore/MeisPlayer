@@ -119,10 +119,8 @@ def iniciar_app():
 
     applying_changes = "--aplicar-cambios" in sys.argv[1:]
 
-    # --- NUEVO: selección de idioma en el primer arranque ---
     if not idioma_esta_configurado():
         if not _abrir_seleccion_idioma(app):
-            # El usuario cerró la ventana sin elegir: salimos limpiamente.
             return 0
 
     splash = StartupSplash()
