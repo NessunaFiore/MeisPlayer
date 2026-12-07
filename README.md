@@ -220,4 +220,3 @@ Mei's Player ha sido creado únicamente con **fines educativos y de conservació
 
 * **Versión Android:** Visita [Mei's Player (Android)](https://github.com/NessunaFiore/MeisPlayerAndroid) desarrollada con Kotlin y Jetpack Compose.
 * Muchas gracias a Mei, por inspirarme cada día y aportarme la idea para emprender este proyecto, hecho y pensado para ella. Te quiero, te amo y te adoro.
-```
