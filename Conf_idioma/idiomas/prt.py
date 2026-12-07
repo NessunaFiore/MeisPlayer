@@ -292,4 +292,22 @@ TEXTOS_PRT = {
     "progreso_descargando": "Baixando{puntos}",
     "progreso_completado": "Concluído",
     "progreso_error": "Erro",
+
+        # --- Histórico ---
+    "nav_historial": "Histórico",
+    "historial_titulo": "Histórico",
+    "historial_vacio": "Você ainda não carregou nenhuma playlist, álbum ou música.",
+    "historial_abrir": "Abrir",
+    "historial_eliminar_tooltip": "Remover do histórico",
+    "historial_borrar_todo": "Limpar histórico",
+    "historial_borrar_titulo": "Limpar histórico",
+    "historial_borrar_pregunta": "Tem certeza de que deseja limpar todo o histórico?",
+    "historial_tipo_playlist": "Playlist",
+    "historial_tipo_album": "Álbum",
+    "historial_tipo_track": "Música",
+    "historial_tipo_youtube": "YouTube",
+    "historial_playlist_spotify": "Playlist do Spotify",
+    "historial_album_spotify": "Álbum do Spotify",
+    "historial_track_spotify": "Música do Spotify",
+    "historial_playlist_yt": "Playlist do YouTube",
 }

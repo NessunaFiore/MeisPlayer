@@ -305,4 +305,22 @@ TEXTOS_ESP = {
     "progreso_descargando": "Descargando{puntos}",
     "progreso_completado": "Completado",
     "progreso_error": "Error",
+
+        # --- Historial ---
+    "nav_historial": "Historial",
+    "historial_titulo": "Historial",
+    "historial_vacio": "Aún no has cargado ninguna playlist, álbum o canción.",
+    "historial_abrir": "Abrir",
+    "historial_eliminar_tooltip": "Quitar del historial",
+    "historial_borrar_todo": "Borrar historial",
+    "historial_borrar_titulo": "Borrar historial",
+    "historial_borrar_pregunta": "¿Seguro que quieres borrar todo el historial?",
+    "historial_tipo_playlist": "Playlist",
+    "historial_tipo_album": "Álbum",
+    "historial_tipo_track": "Canción",
+    "historial_tipo_youtube": "YouTube",
+    "historial_playlist_spotify": "Playlist de Spotify",
+    "historial_album_spotify": "Álbum de Spotify",
+    "historial_track_spotify": "Canción de Spotify",
+    "historial_playlist_yt": "Playlist de YouTube",
 }

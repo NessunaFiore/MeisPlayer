@@ -1,3 +1,4 @@
+#VentanaPrincipal.py
 import json
 import os
 import subprocess
@@ -41,6 +42,7 @@ from Downloader import (
 )
 from DownloaderYT import MusicDownloaderYT
 from VentanaConfig import ConfigApp
+from ui.historial import HistorialStore
 from ui.styles import (
     THEME_DARK,
     cargar_pixmap,
@@ -108,6 +110,10 @@ class MusicApp(QMainWindow):
         else:
             base_path = os.path.dirname(os.path.abspath(__file__))
         self.ruta_cache = os.path.join(base_path, "ultima_busqueda.json")
+        self.historial_store = HistorialStore(
+            os.path.join(base_path, "historial.json")
+        )
+        self._ultima_url_buscada = ""
 
         self._create_widgets()
         self._create_tray_icon()
@@ -183,7 +189,7 @@ class MusicApp(QMainWindow):
             self.salir_programa()
         except Exception as error:
             QMessageBox.critical(self, tr("config_error_titulo"), str(error))
-            
+
     def seleccionar_tema(self, theme_id):
         if theme_manager.current_theme_id == theme_id:
             theme_name = theme_manager.get_theme(theme_id).name
@@ -711,6 +717,7 @@ class MusicApp(QMainWindow):
             return
         self.btn_buscar.setEnabled(False)
         self.btn_limpiar.setEnabled(False)
+        self._ultima_url_buscada = url
         threading.Thread(
             target=self._buscar_en_hilo,
             args=(url,),
@@ -916,6 +923,7 @@ class MusicApp(QMainWindow):
         self.btn_buscar.setEnabled(True)
         self.btn_limpiar.setEnabled(True)
         self.guardar_busqueda()
+        self._registrar_historial(self._ultima_url_buscada, nuevas_canciones)
         self.url_entry.clear()
 
     def _aplicar_portadas_precargadas(self, canciones, items, cached_covers):
@@ -951,6 +959,129 @@ class MusicApp(QMainWindow):
         self._actualizar_reportes()
         self.list_view.scrollToTop()
 
+    # ------------------------------------------------------------ historial
+    def _refrescar_historial(self):
+        page = getattr(self, "historial_page", None)
+        if page is not None:
+            page.set_items(self.historial_store.items)
+
+    def _registrar_historial(self, url, canciones):
+        if not url or not canciones:
+            return
+        threading.Thread(
+            target=self._resolver_historial_en_hilo,
+            args=(url, list(canciones)),
+            daemon=True,
+        ).start()
+
+    def _resolver_historial_en_hilo(self, url, canciones):
+        try:
+            item = self._crear_item_historial(url, canciones)
+        except Exception as error:
+            print(f"No se pudo registrar el historial: {error}")
+            return
+        self._dispatcher.post(self._agregar_historial, item)
+
+    def _agregar_historial(self, item):
+        self.historial_store.agregar(item)
+        self._refrescar_historial()
+
+    def _crear_item_historial(self, url, canciones):
+        primera = canciones[0]
+        es_youtube = "youtube.com" in url or "youtu.be" in url
+
+        if es_youtube:
+            tipo = "youtube"
+            if len(canciones) == 1:
+                nombre = primera.get("name")
+            else:
+                nombre = tr("historial_playlist_yt")
+            portada = primera.get("cover_url")
+        else:
+            tipo, nombre, portada = self._info_spotify_historial(
+                url,
+                primera,
+            )
+            portada = portada or primera.get("cover_url")
+
+        return {
+            "tipo": tipo,
+            "url": url,
+            "nombre": nombre or tr("historial_playlist_spotify"),
+            "portada": portada,
+            "n_canciones": len(canciones),
+        }
+
+    def _info_spotify_historial(self, url, primera):
+        scraper = self.downloader_sp.scraper_sin_api
+        tipo, recurso_id = scraper.spotify_resource_from_url(url)
+        tipo = tipo or "playlist"
+        nombre, portada = None, None
+
+        # 1) oEmbed público (si tu ScrapingSinApi lo tiene, como en Android)
+        if recurso_id:
+            oembed = getattr(scraper, "_oembed", None)
+            if callable(oembed):
+                try:
+                    datos = oembed(
+                        f"https://open.spotify.com/{tipo}/{recurso_id}"
+                    ) or {}
+                    nombre = datos.get("title")
+                    portada = datos.get("thumbnail_url")
+                except Exception as error:
+                    print(f"oEmbed falló: {error}")
+
+        # 2) API de Spotify (modo API)
+        sp = getattr(self.downloader_sp, "sp", None)
+        if not nombre and sp is not None and recurso_id:
+            try:
+                info = None
+                if tipo == "playlist":
+                    info = sp.playlist(recurso_id, fields="name,images")
+                elif tipo == "album":
+                    info = sp.album(recurso_id)
+                if info:
+                    nombre = info.get("name")
+                    imagenes = info.get("images") or []
+                    if imagenes and not portada:
+                        portada = imagenes[0].get("url")
+            except Exception as error:
+                print(f"No se pudo leer el nombre desde la API: {error}")
+
+        # 3) Respaldo con lo que ya se tiene
+        if not nombre:
+            if tipo == "track":
+                nombre = primera.get("name")
+            elif tipo == "album" and primera.get("album") not in (None, "Desconocido"):
+                nombre = primera["album"]
+            else:
+                nombre = tr(f"historial_{tipo}_spotify")
+        return tipo, nombre, portada
+
+    def abrir_desde_historial(self, url):
+        self._select_page(0)
+        self.url_entry.setText(url)
+        if self.btn_buscar.isEnabled():
+            self.iniciar_busqueda()
+
+    def eliminar_de_historial(self, url):
+        self.historial_store.eliminar(url)
+        self._refrescar_historial()
+
+    def vaciar_historial(self):
+        if not self.historial_store.items:
+            return
+        respuesta = QMessageBox.question(
+            self,
+            tr("historial_borrar_titulo"),
+            tr("historial_borrar_pregunta"),
+        )
+        if respuesta != QMessageBox.StandardButton.Yes:
+            return
+        self.historial_store.vaciar()
+        self._refrescar_historial()
+
+    # ------------------------------------------------------------ descarga
     def toggle_all(self):
         nuevo_estado = not self.items_ui[0]["selected"] if self.items_ui else False
         for item in self.items_ui:

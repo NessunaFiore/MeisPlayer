@@ -293,4 +293,22 @@ TEXTOS_ITL = {
     "progreso_descargando": "Download{puntos}",
     "progreso_completado": "Completato",
     "progreso_error": "Errore",
+
+        # --- Cronologia ---
+    "nav_historial": "Cronologia",
+    "historial_titulo": "Cronologia",
+    "historial_vacio": "Non hai ancora nessuna playlist, album o brano caricato.",
+    "historial_abrir": "Apri",
+    "historial_eliminar_tooltip": "Rimuovi dalla cronologia",
+    "historial_borrar_todo": "Cancella cronologia",
+    "historial_borrar_titulo": "Cancella cronologia",
+    "historial_borrar_pregunta": "Sei sicuro di voler cancellare tutta la cronologia?",
+    "historial_tipo_playlist": "Playlist",
+    "historial_tipo_album": "Album",
+    "historial_tipo_track": "Brano",
+    "historial_tipo_youtube": "YouTube",
+    "historial_playlist_spotify": "Playlist di Spotify",
+    "historial_album_spotify": "Album di Spotify",
+    "historial_track_spotify": "Brano di Spotify",
+    "historial_playlist_yt": "Playlist di YouTube",
 }

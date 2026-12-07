@@ -1,15 +1,26 @@
 .venv/
+venv/
+env/
+
 __pycache__/
-.covers_cache/
+*.py[cod]
+*$py.class
+
 .cache/
+.covers_cache/
+.pytest_cache/
+.mypy_cache/
+.DS_Store
+
 build/
 dist/
 Output/
 
+
 config.json
 error_debug.txt
 ultima_busqueda.json
-.cache
+cache/
+historial.json
 
 instalador.iss
-

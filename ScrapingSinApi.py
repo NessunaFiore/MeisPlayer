@@ -1,9 +1,9 @@
-#ScrapingSinApi
+#ScrapingSinApi.py
 import re
 import json
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 from urllib.request import Request, urlopen
 
 
@@ -24,10 +24,21 @@ class _PlaylistHTMLParser(HTMLParser):
             self.cover_url = attributes.get("src")
 
         if tag == "li" and re.fullmatch(r"tracklist-row-\d+", test_id):
-            self._track = {"name": "", "artist": "", "duration_str": ""}
+            self._track = {
+                "name": "",
+                "artist": "",
+                "duration_str": "",
+                "track_id": "",
+            }
 
         if self._track is None:
             return
+
+        # Captura el ID de la canción para poder pedir su portada por oEmbed.
+        if tag == "a" and not self._track["track_id"]:
+            match = re.search(r"/track/([A-Za-z0-9]+)", attributes.get("href") or "")
+            if match:
+                self._track["track_id"] = match.group(1)
 
         if tag == "span" and test_id == "tag":
             self._inside_explicit_tag = True
@@ -121,6 +132,35 @@ class ScrapingSinApi:
         resource_type, _ = cls.spotify_resource_from_url(url)
         return resource_type in ("playlist", "album", "track")
 
+    @classmethod
+    def _oembed(cls, resource_url):
+        """
+        Consulta el oEmbed público de Spotify para una playlist, álbum o
+        canción. Devuelve un dict con 'title' (nombre real del recurso) y
+        'thumbnail_url' (portada), o {} si no se pudo obtener.
+        """
+        if not resource_url:
+            return {}
+        try:
+            request = Request(
+                "https://open.spotify.com/oembed?url=" + quote(resource_url, safe=""),
+                headers={"User-Agent": cls.USER_AGENT},
+            )
+            with urlopen(request, timeout=10) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            return data if isinstance(data, dict) else {}
+        except Exception as error:
+            print(f"Aviso: no se pudo consultar oEmbed de Spotify: {error}")
+            return {}
+
+    @classmethod
+    def portada_de_track(cls, track_url):
+        """
+        Devuelve la portada oficial de una canción de Spotify (vía oEmbed)
+        o None si no se pudo obtener.
+        """
+        return cls._oembed(track_url).get("thumbnail_url") or None
+
     def search_songs(self, url):
         resource_type, resource_id = self.spotify_resource_from_url(url)
         if resource_type not in ("playlist", "album", "track"):
@@ -129,11 +169,10 @@ class ScrapingSinApi:
                 "álbumes o canciones individuales de Spotify."
             )
 
-        
         if resource_type == "track":
             track_url = f"https://open.spotify.com/track/{resource_id}"
             oembed_url = f"https://open.spotify.com/oembed?url={track_url}"
-            
+
             try:
                 req = Request(oembed_url, headers={"User-Agent": self.USER_AGENT})
                 with urlopen(req, timeout=10) as response:
@@ -160,6 +199,7 @@ class ScrapingSinApi:
                 "name": name,
                 "artist": artist,
                 "url": track_url,
+                "track_url": track_url,
                 "album": "Desconocido",
                 "duration_ms": 0,
                 "duration_str": "--:--",
@@ -167,7 +207,7 @@ class ScrapingSinApi:
                 "cover_url": cover_url,
                 "metadata_source": "spotify_public_track",
             }]
-        
+
         embed_url = (
             f"https://open.spotify.com/embed/{resource_type}/{resource_id}"
         )
@@ -218,6 +258,11 @@ class ScrapingSinApi:
                     "name": track["name"],
                     "artist": track["artist"],
                     "url": spotify_url,
+                    "track_url": (
+                        f"https://open.spotify.com/track/{track['track_id']}"
+                        if track.get("track_id")
+                        else None
+                    ),
                     "album": "Desconocido",
                     "duration_ms": track["duration_ms"],
                     "duration_str": f"{minutes}:{seconds:02d}",

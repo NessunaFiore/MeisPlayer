@@ -1,6 +1,7 @@
 #Downloader.py
 import spotipy
 import os
+import re
 import sys
 import yt_dlp
 import urllib.request
@@ -351,6 +352,54 @@ class MusicDownloader:
                 return artista["name"]
         return None
 
+    @staticmethod
+    def _normalizar_titulo(texto):
+        """Quita (feat. X), [Live], '- Remastered 2011', etc. para comparar títulos."""
+        texto = (texto or "").casefold()
+        texto = re.sub(r"\(.*?\)|\[.*?\]", " ", texto)
+        texto = re.sub(r"\s-\s.*$", " ", texto)
+        texto = re.sub(r"\b(feat|ft)\.?\s.*$", " ", texto)
+        texto = re.sub(r"[^\w\s]", " ", texto)
+        return " ".join(texto.split())
+
+    def _resultado_es_confiable(self, song_dict, resultado):
+        """
+        Decide si un resultado de YouTube Music corresponde a la canción.
+        Es más tolerante que una comparación literal de títulos.
+        """
+        if not resultado:
+            return False
+
+        a = self._normalizar_titulo(song_dict.get("name", ""))
+        b = self._normalizar_titulo(resultado.get("title", ""))
+        similitud = difflib.SequenceMatcher(None, a, b).ratio()
+
+        if similitud >= 0.80:
+            return True
+        if len(a) >= 4 and len(b) >= 4 and (a in b or b in a):
+            return True
+
+        # Duración casi idéntica + títulos medianamente parecidos
+        duracion = resultado.get("duration_seconds")
+        objetivo = (song_dict.get("duration_ms") or 0) / 1000
+        return bool(
+            duracion is not None
+            and objetivo
+            and abs(duracion - objetivo) <= 3
+            and similitud >= 0.5
+        )
+
+    def _completar_portada(self, song_dict):
+        """Respaldo: portada oficial de Spotify (oEmbed) si aún no hay ninguna."""
+        if song_dict.get("cover_url"):
+            return
+        track_url = song_dict.get("track_url")
+        if not track_url:
+            return
+        cover = self.scraper_sin_api.portada_de_track(track_url)
+        if cover:
+            song_dict["cover_url"] = cover
+
     def _resolver_artista_desconocido(self, song_dict):
         """
         Si el artista es desconocido (modo sin API, canciones individuales),
@@ -366,12 +415,7 @@ class MusicDownloader:
         if not resultado:
             return
 
-        similitud = difflib.SequenceMatcher(
-            None,
-            song_dict.get("name", "").lower(),
-            resultado.get("title", "").lower(),
-        ).ratio()
-        if similitud < 0.80:
+        if not self._resultado_es_confiable(song_dict, resultado):
             return
 
         artista = self._artista_desde_resultado(resultado)
@@ -435,7 +479,9 @@ class MusicDownloader:
             song_dict["album"] = album
         if year:
             song_dict["year"] = str(year)
-        song_dict["cover_url"] = cover_url
+        # No se pisa una portada existente con un valor vacío.
+        if cover_url:
+            song_dict["cover_url"] = cover_url
 
     def _ytmusic_cache_key(self, song_dict):
         return (
@@ -491,20 +537,22 @@ class MusicDownloader:
         if song_dict.get("cover_url") and not self._artista_desconocido(song_dict):
             return None
 
-        resultado = self._buscar_resultado_ytmusic(song_dict)
-        if not resultado:
-            return None
-
-        similitud = difflib.SequenceMatcher(
-            None,
-            song_dict.get("name", "").lower(),
-            resultado.get("title", "").lower(),
-        ).ratio()
-        if similitud < 0.80:
-            return None
-
         metadatos = dict(song_dict)
-        self._actualizar_metadatos_desde_ytmusic(metadatos, resultado)
+
+        # Paso 1: YouTube Music (con comparación de títulos tolerante).
+        try:
+            resultado = self._buscar_resultado_ytmusic(song_dict)
+        except Exception as error:
+            print(f"Aviso: falló la búsqueda en YouTube Music: {error}")
+            resultado = None
+
+        if self._resultado_es_confiable(song_dict, resultado):
+            self._actualizar_metadatos_desde_ytmusic(metadatos, resultado)
+
+        # Paso 2: si sigue sin portada, la portada oficial de Spotify.
+        if not metadatos.get("cover_url"):
+            self._completar_portada(metadatos)
+
         return {
             key: metadatos[key]
             for key in ("artist", "album", "year", "cover_url")
@@ -517,8 +565,6 @@ class MusicDownloader:
             raise ValueError(
                 "El formato de descarga seleccionado no está disponible."
             )
-        if self._es_playlist_publica_sin_api(song_dict):
-            song_dict["cover_url"] = None
 
         # Antes de nada, intenta resolver el artista si el scraping no lo dio.
         # Así el nombre de archivo, la búsqueda, los tags y la letra usan el artista real.
@@ -615,6 +661,15 @@ class MusicDownloader:
                         descarga_correcta = True
                     else:
                         print(f"Coincidencia de metadatos baja ({similitud*100:.1f}%). Verificando con Shazam...")
+
+                        # Si el resultado es confiable por otros criterios (título
+                        # normalizado, duración), se aprovechan sus metadatos y portada.
+                        if self._resultado_es_confiable(song_dict, selected_result):
+                            self._actualizar_metadatos_desde_ytmusic(
+                                song_dict,
+                                selected_result,
+                            )
+
                         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                             ydl.download([url_youtube])
 
@@ -676,6 +731,10 @@ class MusicDownloader:
 
             if not os.path.exists(downloaded_file):
                 raise Exception("El archivo no se descargó correctamente.")
+
+            # Respaldo: si ninguna fuente dio portada, se usa la oficial de Spotify.
+            if not song_dict.get("cover_url"):
+                self._completar_portada(song_dict)
 
             temp_cover_file = None
             if song_dict.get('cover_url'):
