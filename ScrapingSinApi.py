@@ -1,6 +1,7 @@
 #ScrapingSinApi.py
 import re
 import json
+import html as html_lib
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
@@ -29,10 +30,18 @@ class _PlaylistHTMLParser(HTMLParser):
                 "artist": "",
                 "duration_str": "",
                 "track_id": "",
+                "cover_url": None,
             }
 
         if self._track is None:
             return
+
+        # Portada propia de la fila (si Spotify la incluye en el HTML).
+        # Con esto no hace falta buscar la portada en YouTube Music.
+        if tag == "img" and self._track.get("cover_url") is None:
+            source = attributes.get("src")
+            if source:
+                self._track["cover_url"] = source
 
         # Captura el ID de la canción para poder pedir su portada por oEmbed.
         if tag == "a" and not self._track["track_id"]:
@@ -88,6 +97,19 @@ def _duration_to_milliseconds(duration):
     return seconds * 1000
 
 
+def _limpiar_texto(texto):
+    if not isinstance(texto, str):
+        return ""
+    return html_lib.unescape(texto).replace("\xa0", " ").strip()
+
+
+def _duration_to_str(milliseconds):
+    if not milliseconds:
+        return "--:--"
+    minutes, seconds = divmod(int(milliseconds) // 1000, 60)
+    return f"{minutes}:{seconds:02d}"
+
+
 class ScrapingSinApi:
     MAX_PLAYLIST_TRACKS = 100
     USER_AGENT = (
@@ -120,7 +142,7 @@ class ScrapingSinApi:
         )
         if not match:
             return None, None
-        return match.group(1), match.group(2)
+        return match.group(1).lower(), match.group(2)
 
     @classmethod
     def playlist_id_from_url(cls, url):
@@ -161,6 +183,94 @@ class ScrapingSinApi:
         """
         return cls._oembed(track_url).get("thumbnail_url") or None
 
+    @classmethod
+    def _abrir_url(cls, url, timeout=15, accept="*/*"):
+        request = Request(
+            url,
+            headers={
+                "User-Agent": cls.USER_AGENT,
+                "Accept": accept,
+                "Accept-Language": "es,en;q=0.8",
+            },
+        )
+        with urlopen(request, timeout=timeout) as response:
+            return response.read().decode("utf-8", errors="replace")
+
+    @staticmethod
+    def _next_data_entity(page_html):
+        """La página embed trae un JSON (__NEXT_DATA__) con nombre, artistas y duración."""
+        match = re.search(
+            r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>',
+            page_html,
+            re.DOTALL,
+        )
+        if not match:
+            return {}
+        try:
+            data = json.loads(match.group(1))
+            entity = data["props"]["pageProps"]["state"]["data"]["entity"]
+            return entity if isinstance(entity, dict) else {}
+        except (ValueError, KeyError, TypeError):
+            return {}
+
+    @staticmethod
+    def _cover_de_entity(entity):
+        cover = entity.get("coverArt")
+        sources = cover.get("sources") if isinstance(cover, dict) else None
+        valid = [
+            source for source in sources or []
+            if isinstance(source, dict) and source.get("url")
+        ]
+        if not valid:
+            return None
+        best = max(valid, key=lambda s: (s.get("width") or 0) * (s.get("height") or 0))
+        return best["url"]
+
+    @staticmethod
+    def _artista_de_entity(entity):
+        for artist in entity.get("artists") or []:
+            if isinstance(artist, dict) and artist.get("name"):
+                return _limpiar_texto(artist["name"])
+        return _limpiar_texto(entity.get("subtitle"))
+
+    def _buscar_track(self, track_url, embed_url):
+        oembed = self._oembed(track_url)
+
+        # El oEmbed solo da título y miniatura; artista y duración salen de la página embed.
+        entity = {}
+        try:
+            entity = self._next_data_entity(
+                self._abrir_url(embed_url, timeout=10, accept="text/html")
+            )
+        except Exception as error:
+            print(f"Aviso: no se pudo leer la página embed de la canción: {error}")
+
+        name = (
+            _limpiar_texto(oembed.get("title"))
+            or _limpiar_texto(entity.get("name"))
+            or _limpiar_texto(entity.get("title"))
+        )
+        if not name:
+            raise RuntimeError("No se pudieron obtener los metadatos de la canción.")
+
+        artist = self._artista_de_entity(entity) or "Desconocido"
+        duration = entity.get("duration")
+        duration_ms = int(duration) if isinstance(duration, (int, float)) else 0
+        cover_url = oembed.get("thumbnail_url") or self._cover_de_entity(entity)
+
+        return [{
+            "name": name,
+            "artist": artist,
+            "url": track_url,
+            "track_url": track_url,
+            "album": "Desconocido",
+            "duration_ms": duration_ms,
+            "duration_str": _duration_to_str(duration_ms),
+            "year": "Desconocido",
+            "cover_url": cover_url,
+            "metadata_source": "spotify_public_track",
+        }]
+
     def search_songs(self, url):
         resource_type, resource_id = self.spotify_resource_from_url(url)
         if resource_type not in ("playlist", "album", "track"):
@@ -170,43 +280,10 @@ class ScrapingSinApi:
             )
 
         if resource_type == "track":
-            track_url = f"https://open.spotify.com/track/{resource_id}"
-            oembed_url = f"https://open.spotify.com/oembed?url={track_url}"
-
-            try:
-                req = Request(oembed_url, headers={"User-Agent": self.USER_AGENT})
-                with urlopen(req, timeout=10) as response:
-                    oembed_data = json.loads(response.read().decode("utf-8"))
-            except Exception as error:
-                raise RuntimeError(
-                    f"No se pudieron obtener los metadatos de la canción: {error}"
-                ) from error
-
-            title = oembed_data.get("title", "Desconocido")
-            # El oEmbed no separa artista y título, así que buscamos la primera " - "
-            # para intentar separar. Si no hay guion, ponemos "Desconocido".
-            if " - " in title:
-                parts = title.split(" - ", 1)
-                artist = parts[0].strip()
-                name = parts[1].strip()
-            else:
-                artist = "Desconocido"
-                name = title
-
-            cover_url = oembed_data.get("thumbnail_url")
-
-            return [{
-                "name": name,
-                "artist": artist,
-                "url": track_url,
-                "track_url": track_url,
-                "album": "Desconocido",
-                "duration_ms": 0,
-                "duration_str": "--:--",
-                "year": "Desconocido",
-                "cover_url": cover_url,
-                "metadata_source": "spotify_public_track",
-            }]
+            return self._buscar_track(
+                f"https://open.spotify.com/track/{resource_id}",
+                f"https://open.spotify.com/embed/track/{resource_id}",
+            )
 
         embed_url = (
             f"https://open.spotify.com/embed/{resource_type}/{resource_id}"
@@ -253,6 +330,13 @@ class ScrapingSinApi:
         for track in tracks:
             duration_seconds = track["duration_ms"] // 1000
             minutes, seconds = divmod(duration_seconds, 60)
+            # Álbum: todas las canciones comparten la portada del álbum.
+            # Playlist: cada fila trae la suya (o None y se completa luego).
+            cover_url = (
+                parser.cover_url
+                if resource_type == "album"
+                else track.get("cover_url")
+            )
             songs.append(
                 {
                     "name": track["name"],
@@ -267,9 +351,7 @@ class ScrapingSinApi:
                     "duration_ms": track["duration_ms"],
                     "duration_str": f"{minutes}:{seconds:02d}",
                     "year": "Desconocido",
-                    "cover_url": (
-                        parser.cover_url if resource_type == "album" else None
-                    ),
+                    "cover_url": cover_url,
                     "metadata_source": metadata_source,
                 }
             )
