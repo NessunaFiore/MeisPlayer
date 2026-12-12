@@ -131,6 +131,7 @@ class LyricsView(QWidget):
         super().__init__(parent)
         self.setAcceptDrops(True)
         self._store = store
+        self._transparent_bg = False
         self._bg_color = QColor(34, 24, 46)
         self._doc = LrcDocument()
         self._lrc_path: Optional[str] = None
@@ -520,6 +521,8 @@ class LyricsView(QWidget):
                 break
 
     def paintEvent(self, event) -> None:
+        if self._transparent_bg:
+            return
         p = QPainter(self)
         grad = QLinearGradient(0, 0, 0, self.height())
         grad.setColorAt(0.0, self._bg_color.lighter(112))

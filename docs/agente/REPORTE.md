@@ -81,3 +81,11 @@
   - `meisplayer/ui/icons.py`: punto indicador `active=True` y fondo/color diferenciado para distinguir claramente `shuffle` (y `repeat`) activo vs inactivo.
   - `meisplayer/ui/mini_player.py`: botón de letra en barra superior que cambia a vista flotante de letra sincronizada; deshabilitado si no hay letra sincronizada.
 - **Evidencia:** 36 tests OK (`test_player_smoke.py` valida marquee, letra flotante y botón deshabilitado sin sincronía).
+
+## 2026-12-12 18:40 — Desvanecimiento por color de carátula (modo normal y modo letras)
+- **Qué se hizo:**
+  - `meisplayer/ui/player_page.py`: `paintEvent` con desvanecimiento (`QLinearGradient` + `QRadialGradient`). Sin letras, el difuminado aplica solo al contenedor del reproductor y se desvanece hacia los bordes mostrando los colores de la app; en modo letras, todo el contenedor toma el color de la carátula con desvanecimiento en los bordes.
+  - `meisplayer/ui/delegates.py`: filas transparentes en reposo para que el desvanecimiento sea visible detrás de la lista.
+  - `meisplayer/ui/lyrics_view.py`: fondo transparente cuando está integrado en `PlayerPage`.
+  - `meisplayer/integration.py`: al ver letras, el sidebar izquierdo también toma el color de la carátula con degradado y se restaura al salir de letras o cambiar de pestaña.
+- **Evidencia:** 36 tests OK.

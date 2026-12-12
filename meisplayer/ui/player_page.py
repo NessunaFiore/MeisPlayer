@@ -5,7 +5,17 @@ import threading
 from typing import Dict, List, Optional
 
 from PySide6.QtCore import QModelIndex, QObject, QSize, Qt, Signal
-from PySide6.QtGui import QFont, QPainter, QPainterPath, QPixmap, QStandardItem, QStandardItemModel
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QPixmap,
+    QRadialGradient,
+    QStandardItem,
+    QStandardItemModel,
+)
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFileDialog,
@@ -27,6 +37,7 @@ from meisplayer.library import (
     Artist,
     LibraryStore,
     TrackInfo,
+    dominant_color_from_bytes,
     ensure_notification_cover,
     ensure_thumbnail,
     filter_tracks,
@@ -150,6 +161,7 @@ class _ThumbWorker(QObject):
 class PlayerPage(QWidget):
     track_changed = Signal(object, object)
     playing_changed = Signal(bool)
+    sidebar_tint_changed = Signal(object)  # QColor | None
 
     def __init__(self, parent=None, store: Optional[LibraryStore] = None):
         super().__init__(parent)
@@ -162,6 +174,7 @@ class PlayerPage(QWidget):
         self._albums: List[Album] = []
         self._artists: List[Artist] = []
         self._current_cover_bytes: Optional[bytes] = None
+        self._dominant_color: Optional[QColor] = None
         self._seeking = False
         self._showing_queue = False
         self._workers: List[_ScanWorker] = []
@@ -345,6 +358,7 @@ class PlayerPage(QWidget):
 
         self._main_stack.addWidget(self._content_stack)
         self.lyrics_view = LyricsView(self, store=self.store)
+        self.lyrics_view._transparent_bg = True
         self._main_stack.addWidget(self.lyrics_view)
         root.addWidget(self._main_stack, 1)
 
@@ -356,8 +370,15 @@ class PlayerPage(QWidget):
         self.btn_sub_songs = QPushButton()
         self.btn_sub_albums = QPushButton()
         self.btn_sub_artists = QPushButton()
+        bottom_btn_css = (
+            "QPushButton{background:rgba(255,255,255,0.06);color:#f5f5f5;"
+            "border:1px solid rgba(255,255,255,0.18);border-radius:8px;padding:6px 12px;}"
+            "QPushButton:hover{background:rgba(255,255,255,0.14);}"
+            f"QPushButton:checked{{background:rgba(255,255,255,0.16);border-color:{accent};}}"
+        )
         for idx, b in enumerate((self.btn_sub_songs, self.btn_sub_albums, self.btn_sub_artists)):
             b.setCheckable(True)
+            b.setStyleSheet(bottom_btn_css)
             self._sub_group.addButton(b, idx)
             bottom.addWidget(b)
         self.btn_sub_songs.setChecked(True)
@@ -365,6 +386,10 @@ class PlayerPage(QWidget):
         self.search_edit = QLineEdit()
         self.search_edit.setClearButtonEnabled(True)
         self.search_edit.setMaximumWidth(260)
+        self.search_edit.setStyleSheet(
+            "QLineEdit{background:rgba(0,0,0,0.22);color:#f5f5f5;"
+            "border:1px solid rgba(255,255,255,0.18);border-radius:8px;padding:5px 10px;}"
+        )
         bottom.addWidget(self.search_edit)
         self.status = QLabel()
         self.status.setStyleSheet("background: transparent;")
@@ -372,6 +397,8 @@ class PlayerPage(QWidget):
         bottom.addStretch(1)
         self.btn_folder = QPushButton()
         self.btn_files = QPushButton()
+        self.btn_folder.setStyleSheet(bottom_btn_css)
+        self.btn_files.setStyleSheet(bottom_btn_css)
         bottom.addWidget(self.btn_folder)
         bottom.addWidget(self.btn_files)
         root.addLayout(bottom)
@@ -383,6 +410,8 @@ class PlayerPage(QWidget):
         lv.setModel(model)
         lv.setMouseTracking(True)
         lv.setUniformItemSizes(True)
+        lv.setFrameShape(QListView.Shape.NoFrame)
+        lv.setStyleSheet("QListView{background:transparent;border:none;outline:none;}")
         lv.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         lv.setItemDelegate(LibraryTrackDelegate(self._cover_cache, self._thumb_worker.request, lv))
         return lv
@@ -395,6 +424,8 @@ class PlayerPage(QWidget):
         gv.setSpacing(8)
         gv.setMouseTracking(True)
         gv.setUniformItemSizes(True)
+        gv.setFrameShape(QListView.Shape.NoFrame)
+        gv.setStyleSheet("QListView{background:transparent;border:none;outline:none;}")
         gv.setGridSize(QSize(AlbumGridDelegate.CARD_W, AlbumGridDelegate.CARD_H))
         gv.setModel(model)
         return gv
@@ -443,7 +474,7 @@ class PlayerPage(QWidget):
         self.seek.sliderMoved.connect(lambda v: self.lbl_pos.setText(_fmt(v)))
 
         self.lyrics_view.seek_requested.connect(self.engine.seek)
-        self.lyrics_view.close_requested.connect(lambda: self._main_stack.setCurrentIndex(0))
+        self.lyrics_view.close_requested.connect(self._exit_lyrics)
 
         self.engine.position_changed.connect(self._on_position)
         self.engine.duration_changed.connect(self._on_duration)
@@ -511,6 +542,8 @@ class PlayerPage(QWidget):
     def _show_library_tab(self, idx: int):
         self._showing_queue = False
         self._main_stack.setCurrentIndex(0)
+        self._emit_sidebar_tint()
+        self.update()
         self._content_stack.setCurrentIndex(idx)
         if idx == 1:
             self._album_inner.setCurrentIndex(0)
@@ -520,6 +553,8 @@ class PlayerPage(QWidget):
 
     def _toggle_queue_view(self):
         self._main_stack.setCurrentIndex(0)
+        self._emit_sidebar_tint()
+        self.update()
         if self._showing_queue:
             checked = self._sub_group.checkedId()
             self._show_library_tab(checked if checked >= 0 else 0)
@@ -734,10 +769,13 @@ class PlayerPage(QWidget):
         self.engine.load(track.path)
         info = read_track(track.path, with_cover=True)
         self._current_cover_bytes = info.cover
+        self._dominant_color = dominant_color_from_bytes(info.cover) if info.cover else None
         self.lbl_title.setText(info.title)
         self.lbl_artist.setText(" · ".join(x for x in (info.artist, info.album) if x))
         self._set_bar_cover(info.cover)
         self.lyrics_view.set_track(track.path, info.title, info.artist, info.cover, info.duration_s)
+        self._emit_sidebar_tint()
+        self.update()
         if self._mini is not None:
             self._mini.set_track(info.title, info.artist, info.cover)
             self._mini.set_lyrics_doc(self.lyrics_view._doc)
@@ -807,6 +845,9 @@ class PlayerPage(QWidget):
         self.engine.release()
         self.queue.clear()
         self._current_cover_bytes = None
+        self._dominant_color = None
+        self._emit_sidebar_tint()
+        self.update()
         self.lbl_title.setText(t("nothing"))
         self.lbl_artist.clear()
         self._set_bar_cover(None)
@@ -827,8 +868,19 @@ class PlayerPage(QWidget):
         return ensure_notification_cover(cur.cover_key, self._current_cover_bytes)
 
     # ---- vistas especiales (letras, mini-player, pantalla completa) ----
+    def _emit_sidebar_tint(self):
+        in_lyrics = self._main_stack.currentIndex() == 1
+        self.sidebar_tint_changed.emit(self._dominant_color if in_lyrics else None)
+
+    def _exit_lyrics(self):
+        self._main_stack.setCurrentIndex(0)
+        self._emit_sidebar_tint()
+        self.update()
+
     def toggle_lyrics(self):
         self._main_stack.setCurrentIndex(0 if self._main_stack.currentIndex() == 1 else 1)
+        self._emit_sidebar_tint()
+        self.update()
 
     def toggle_fullscreen_lyrics(self):
         win = self.window()
@@ -838,7 +890,43 @@ class PlayerPage(QWidget):
             win.showNormal()
         else:
             self._main_stack.setCurrentIndex(1)
+            self._emit_sidebar_tint()
+            self.update()
             win.showFullScreen()
+
+    def paintEvent(self, event) -> None:
+        p = QPainter(self)
+        app_bg = QColor(theme_color("background", "#1a111c"))
+        p.fillRect(self.rect(), app_bg)
+
+        dom = self._dominant_color
+        if dom is None:
+            return
+
+        w, h = max(1, self.width()), max(1, self.height())
+        if self._main_stack.currentIndex() == 1:
+            # Vista de letras: todo el contenedor toma el color con desvanecimiento hacia los bordes
+            p.fillRect(self.rect(), dom)
+            vig = QRadialGradient(w * 0.5, h * 0.45, max(w, h) * 0.72)
+            vig.setColorAt(0.0, QColor(0, 0, 0, 0))
+            vig.setColorAt(0.7, QColor(dom.darker(135).red(), dom.darker(135).green(), dom.darker(135).blue(), 90))
+            vig.setColorAt(1.0, QColor(app_bg.red(), app_bg.green(), app_bg.blue(), 190))
+            p.fillRect(self.rect(), vig)
+        else:
+            # Reproduciendo sin letras: desvanecimiento desde arriba hacia los colores de la app en los bordes
+            vert = QLinearGradient(0, 0, 0, h)
+            c_top = QColor(dom.red(), dom.green(), dom.blue(), 225)
+            c_mid = QColor(dom.red(), dom.green(), dom.blue(), 135)
+            c_end = QColor(dom.red(), dom.green(), dom.blue(), 0)
+            vert.setColorAt(0.0, c_top)
+            vert.setColorAt(0.55, c_mid)
+            vert.setColorAt(0.95, c_end)
+            p.fillRect(self.rect(), vert)
+            # Suave desvanecimiento hacia el borde derecho e inferior
+            edge = QRadialGradient(w * 0.45, h * 0.35, max(w, h) * 0.72)
+            edge.setColorAt(0.55, QColor(app_bg.red(), app_bg.green(), app_bg.blue(), 0))
+            edge.setColorAt(1.0, QColor(app_bg.red(), app_bg.green(), app_bg.blue(), 170))
+            p.fillRect(self.rect(), edge)
 
     def toggle_mini_player(self):
         if self._mini is None:

@@ -67,16 +67,14 @@ class LibraryTrackDelegate(QStyledItemDelegate):
         selected = bool(option.state & QStyle.StateFlag.State_Selected)
 
         row_rect = QRectF(option.rect.adjusted(3, 2, -3, -2))
-        bg = theme_color("hover", "#2d2238") if (hovered or selected) else theme_color("background", "#1c1524")
-        border = theme_color("accent", "#e879b9") if is_active else (
-            theme_color("outline", "#3a2e46") if hovered else bg
-        )
-
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QColor(border))
-        painter.setBrush(QColor(bg))
-        painter.drawRoundedRect(row_rect, 6, 6)
+        if hovered or selected or is_active:
+            bg_c = QColor(255, 255, 255, 24 if (hovered or selected) else 14)
+            border_c = QColor(theme_color("accent", "#e879b9")) if is_active else QColor(255, 255, 255, 36)
+            painter.setPen(border_c)
+            painter.setBrush(bg_c)
+            painter.drawRoundedRect(row_rect, 6, 6)
 
         cover_rect = QRectF(row_rect.left() + 10, row_rect.top() + 6, 48, 48)
         pm = self._cache.get(track.cover_key)

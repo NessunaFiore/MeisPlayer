@@ -143,6 +143,30 @@ def integrar_reproductor(ventana):
         ventana.player_page = page
         ventana._windows_media_bridge = bridge
 
+        sidebar = ventana.findChild(QFrame, "sidebar")
+
+        def _apply_sidebar_tint(color):
+            if sidebar is None:
+                return
+            if color is None or getattr(ventana, "page_stack", None) is None or ventana.page_stack.currentWidget() is not page:
+                sidebar.setStyleSheet("")
+                return
+            top_c = color.darker(115).name()
+            bot_c = color.darker(160).name()
+            sidebar.setStyleSheet(
+                "QFrame#sidebar {"
+                f"background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 {top_c}, stop:1 {bot_c});"
+                "border-right: 1px solid rgba(255,255,255,0.12);"
+                "}"
+            )
+
+        page.sidebar_tint_changed.connect(_apply_sidebar_tint)
+        ventana.page_stack.currentChanged.connect(
+            lambda _idx: _apply_sidebar_tint(
+                page._dominant_color if (ventana.page_stack.currentWidget() is page and page._main_stack.currentIndex() == 1) else None
+            )
+        )
+
         def _cleanup():
             bridge.shutdown()
             page.shutdown()
