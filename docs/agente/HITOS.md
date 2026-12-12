@@ -1,0 +1,20 @@
+# HITOS
+
+Leyenda: ⬜ Pendiente · 🟦 En curso · ✅ Cumplido · ⛔ Bloqueado
+
+| ID | Hito | Función | Criterio de aceptación | Estado | Evidencia | Fecha |
+|---|---|---|---|---|---|---|
+| H0 | Auditoría completa y plan aprobado | — | `docs/00-auditoria.md` + 5 docs creados; plan y decisiones aprobadas por el usuario | ✅ Cumplido | `docs/00-auditoria.md`; usuario aprobó stack/decisiones el 2026-12-12 | 2026-12-12 |
+| H0.5 | Andamiaje: rama, paquete `meisplayer/`, config/logs por usuario, pytest | — | Rama `feature/player-integration`; la app actual arranca igual (`python Main.py`); `pytest` ejecuta | ⬜ Pendiente | — | — |
+| H1 | Reproductor base con archivos locales | F1 parcial | Reproduce MP3/FLAC/WAV/OGG/M4A/Opus; indexa carpeta; lee ID3 + carátula sin modificar archivos; play/pausa/seek/volumen | ⬜ Pendiente | — | — |
+| H2 | Streaming YouTube/SoundCloud y cola completa | F1 | Stream por yt-dlp; shuffle/repeat/cola editable; persistencia de biblioteca, cola y ajustes | ⬜ Pendiente | — | — |
+| H3 | Importación de playlists YouTube/SoundCloud | F2 parcial | URL pública → playlist local reproducible; progreso cancelable; test del parser de URLs | ⬜ Pendiente | — | — |
+| H4 | Importación Spotify con resolución y revisión manual | F2 | Metadatos 100+ pistas; resolvedor con score; revisión manual; no resueltas marcadas; tests del resolvedor | ⬜ Pendiente | — | — |
+| H5 | Descargas integradas | F3 | Descarga por pista/selección/playlist; MP3/FLAC/Opus/WAV; cola con pausa/reintento; duplicados; auto-biblioteca; motor actual intacto | ⬜ Pendiente | — | — |
+| H6 | Discord Rich Presence | F4 | Presencia correcta; toggle; ocultar título; degradación sin Discord; Client ID por config/env; tests de formateo | ⬜ Pendiente | — | — |
+| H7 | Ventana transparente | F5 | Frameless + opacidades + materiales por SO + degradación; `RIESGOS.md` verificado | ⬜ Pendiente | — | — |
+| H8 | Parser LRC con tests y fixtures | F6 núcleo | Todos los casos de `test/fixtures/lrc/`; nunca lanza excepción | ✅ Cumplido | `python -m unittest discover -s test` → 18 tests OK (marcas 1/2/3 decimales, multi-marca, offset ±, enhanced, BOM, CRLF, UTF-16, cp1252, desorden, corruptas, vacío, solo metadatos, fuzz sin excepciones) | 2026-12-12 |
+| H9 | Panel de letras | F6 | Sincronía, karaoke, seek por línea, offset, descubrimiento, LRCLIB opt-in | ⬜ Pendiente | — | — |
+| H10 | Integración cruzada, empaquetado, README y aviso legal | F3/F4/F6 | Letras en descargas y Discord; PyInstaller OK; README con aviso; `PRUEBAS.md` completo | ⬜ Pendiente | — | — |
+
+> Ajuste tras auditoría: se añadió **H0.5** (andamiaje) porque el código actual es plano y sin tests. Propongo adelantar **H8** (parser LRC, independiente de UI) como primer trabajo de código por ser puro y testeable; se confirmará con el usuario.
