@@ -360,7 +360,7 @@ class PlayerPage(QWidget):
         self._main_stack.addWidget(browser)
 
         # Vista de letras
-        self.lyrics_view = LyricsView(self)
+        self.lyrics_view = LyricsView(self, store=self.store)
         self._main_stack.addWidget(self.lyrics_view)
         root.addWidget(self._main_stack, 1)
 
@@ -914,7 +914,7 @@ class PlayerPage(QWidget):
         self.lbl_title.setText(info.title)
         self.lbl_artist.setText(" · ".join(x for x in (info.artist, info.album) if x))
         self._set_bar_cover(info.cover)
-        self.lyrics_view.set_track(track.path, info.title, info.artist, info.cover)
+        self.lyrics_view.set_track(track.path, info.title, info.artist, info.cover, info.duration_s)
         if self._mini is not None:
             self._mini.set_track(info.title, info.artist, info.cover)
         if self._content_stack.currentIndex() == 2:
@@ -1086,6 +1086,9 @@ class PlayerPage(QWidget):
             if os.path.isdir(p):
                 self.store.add_folder(p)
                 self._start_scan(p)
+            elif p and p.lower().endswith((".lrc", ".txt")):
+                self.lyrics_view.load_lrc_file(p)
+                self._main_stack.setCurrentIndex(1)
             elif p and is_audio_file(p):
                 files.append(p)
         if files:

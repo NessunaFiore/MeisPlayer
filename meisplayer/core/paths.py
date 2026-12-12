@@ -24,3 +24,9 @@ def covers_dir() -> str:
 
 def library_db_path() -> str:
     return os.path.join(app_data_dir(), "library.db")
+
+
+def lyrics_cache_dir() -> str:
+    path = os.path.join(app_data_dir(), "lyrics_cache")
+    os.makedirs(path, exist_ok=True)
+    return path

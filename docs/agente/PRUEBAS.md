@@ -41,3 +41,11 @@ Comando previsto: `python -m pytest test -q`
   5. **Vista previa en barra de tareas**: al pasar el ratón sobre el icono de la barra de tareas aparecen Anterior, Play/Pausa y Siguiente.
   6. **Cerrar con X**: si hay música sonando, la notificación muestra carátula y "Actualmente estás escuchando <título>"; clic derecho en el icono oculto muestra solo Abrir, Anterior, Reproducir/Pausar, Siguiente y Salir.
   7. **Audífonos / teclas multimedia**: pausar/reanudar/cambiar canción con el botón de los audífonos.
+
+## H9 — Panel de letras completo / F6 (2026-12-12)
+- **Automáticas:** `.\.venv\Scripts\python.exe -m unittest discover -s test -v` → **36 tests OK** (`test_lyrics_discovery.py` + `test_lrc.py` + `test_player_smoke.py` + `test_library.py`).
+- **Manual (por verificar en Windows):**
+  1. Reproducir una canción con `.lrc` mejorado (`<mm:ss.xx>`) → las palabras se iluminan en tiempo real y el fondo toma el color mayoritario de la carátula.
+  2. Probar `-100ms` / `+100ms` (o teclas `[` / `]`) y **Guardar ajuste** → actualiza `[offset:]` y crea `.lrc.bak`.
+  3. Configurar **Carpeta letras** y/o activar **Online (LRCLIB)** (desactivado por defecto) → descarga y cachea localmente.
+  4. Arrastrar un `.lrc` sobre la vista de letras o el reproductor → lo carga al instante.

@@ -14,7 +14,7 @@ Leyenda: ⬜ Pendiente · 🟦 En curso · ✅ Cumplido · ⛔ Bloqueado
 | H6 | Discord Rich Presence | F4 | Presencia correcta; toggle; ocultar título; degradación sin Discord; Client ID por config/env; tests de formateo | ⬜ Pendiente | — | — |
 | H7 | Ventana transparente | F5 | Frameless + opacidades + materiales por SO + degradación; `RIESGOS.md` verificado | ⬜ Pendiente | — | — |
 | H8 | Parser LRC con tests y fixtures | F6 núcleo | Todos los casos de `test/fixtures/lrc/`; nunca lanza excepción | ✅ Cumplido | `python -m unittest discover -s test` → 18 tests OK (marcas 1/2/3 decimales, multi-marca, offset ±, enhanced, BOM, CRLF, UTF-16, cp1252, desorden, corruptas, vacío, solo metadatos, fuzz sin excepciones) | 2026-12-12 |
-| H9 | Panel de letras | F6 | Sincronía, karaoke, seek por línea, offset, descubrimiento, LRCLIB opt-in | ⬜ Pendiente | — | — |
+| H9 | Panel de letras | F6 | Sincronía, karaoke, seek por línea, offset, descubrimiento, LRCLIB opt-in | ✅ Cumplido | 36 tests OK (`test_lyrics_discovery.py`, `test_lrc.py`, `test_player_smoke.py`): prioridad sidecar > embebida > carpeta > .txt, caché LRCLIB opt-in, karaoke por palabra, ajuste de offset con `.bak`, drag & drop, fuente/alineación/atenuación persistentes | 2026-12-12 |
 | H10 | Integración cruzada, empaquetado, README y aviso legal | F3/F4/F6 | Letras en descargas y Discord; PyInstaller OK; README con aviso; `PRUEBAS.md` completo | ⬜ Pendiente | — | — |
 
 > Ajuste tras auditoría: se añadió **H0.5** (andamiaje) porque el código actual es plano y sin tests. Propongo adelantar **H8** (parser LRC, independiente de UI) como primer trabajo de código por ser puro y testeable; se confirmará con el usuario.

@@ -49,3 +49,12 @@
   - `meisplayer/integration.py`: Reproductor insertado en 2ª posición del sidebar (encima de Historial), menú de bandeja simplificado (Abrir, Anterior, Reproducir/Pausar, Siguiente, Salir), notificación al cerrar con portada y "Actualmente estás escuchando X".
 - **Tests:** `test_library.py`, `test_lrc.py`, `test_player_smoke.py` → 32 tests OK.
 - **Siguiente:** H6 (Discord Rich Presence) y H9 (letras avanzado / karaoke por palabra / ajuste de offset / LRCLIB opt-in).
+
+## 2026-12-12 17:35 — H9 Panel de letras completo (F6)
+- **Qué se hizo:**
+  - `meisplayer/core/paths.py`: `lyrics_cache_dir()` para caché local de letras online.
+  - `meisplayer/lyrics/discovery.py`: descubrimiento por prioridad (`.lrc` junto al audio → etiquetas embebidas `SYLT`/`USLT`/Vorbis/MP4 → carpeta opcional de letras → `.txt`), consulta opt-in a LRCLIB con caché local y `save_lrc_offset()` con copia `.bak`.
+  - `meisplayer/ui/lyrics_view.py`: `_LyricsDelegate` con resaltado palabra a palabra (LRC mejorado / karaoke) actualizando solo las filas afectadas, fuente/alineación/atenuación configurables y persistentes, ajuste de sincronía en vivo (`-100 ms`/`+100 ms` y atajos `[` / `]`), guardado con `.bak`, selector de carpeta de letras, opt-in LRCLIB (desactivado por defecto) y drag & drop de `.lrc`/`.txt`.
+  - `test/test_lyrics_discovery.py`: 4 tests nuevos (prioridad de descubrimiento, backup `.bak`, caché LRCLIB con mock HTTP, karaoke palabra a palabra y offset en vivo).
+- **Evidencia:** 36 tests OK (`python -m unittest discover -s test -v`).
+- **Siguiente:** compilar `dist\MeisPlayer\MeisPlayer.exe` y luego continuar con F4 (H6 Discord Rich Presence) o F5 (H7 transparencia).
