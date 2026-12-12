@@ -5,7 +5,7 @@ import threading
 from typing import Dict, List, Optional
 
 from PySide6.QtCore import QModelIndex, QObject, QSize, Qt, Signal
-from PySide6.QtGui import QPainter, QPainterPath, QPixmap, QStandardItem, QStandardItemModel
+from PySide6.QtGui import QFont, QPainter, QPainterPath, QPixmap, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFileDialog,
@@ -52,6 +52,7 @@ from meisplayer.ui.delegates import (
 )
 from meisplayer.ui.icons import make_player_icon, theme_color
 from meisplayer.ui.lyrics_view import LyricsView
+from meisplayer.ui.marquee_label import MarqueeLabel
 from meisplayer.ui.mini_player import MiniPlayerWindow
 from meisplayer.ui.strings import t
 
@@ -219,10 +220,10 @@ class PlayerPage(QWidget):
 
         meta = QVBoxLayout()
         meta.setSpacing(1)
-        self.lbl_title = QLabel()
-        self.lbl_title.setStyleSheet("font-weight: bold; font-size: 13px; background: transparent;")
-        self.lbl_artist = QLabel()
-        self.lbl_artist.setStyleSheet(f"color: {theme_color('secondary', '#b0a4bd')}; font-size: 11px; background: transparent;")
+        self.lbl_title = MarqueeLabel("", theme_color("foreground", "#ffffff"))
+        self.lbl_title.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+        self.lbl_artist = MarqueeLabel("", theme_color("secondary", "#b0a4bd"))
+        self.lbl_artist.setFont(QFont("Segoe UI", 8))
         meta.addWidget(self.lbl_title)
         meta.addWidget(self.lbl_artist)
         bar.addLayout(meta, 1)
@@ -472,19 +473,32 @@ class PlayerPage(QWidget):
 
     def _refresh_control_icons(self):
         fg = theme_color("icon", "#e6e6e6")
+        muted = theme_color("secondary", "#7f748c")
         accent = theme_color("accent", "#e879b9")
         accent_fg = theme_color("accent_foreground", "#141414")
         self.btn_play.setIcon(make_player_icon("pause" if self.engine.is_playing else "play", accent_fg, 18))
         self.btn_play.setToolTip(t("pause") if self.engine.is_playing else t("play"))
         self.btn_prev.setIcon(make_player_icon("prev", fg, 18))
         self.btn_next.setIcon(make_player_icon("next", fg, 18))
-        self.btn_shuffle.setIcon(make_player_icon("shuffle", accent if self.queue.shuffle else fg, 18))
+
+        shuf_on = self.queue.shuffle
+        self.btn_shuffle.setIcon(
+            make_player_icon("shuffle", accent if shuf_on else muted, 18, active=shuf_on)
+        )
+        self.btn_shuffle.setStyleSheet(
+            "QPushButton{background:rgba(255,255,255,0.12);border:none;border-radius:16px;}"
+            if shuf_on else
+            "QPushButton{background:transparent;border:none;border-radius:16px;}QPushButton:hover{background:rgba(255,255,255,0.1);}"
+        )
+
         rep_icon = "repeat_one" if self.queue.repeat_mode == "one" else "repeat"
-        rep_col = accent if self.queue.repeat_mode != "off" else fg
-        self.btn_repeat.setIcon(make_player_icon(rep_icon, rep_col, 18))
+        rep_on = self.queue.repeat_mode != "off"
+        self.btn_repeat.setIcon(
+            make_player_icon(rep_icon, accent if rep_on else muted, 18, active=rep_on)
+        )
         self.btn_repeat.setToolTip(t(f"repeat_{self.queue.repeat_mode}"))
         self.btn_lyrics.setIcon(make_player_icon("lyrics", fg, 18))
-        self.btn_queue_jump.setIcon(make_player_icon("queue", accent if self._showing_queue else fg, 18))
+        self.btn_queue_jump.setIcon(make_player_icon("queue", accent if self._showing_queue else fg, 18, active=self._showing_queue))
         self.btn_vol_icon.setIcon(make_player_icon("volume", fg, 18))
         self.btn_mini.setIcon(make_player_icon("mini", fg, 18))
         self.btn_fullscreen.setIcon(make_player_icon("fullscreen", fg, 18))
@@ -726,6 +740,7 @@ class PlayerPage(QWidget):
         self.lyrics_view.set_track(track.path, info.title, info.artist, info.cover, info.duration_s)
         if self._mini is not None:
             self._mini.set_track(info.title, info.artist, info.cover)
+            self._mini.set_lyrics_doc(self.lyrics_view._doc)
         self._refresh_queue_view()
         self._refresh_active_markers()
         self.track_changed.emit(info, info.cover)
@@ -846,10 +861,12 @@ class PlayerPage(QWidget):
             cur.artist if cur else "",
             self._current_cover_bytes,
         )
+        self._mini.set_lyrics_doc(self.lyrics_view._doc)
         self._mini.set_state(
             self.engine.is_playing, self.queue.shuffle, self.queue.repeat_mode, self.volume.value()
         )
         self._mini.set_position(self.engine.position_ms(), self.engine.duration_ms())
+        self._mini.update_lyrics(self.engine.position_ms() + self.lyrics_view._live_offset_ms)
         self._mini.show()
         self._mini.raise_()
         win = self.window()
@@ -873,6 +890,7 @@ class PlayerPage(QWidget):
         self.lyrics_view.update_position(ms)
         if self._mini is not None and self._mini.isVisible():
             self._mini.set_position(ms, self.engine.duration_ms())
+            self._mini.update_lyrics(ms + self.lyrics_view._live_offset_ms)
 
     def _on_duration(self, ms: int):
         self.seek.setRange(0, ms)

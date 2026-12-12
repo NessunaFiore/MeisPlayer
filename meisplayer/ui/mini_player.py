@@ -1,20 +1,23 @@
-"""Ventana flotante redimensionable del reproductor (Mini-Player)."""
+"""Ventana flotante redimensionable del reproductor (Mini-Player) con modo letra sincronizada."""
 
 from typing import Optional
 
 from PySide6.QtCore import QPoint, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
     QSlider,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from meisplayer.library.covers import dominant_color_from_bytes
+from meisplayer.lyrics import LrcDocument, find_active_index
 from meisplayer.ui.icons import make_player_icon, theme_color
+from meisplayer.ui.marquee_label import MarqueeLabel
 from meisplayer.ui.strings import t
 
 _EDGE = 7
@@ -59,18 +62,32 @@ class MiniPlayerWindow(QWidget):
         self._playing = False
         self._shuffle = False
         self._repeat_mode = "off"
+        self._lyrics_doc = LrcDocument()
+        self._active_lyric_idx = -2
 
         root = QVBoxLayout(self)
         root.setContentsMargins(14, 8, 14, 10)
-        root.setSpacing(6)
+        root.setSpacing(4)
 
-        # Barra superior: handle de arrastre + restaurar + cerrar
+        # Barra superior: handle de arrastre + letra + restaurar + cerrar
         top = QHBoxLayout()
         top.setSpacing(4)
+        top_btn_css = (
+            "QPushButton{background:transparent;border:none;border-radius:12px;}"
+            "QPushButton:hover{background:rgba(255,255,255,0.14);}"
+            "QPushButton:disabled{opacity:0.35;}"
+        )
+        self.btn_lyrics = QPushButton()
+        self.btn_lyrics.setFixedSize(24, 24)
+        self.btn_lyrics.setStyleSheet(top_btn_css)
+        self.btn_lyrics.setEnabled(False)
+        self.btn_lyrics.setToolTip(t("lyrics_btn"))
+
         self.btn_restore = QPushButton()
         self.btn_restore.setIcon(make_player_icon("fullscreen", "#ffffff", 16))
         self.btn_restore.setFixedSize(24, 24)
-        self.btn_restore.setStyleSheet("QPushButton{background:transparent;border:none;border-radius:12px;}QPushButton:hover{background:rgba(255,255,255,0.14);}")
+        self.btn_restore.setStyleSheet(top_btn_css)
+
         self.btn_close = QPushButton()
         self.btn_close.setIcon(make_player_icon("close", "#ffffff", 15))
         self.btn_close.setFixedSize(24, 24)
@@ -79,7 +96,7 @@ class MiniPlayerWindow(QWidget):
         grip_hint = QLabel("⋮⋮")
         grip_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         grip_hint.setStyleSheet("color: rgba(255,255,255,0.45); font-size: 11px; background: transparent;")
-        top.addSpacing(24)
+        top.addWidget(self.btn_lyrics)
         top.addStretch(1)
         top.addWidget(grip_hint)
         top.addStretch(1)
@@ -87,7 +104,16 @@ class MiniPlayerWindow(QWidget):
         top.addWidget(self.btn_close)
         root.addLayout(top)
 
-        # Portada + Título/Artista
+        self._stack = QStackedWidget()
+        self._stack.setStyleSheet("background: transparent;")
+
+        # --- Página 0: Controles del mini-player ---
+        ctrl_page = QWidget()
+        ctrl_page.setStyleSheet("background: transparent;")
+        cpl = QVBoxLayout(ctrl_page)
+        cpl.setContentsMargins(0, 0, 0, 0)
+        cpl.setSpacing(6)
+
         mid = QHBoxLayout()
         mid.setSpacing(10)
         self.cover = QLabel()
@@ -97,16 +123,15 @@ class MiniPlayerWindow(QWidget):
 
         meta = QVBoxLayout()
         meta.setSpacing(2)
-        self.lbl_title = QLabel(t("nothing"))
-        self.lbl_title.setStyleSheet("color: #ffffff; font-size: 14px; font-weight: bold; background: transparent;")
-        self.lbl_artist = QLabel("")
-        self.lbl_artist.setStyleSheet("color: rgba(255,255,255,0.75); font-size: 12px; background: transparent;")
+        self.lbl_title = MarqueeLabel(t("nothing"), "#ffffff")
+        self.lbl_title.setFont(QFont("Segoe UI", 11, QFont.Weight.Bold))
+        self.lbl_artist = MarqueeLabel("", "#d0d0d0")
+        self.lbl_artist.setFont(QFont("Segoe UI", 9))
         meta.addWidget(self.lbl_title)
         meta.addWidget(self.lbl_artist)
         mid.addLayout(meta, 1)
-        root.addLayout(mid)
+        cpl.addLayout(mid)
 
-        # Barra de progreso con timer de tiempo
         seek_row = QHBoxLayout()
         seek_row.setSpacing(6)
         self.lbl_pos = QLabel("0:00")
@@ -120,9 +145,8 @@ class MiniPlayerWindow(QWidget):
         seek_row.addWidget(self.lbl_pos)
         seek_row.addWidget(self.seek, 1)
         seek_row.addWidget(self.lbl_dur)
-        root.addLayout(seek_row)
+        cpl.addLayout(seek_row)
 
-        # Controles + volumen transparente
         ctrl = QHBoxLayout()
         ctrl.setSpacing(4)
         btn_css = "QPushButton{background:transparent;border:none;border-radius:15px;}QPushButton:hover{background:rgba(255,255,255,0.14);}"
@@ -155,8 +179,37 @@ class MiniPlayerWindow(QWidget):
         ctrl.addWidget(self.btn_repeat)
         ctrl.addStretch(1)
         ctrl.addSpacing(12)
-        root.addLayout(ctrl)
+        cpl.addLayout(ctrl)
+        self._stack.addWidget(ctrl_page)
 
+        # --- Página 1: Solo letra flotante sincronizada ---
+        lyr_page = QWidget()
+        lyr_page.setStyleSheet("background: transparent;")
+        lpl = QVBoxLayout(lyr_page)
+        lpl.setContentsMargins(6, 4, 6, 6)
+        lpl.setSpacing(6)
+        lpl.addStretch(1)
+        self.lbl_lyr_prev = QLabel()
+        self.lbl_lyr_prev.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_lyr_prev.setWordWrap(True)
+        self.lbl_lyr_prev.setStyleSheet("color: rgba(255,255,255,0.45); font-size: 12px; background: transparent;")
+        self.lbl_lyr_cur = QLabel()
+        self.lbl_lyr_cur.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_lyr_cur.setWordWrap(True)
+        self.lbl_lyr_cur.setStyleSheet("color: #ffffff; font-size: 16px; font-weight: bold; background: transparent;")
+        self.lbl_lyr_next = QLabel()
+        self.lbl_lyr_next.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_lyr_next.setWordWrap(True)
+        self.lbl_lyr_next.setStyleSheet("color: rgba(255,255,255,0.45); font-size: 12px; background: transparent;")
+        lpl.addWidget(self.lbl_lyr_prev)
+        lpl.addWidget(self.lbl_lyr_cur)
+        lpl.addWidget(self.lbl_lyr_next)
+        lpl.addStretch(1)
+        self._stack.addWidget(lyr_page)
+
+        root.addWidget(self._stack, 1)
+
+        self.btn_lyrics.clicked.connect(self._toggle_lyrics_mode)
         self.btn_play.clicked.connect(self.play_pause_clicked)
         self.btn_prev.clicked.connect(self.prev_clicked)
         self.btn_next.clicked.connect(self.next_clicked)
@@ -169,6 +222,12 @@ class MiniPlayerWindow(QWidget):
         self.seek.sliderReleased.connect(self._on_seek_released)
         self.seek.sliderMoved.connect(lambda v: self.lbl_pos.setText(_fmt(v)))
 
+        self._refresh_icons()
+
+    def _toggle_lyrics_mode(self):
+        if not self._lyrics_doc.is_synced:
+            return
+        self._stack.setCurrentIndex(0 if self._stack.currentIndex() == 1 else 1)
         self._refresh_icons()
 
     def _on_seek_released(self):
@@ -200,6 +259,30 @@ class MiniPlayerWindow(QWidget):
             self.cover.clear()
         self.update()
 
+    def set_lyrics_doc(self, doc: Optional[LrcDocument]) -> None:
+        self._lyrics_doc = doc if (doc is not None and doc.is_synced) else LrcDocument()
+        self._active_lyric_idx = -2
+        synced = self._lyrics_doc.is_synced
+        self.btn_lyrics.setEnabled(synced)
+        if not synced and self._stack.currentIndex() == 1:
+            self._stack.setCurrentIndex(0)
+        self.lbl_lyr_prev.clear()
+        self.lbl_lyr_cur.setText("♪" if synced else "")
+        self.lbl_lyr_next.clear()
+        self._refresh_icons()
+
+    def update_lyrics(self, pos_ms: int) -> None:
+        if not self._lyrics_doc.is_synced:
+            return
+        idx = find_active_index(self._lyrics_doc.times, max(0, pos_ms))
+        if idx == self._active_lyric_idx:
+            return
+        self._active_lyric_idx = idx
+        lines = self._lyrics_doc.lines
+        self.lbl_lyr_prev.setText(lines[idx - 1].text if idx - 1 >= 0 else "")
+        self.lbl_lyr_cur.setText((lines[idx].text or "♪") if 0 <= idx < len(lines) else "♪")
+        self.lbl_lyr_next.setText(lines[idx + 1].text if idx + 1 < len(lines) else "")
+
     def set_state(self, playing: bool, shuffle: bool, repeat_mode: str, volume_pct: int) -> None:
         self._playing = playing
         self._shuffle = shuffle
@@ -219,13 +302,21 @@ class MiniPlayerWindow(QWidget):
 
     def _refresh_icons(self) -> None:
         accent = theme_color("accent", "#e879b9")
+        off_col = "rgba(255,255,255,0.45)"
         self.btn_play.setIcon(make_player_icon("pause" if self._playing else "play", "#141414", 18))
         self.btn_prev.setIcon(make_player_icon("prev", "#ffffff", 16))
         self.btn_next.setIcon(make_player_icon("next", "#ffffff", 16))
-        self.btn_shuffle.setIcon(make_player_icon("shuffle", accent if self._shuffle else "#ffffff", 16))
+        self.btn_shuffle.setIcon(
+            make_player_icon("shuffle", accent if self._shuffle else "#9a9a9a", 16, active=self._shuffle)
+        )
         rep_icon = "repeat_one" if self._repeat_mode == "one" else "repeat"
-        rep_col = accent if self._repeat_mode != "off" else "#ffffff"
-        self.btn_repeat.setIcon(make_player_icon(rep_icon, rep_col, 16))
+        rep_on = self._repeat_mode != "off"
+        self.btn_repeat.setIcon(
+            make_player_icon(rep_icon, accent if rep_on else "#9a9a9a", 16, active=rep_on)
+        )
+        lyr_active = self._stack.currentIndex() == 1
+        lyr_col = accent if lyr_active else ("#ffffff" if self._lyrics_doc.is_synced else "#666666")
+        self.btn_lyrics.setIcon(make_player_icon("lyrics", lyr_col, 15, active=lyr_active))
 
     def paintEvent(self, event) -> None:
         p = QPainter(self)
@@ -237,7 +328,6 @@ class MiniPlayerWindow(QWidget):
         p.fillPath(path, bg)
         p.setPen(QColor(255, 255, 255, 42))
         p.drawPath(path)
-        # Indicador sutil de redimensionado en esquina inferior derecha
         p.setPen(QPen(QColor(255, 255, 255, 90), 1.4))
         w, h = self.width(), self.height()
         p.drawLine(w - 13, h - 5, w - 5, h - 13)

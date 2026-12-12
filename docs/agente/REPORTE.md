@@ -73,3 +73,11 @@
   - `meisplayer/ui/strings.py`: completadas traducciones a portugués (`prt`) e italiano (`itl`).
   - `ui/historial.py`: botón `Abrir` con contorno `accent` y contraste legible.
 - **Evidencia:** 36 tests OK (`python -m unittest discover -s test -v`).
+
+## 2026-12-12 18:25 — Marquee, scrollbar oculta en letras, icono shuffle distinto y letra flotante en mini-player
+- **Qué se hizo:**
+  - `meisplayer/ui/marquee_label.py`: `MarqueeLabel` con elipsis (`...`), `QSizePolicy.Ignored` para no aplastar el reproductor, desplazamiento horizontal con espacio al pasar el mouse y reinicio al quitar el mouse o completar el bucle.
+  - `meisplayer/ui/lyrics_view.py`: ocultada la barra de desplazamiento vertical (`ScrollBarAlwaysOff`).
+  - `meisplayer/ui/icons.py`: punto indicador `active=True` y fondo/color diferenciado para distinguir claramente `shuffle` (y `repeat`) activo vs inactivo.
+  - `meisplayer/ui/mini_player.py`: botón de letra en barra superior que cambia a vista flotante de letra sincronizada; deshabilitado si no hay letra sincronizada.
+- **Evidencia:** 36 tests OK (`test_player_smoke.py` valida marquee, letra flotante y botón deshabilitado sin sincronía).

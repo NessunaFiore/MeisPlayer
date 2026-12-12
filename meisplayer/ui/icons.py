@@ -25,7 +25,7 @@ def _pen(color: str, width: float = 1.9) -> QPen:
     return QPen(QColor(color), width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
 
 
-def make_player_icon(name: str, color: str = None, size: int = 24) -> QIcon:
+def make_player_icon(name: str, color: str = None, size: int = 24, active: bool = False) -> QIcon:
     col = color or theme_color("icon", "#e6e6e6")
     pm, p = _canvas(size)
     p.scale(size / 24.0, size / 24.0)
@@ -106,6 +106,11 @@ def make_player_icon(name: str, color: str = None, size: int = 24) -> QIcon:
         p.drawEllipse(3, 3, 18, 18)
         p.setBrush(QColor(col))
         p.drawPolygon(QPolygonF([QPointF(10, 8), QPointF(10, 16), QPointF(16, 12)]))
+
+    if active:
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(col))
+        p.drawEllipse(QPointF(12, 21.5), 1.6, 1.6)
 
     p.end()
     return QIcon(pm)

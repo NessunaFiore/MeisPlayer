@@ -78,13 +78,29 @@ class PlayerSmoke(unittest.TestCase):
             page.lyrics_view.update_position(1200)
             self.assertEqual(page.lyrics_view._active_row, 1)
 
-            # Mini-player sincroniza estado
+            # Mini-player sincroniza estado y modo letra flotante
             page.toggle_mini_player()
             self.assertIsNotNone(page._mini)
             self.assertTrue(page._mini.isVisible())
+            self.assertTrue(page._mini.btn_lyrics.isEnabled())
+            page._mini._toggle_lyrics_mode()
+            self.assertEqual(page._mini._stack.currentIndex(), 1)
+            page._mini.update_lyrics(500)
+            self.assertEqual(page._mini.lbl_lyr_cur.text(), "Primera linea")
+            page._mini.set_lyrics_doc(None)
+            self.assertFalse(page._mini.btn_lyrics.isEnabled())
+            self.assertEqual(page._mini._stack.currentIndex(), 0)
             page.toggle_shuffle()
             self.assertTrue(page.queue.shuffle)
             self.assertTrue(page._mini._shuffle)
+
+            # MarqueeLabel no expande layout y resetea al salir
+            page.lbl_title.setText("Un titulo extremadamente largo para probar el marquee sin aplastar")
+            page.lbl_title.resize(80, 20)
+            self.assertTrue(page.lbl_title._needs_scroll())
+            page.lbl_title._tick()
+            page.lbl_title.leaveEvent(None)
+            self.assertEqual(page.lbl_title._offset, 0)
 
             # Color dominante
             img = QImage(16, 16, QImage.Format.Format_RGB32)
