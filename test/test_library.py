@@ -140,14 +140,18 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(q.next(auto=True), "c")
         self.assertEqual(q.next(auto=False), "a")
 
-    def test_shuffle_visits_all(self):
+    def test_shuffle_visits_all_and_upcoming_matches_order(self):
         q = PlayQueue()
         items = ["a", "b", "c", "d"]
         q.set_items(items, start=0)
         q.set_shuffle(True)
+        upcoming = q.upcoming()
+        self.assertEqual(len(upcoming), 4)
+        self.assertEqual(upcoming[0], "a")
         seen = [q.current]
         for _ in range(3):
             seen.append(q.next())
+        self.assertEqual(seen, upcoming)
         self.assertEqual(sorted(seen), sorted(items))
         self.assertIsNone(q.next())
 

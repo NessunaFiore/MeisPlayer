@@ -63,3 +63,13 @@
 - **Problema:** `WindowsMediaBridge` instalaba el filtro nativo y llamaba `winId()` antes de `show()`, provocando `CreateWindowEx failed` con `flags QFlags<Qt::WindowType>()` en `MusicAppClassWindow` tras la configuración inicial.
 - **Solución:** diferir `winId()`, `RegisterHotKey` y la instalación de `_NativeFilter` hasta `ensure_taskbar_buttons()` cuando la ventana ya es visible; `handle_native()` solo compara contra el `HWND` cacheado.
 - **Verificación:** `Main.abrir_principal(app)` abre `MusicApp` visible sin errores y `unittest` pasa los 36 tests.
+
+## 2026-12-12 18:05 — Ajustes de UI, Mini-Player transparente, Artistas en grid, Cola en vivo e Historial
+- **Qué se hizo:**
+  - `meisplayer/ui/mini_player.py`: sliders transparentes (sin bordes negros), fondo translúcido, timer de tiempo (`0:00` / `3:04`), esquina de redimensionado sin recuadro negro, y al abrir el mini-player se oculta la ventana principal (se restaura al cerrar o restaurar).
+  - `meisplayer/ui/player_page.py`: barra del reproductor arriba y filtros/botones abajo (`Canciones`, `Álbumes`, `Artistas`, buscador, `Añadir carpeta`, `Añadir archivos`); eliminados `Biblioteca`, `Playlists`, `Cola` superior, `Vaciar`, `Carpetas`, `Nueva playlist` y `Todos los álbumes`.
+  - `meisplayer/ui/delegates.py`: `ArtistGridDelegate` para que **Artistas** use la misma cuadrícula de carátulas que **Álbumes**.
+  - `meisplayer/player/queue.py`: `upcoming()` devuelve la pista actual + las siguientes en el orden real (incluyendo aleatorio en vivo).
+  - `meisplayer/ui/strings.py`: completadas traducciones a portugués (`prt`) e italiano (`itl`).
+  - `ui/historial.py`: botón `Abrir` con contorno `accent` y contraste legible.
+- **Evidencia:** 36 tests OK (`python -m unittest discover -s test -v`).

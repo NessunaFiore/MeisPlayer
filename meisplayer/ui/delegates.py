@@ -13,6 +13,7 @@ from meisplayer.ui.strings import t
 TRACK_ROLE = Qt.ItemDataRole.UserRole
 ACTIVE_ROLE = Qt.ItemDataRole.UserRole + 1
 ALBUM_ROLE = Qt.ItemDataRole.UserRole + 2
+ARTIST_ROLE = Qt.ItemDataRole.UserRole + 3
 
 
 def _fmt_dur(seconds: float) -> str:
@@ -179,4 +180,66 @@ class AlbumGridDelegate(QStyledItemDelegate):
         )
         painter.drawText(QRect(int(card.left() + 6), int(img_rect.bottom() + 24), text_w, 16),
                          int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), art)
+        painter.restore()
+
+
+class ArtistGridDelegate(QStyledItemDelegate):
+    CARD_W = 166
+    CARD_H = 212
+
+    def __init__(self, cache: CoverPixmapCache, request_thumb: Callable[[str, str], None], parent=None):
+        super().__init__(parent)
+        self._cache = cache
+        self._request_thumb = request_thumb
+
+    def sizeHint(self, option, index):
+        return QSize(self.CARD_W, self.CARD_H)
+
+    def paint(self, painter, option, index):
+        artist = index.data(ARTIST_ROLE)
+        if artist is None:
+            return
+        hovered = bool(option.state & QStyle.StateFlag.State_MouseOver)
+        card = QRectF(option.rect.adjusted(6, 6, -6, -6))
+
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if hovered:
+            painter.setPen(QColor(theme_color("outline", "#3a2e46")))
+            painter.setBrush(QColor(theme_color("hover", "#2d2238")))
+            painter.drawRoundedRect(card, 8, 8)
+
+        img_side = int(card.width() - 12)
+        img_rect = QRectF(card.left() + 6, card.top() + 6, img_side, img_side)
+        pm = self._cache.get(artist.cover_key)
+        tracks = artist.tracks
+        if pm is None and tracks:
+            self._request_thumb(tracks[0].path, artist.cover_key)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(theme_color("field", "#281f33")))
+            painter.drawRoundedRect(img_rect, 6, 6)
+        elif pm is not None:
+            path = QPainterPath()
+            path.addRoundedRect(img_rect, 6, 6)
+            painter.setClipPath(path)
+            painter.drawPixmap(img_rect.toRect(), pm)
+            painter.setClipping(False)
+
+        text_w = int(card.width() - 12)
+        title_font = QFont("Segoe UI", 9, QFont.Weight.Bold)
+        painter.setFont(title_font)
+        painter.setPen(QColor(theme_color("foreground", "#f5f5f5")))
+        name = QFontMetrics(title_font).elidedText(
+            artist.name or t("unknown_artist"), Qt.TextElideMode.ElideRight, text_w
+        )
+        painter.drawText(QRect(int(card.left() + 6), int(img_rect.bottom() + 6), text_w, 18),
+                         int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), name)
+
+        sub_font = QFont("Segoe UI", 8)
+        painter.setFont(sub_font)
+        painter.setPen(QColor(theme_color("secondary", "#b0a4bd")))
+        summary = t("artist_summary", albums=len(artist.albums), tracks=artist.track_count)
+        sub = QFontMetrics(sub_font).elidedText(summary, Qt.TextElideMode.ElideRight, text_w)
+        painter.drawText(QRect(int(card.left() + 6), int(img_rect.bottom() + 24), text_w, 16),
+                         int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), sub)
         painter.restore()

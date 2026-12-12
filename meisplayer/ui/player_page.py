@@ -1,26 +1,21 @@
-"""Página 'Reproductor' (F1 + UI biblioteca/playlists/letras/mini-player)."""
+"""Página 'Reproductor' (F1 + Biblioteca Canciones/Álbumes/Artistas + Cola + Letras + Mini-Player)."""
 
 import os
 import threading
 from typing import Dict, List, Optional
 
 from PySide6.QtCore import QModelIndex, QObject, QSize, Qt, Signal
-from PySide6.QtGui import QAction, QPainter, QPainterPath, QPixmap, QStandardItem, QStandardItemModel
+from PySide6.QtGui import QPainter, QPainterPath, QPixmap, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QButtonGroup,
-    QDialog,
     QFileDialog,
     QHBoxLayout,
-    QInputDialog,
     QLabel,
     QLineEdit,
     QListView,
-    QListWidget,
-    QListWidgetItem,
     QMenu,
     QPushButton,
     QSlider,
-    QSplitter,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -48,8 +43,10 @@ from meisplayer.player.engine import PlayerEngine
 from meisplayer.ui.delegates import (
     ACTIVE_ROLE,
     ALBUM_ROLE,
+    ARTIST_ROLE,
     TRACK_ROLE,
     AlbumGridDelegate,
+    ArtistGridDelegate,
     CoverPixmapCache,
     LibraryTrackDelegate,
 )
@@ -70,7 +67,7 @@ def _norm_path(p: str) -> str:
 
 class _ScanWorker(QObject):
     batch = Signal(list)
-    finished = Signal(str, list)  # folder, removed_paths
+    finished = Signal(str, list)
 
     def __init__(self, src, known_mtimes: Optional[Dict[str, float]] = None):
         super().__init__()
@@ -98,8 +95,7 @@ class _ScanWorker(QObject):
                     mtime = 0.0
                 if np in self._known and abs(self._known[np] - mtime) < 0.01:
                     continue
-                info = read_track(np)
-                batch.append(info)
+                batch.append(read_track(np))
                 if len(batch) >= 25:
                     self.batch.emit(batch)
                     batch = []
@@ -113,7 +109,7 @@ class _ScanWorker(QObject):
 
 
 class _ThumbWorker(QObject):
-    ready = Signal(str)  # cover_key
+    ready = Signal(str)
 
     def __init__(self):
         super().__init__()
@@ -151,7 +147,7 @@ class _ThumbWorker(QObject):
 
 
 class PlayerPage(QWidget):
-    track_changed = Signal(object, object)  # TrackInfo|None, cover_bytes|None
+    track_changed = Signal(object, object)
     playing_changed = Signal(bool)
 
     def __init__(self, parent=None, store: Optional[LibraryStore] = None):
@@ -164,10 +160,9 @@ class PlayerPage(QWidget):
         self._tracks_by_path: Dict[str, TrackInfo] = {}
         self._albums: List[Album] = []
         self._artists: List[Artist] = []
-        self._selected_album: Optional[Album] = None
-        self._selected_artist: Optional[Artist] = None
         self._current_cover_bytes: Optional[bytes] = None
         self._seeking = False
+        self._showing_queue = False
         self._workers: List[_ScanWorker] = []
         self._cover_cache = CoverPixmapCache()
         self._thumb_worker = _ThumbWorker()
@@ -180,7 +175,6 @@ class PlayerPage(QWidget):
         self._load_persisted_library()
         self.retranslate()
 
-    # ---- persistencia de ajustes ----
     def _restore_settings(self):
         self.queue.set_shuffle(bool(self.store.get("shuffle", False)))
         rep = self.store.get("repeat_mode", "off")
@@ -192,189 +186,30 @@ class PlayerPage(QWidget):
         except Exception:
             pass
 
-    # ---- UI ----
+    def _slider_css(self) -> str:
+        accent = theme_color("accent", "#e879b9")
+        return (
+            "QSlider{background:transparent;border:none;}"
+            "QSlider::groove:horizontal{height:4px;background:rgba(255,255,255,0.18);border-radius:2px;}"
+            f"QSlider::sub-page:horizontal{{height:4px;background:{accent};border-radius:2px;}}"
+            "QSlider::handle:horizontal{width:12px;height:12px;margin:-4px 0;border-radius:6px;background:#ffffff;border:none;}"
+        )
+
     def _build_ui(self):
         root = QVBoxLayout(self)
-        root.setContentsMargins(20, 14, 20, 12)
+        root.setContentsMargins(20, 12, 20, 12)
         root.setSpacing(10)
 
-        self._main_stack = QStackedWidget()
-        browser = QWidget()
-        bl = QVBoxLayout(browser)
-        bl.setContentsMargins(0, 0, 0, 0)
-        bl.setSpacing(10)
-
-        # Barra superior: pestañas principales + acciones
-        top = QHBoxLayout()
-        top.setSpacing(6)
-        self._tab_group = QButtonGroup(self)
-        self._tab_group.setExclusive(True)
-        self.btn_tab_library = QPushButton()
-        self.btn_tab_playlists = QPushButton()
-        self.btn_tab_queue = QPushButton()
-        for idx, b in enumerate((self.btn_tab_library, self.btn_tab_playlists, self.btn_tab_queue)):
-            b.setCheckable(True)
-            self._tab_group.addButton(b, idx)
-            top.addWidget(b)
-        self.btn_tab_library.setChecked(True)
-
-        top.addStretch(1)
-        self.btn_folder = QPushButton()
-        self.btn_files = QPushButton()
-        self.btn_folders_mgr = QPushButton()
-        self.btn_new_pl = QPushButton()
-        for b in (self.btn_folder, self.btn_files, self.btn_folders_mgr, self.btn_new_pl):
-            top.addWidget(b)
-        bl.addLayout(top)
-
-        # Sub-barra de biblioteca: Canciones / Álbumes / Artistas + buscador + estado
-        self._sub_bar = QWidget()
-        sub = QHBoxLayout(self._sub_bar)
-        sub.setContentsMargins(0, 0, 0, 0)
-        sub.setSpacing(6)
-        self._sub_group = QButtonGroup(self)
-        self._sub_group.setExclusive(True)
-        self.btn_sub_songs = QPushButton()
-        self.btn_sub_albums = QPushButton()
-        self.btn_sub_artists = QPushButton()
-        for idx, b in enumerate((self.btn_sub_songs, self.btn_sub_albums, self.btn_sub_artists)):
-            b.setCheckable(True)
-            self._sub_group.addButton(b, idx)
-            sub.addWidget(b)
-        self.btn_sub_songs.setChecked(True)
-
-        self.search_edit = QLineEdit()
-        self.search_edit.setClearButtonEnabled(True)
-        self.search_edit.setMaximumWidth(280)
-        sub.addStretch(1)
-        sub.addWidget(self.search_edit)
-        self.status = QLabel()
-        sub.addWidget(self.status)
-        bl.addWidget(self._sub_bar)
-
-        # Contenido central: [0: Biblioteca] [1: Playlists] [2: Cola]
-        self._content_stack = QStackedWidget()
-
-        # --- Página Biblioteca (0: Canciones, 1: Álbumes, 2: Artistas) ---
-        self._lib_stack = QStackedWidget()
-
-        # Canciones
-        songs_wrap = QWidget()
-        swl = QVBoxLayout(songs_wrap)
-        swl.setContentsMargins(0, 0, 0, 0)
-        self.songs_model = QStandardItemModel(self)
-        self.songs_view = self._make_track_list(self.songs_model)
-        self.hint = QLabel(alignment=Qt.AlignmentFlag.AlignCenter)
-        self.hint.setWordWrap(True)
-        swl.addWidget(self.songs_view, 1)
-        swl.addWidget(self.hint)
-        self._lib_stack.addWidget(songs_wrap)
-
-        # Álbumes
-        albums_wrap = QWidget()
-        awl = QVBoxLayout(albums_wrap)
-        awl.setContentsMargins(0, 0, 0, 0)
-        awl.setSpacing(6)
-        self._album_header = QWidget()
-        ahl = QHBoxLayout(self._album_header)
-        ahl.setContentsMargins(0, 0, 0, 0)
-        self.btn_all_albums = QPushButton()
-        self.lbl_album_title = QLabel()
-        self.lbl_album_title.setStyleSheet("font-weight: bold; font-size: 14px;")
-        ahl.addWidget(self.btn_all_albums)
-        ahl.addWidget(self.lbl_album_title, 1)
-        self._album_header.setVisible(False)
-        awl.addWidget(self._album_header)
-
-        self._album_inner = QStackedWidget()
-        self.albums_model = QStandardItemModel(self)
-        self.albums_grid = QListView()
-        self.albums_grid.setViewMode(QListView.ViewMode.IconMode)
-        self.albums_grid.setResizeMode(QListView.ResizeMode.Adjust)
-        self.albums_grid.setMovement(QListView.Movement.Static)
-        self.albums_grid.setSpacing(8)
-        self.albums_grid.setMouseTracking(True)
-        self.albums_grid.setUniformItemSizes(True)
-        self.albums_grid.setGridSize(QSize(AlbumGridDelegate.CARD_W, AlbumGridDelegate.CARD_H))
-        self.albums_grid.setModel(self.albums_model)
-        self.albums_grid.setItemDelegate(
-            AlbumGridDelegate(self._cover_cache, self._thumb_worker.request, self.albums_grid)
-        )
-        self.album_tracks_model = QStandardItemModel(self)
-        self.album_tracks_view = self._make_track_list(self.album_tracks_model)
-        self._album_inner.addWidget(self.albums_grid)
-        self._album_inner.addWidget(self.album_tracks_view)
-        awl.addWidget(self._album_inner, 1)
-        self._lib_stack.addWidget(albums_wrap)
-
-        # Artistas
-        art_split = QSplitter(Qt.Orientation.Horizontal)
-        self.artists_list = QListWidget()
-        self.artists_list.setMaximumWidth(260)
-        self.artist_tracks_model = QStandardItemModel(self)
-        self.artist_tracks_view = self._make_track_list(self.artist_tracks_model)
-        art_split.addWidget(self.artists_list)
-        art_split.addWidget(self.artist_tracks_view)
-        art_split.setStretchFactor(1, 1)
-        self._lib_stack.addWidget(art_split)
-
-        self._content_stack.addWidget(self._lib_stack)
-
-        # --- Página Playlists ---
-        pl_split = QSplitter(Qt.Orientation.Horizontal)
-        pl_left = QWidget()
-        pll = QVBoxLayout(pl_left)
-        pll.setContentsMargins(0, 0, 0, 0)
-        self.playlists_list = QListWidget()
-        pl_btns = QHBoxLayout()
-        self.btn_pl_rename = QPushButton()
-        self.btn_pl_delete = QPushButton()
-        pl_btns.addWidget(self.btn_pl_rename)
-        pl_btns.addWidget(self.btn_pl_delete)
-        pll.addWidget(self.playlists_list, 1)
-        pll.addLayout(pl_btns)
-        pl_left.setMaximumWidth(260)
-
-        self.pl_tracks_model = QStandardItemModel(self)
-        self.pl_tracks_view = self._make_track_list(self.pl_tracks_model)
-        pl_split.addWidget(pl_left)
-        pl_split.addWidget(self.pl_tracks_view)
-        pl_split.setStretchFactor(1, 1)
-        self._content_stack.addWidget(pl_split)
-
-        # --- Página Cola ---
-        queue_wrap = QWidget()
-        qwl = QVBoxLayout(queue_wrap)
-        qwl.setContentsMargins(0, 0, 0, 0)
-        q_top = QHBoxLayout()
-        self.btn_clear_queue = QPushButton()
-        q_top.addStretch(1)
-        q_top.addWidget(self.btn_clear_queue)
-        qwl.addLayout(q_top)
-        self.queue_model = QStandardItemModel(self)
-        self.queue_view = self._make_track_list(self.queue_model)
-        qwl.addWidget(self.queue_view, 1)
-        self._content_stack.addWidget(queue_wrap)
-
-        bl.addWidget(self._content_stack, 1)
-        self._main_stack.addWidget(browser)
-
-        # Vista de letras
-        self.lyrics_view = LyricsView(self, store=self.store)
-        self._main_stack.addWidget(self.lyrics_view)
-        root.addWidget(self._main_stack, 1)
-
-        # Barra inferior del reproductor (inspirada en captura 1)
+        # ---- 1. BARRA DEL REPRODUCTOR (ARRIBA) ----
         bar_wrap = QWidget()
         bar_wrap.setObjectName("playerBar")
         bwl = QVBoxLayout(bar_wrap)
-        bwl.setContentsMargins(6, 6, 6, 2)
-        bwl.setSpacing(6)
+        bwl.setContentsMargins(6, 4, 6, 4)
+        bwl.setSpacing(4)
 
         bar = QHBoxLayout()
         bar.setSpacing(12)
 
-        # Izquierda: portada + título/artista
         self.cover = QPushButton()
         self.cover.setFixedSize(52, 52)
         self.cover.setIconSize(QSize(52, 52))
@@ -385,14 +220,13 @@ class PlayerPage(QWidget):
         meta = QVBoxLayout()
         meta.setSpacing(1)
         self.lbl_title = QLabel()
-        self.lbl_title.setStyleSheet("font-weight: bold; font-size: 13px;")
+        self.lbl_title.setStyleSheet("font-weight: bold; font-size: 13px; background: transparent;")
         self.lbl_artist = QLabel()
-        self.lbl_artist.setStyleSheet(f"color: {theme_color('secondary', '#b0a4bd')}; font-size: 11px;")
+        self.lbl_artist.setStyleSheet(f"color: {theme_color('secondary', '#b0a4bd')}; font-size: 11px; background: transparent;")
         meta.addWidget(self.lbl_title)
         meta.addWidget(self.lbl_artist)
         bar.addLayout(meta, 1)
 
-        # Centro: shuffle, prev, play, next, repeat + barra de progreso
         center = QVBoxLayout()
         center.setSpacing(4)
         ctrl = QHBoxLayout()
@@ -421,17 +255,19 @@ class PlayerPage(QWidget):
         seek_row = QHBoxLayout()
         seek_row.setSpacing(8)
         self.lbl_pos = QLabel("0:00")
+        self.lbl_pos.setStyleSheet("background: transparent;")
         self.lbl_dur = QLabel("0:00")
+        self.lbl_dur.setStyleSheet("background: transparent;")
         self.seek = QSlider(Qt.Orientation.Horizontal)
         self.seek.setRange(0, 0)
         self.seek.setMinimumWidth(240)
+        self.seek.setStyleSheet(self._slider_css())
         seek_row.addWidget(self.lbl_pos)
         seek_row.addWidget(self.seek, 1)
         seek_row.addWidget(self.lbl_dur)
         center.addLayout(seek_row)
         bar.addLayout(center, 2)
 
-        # Derecha: letras, cola, volumen, mini-player, pantalla completa
         right = QHBoxLayout()
         right.setSpacing(4)
         right.addStretch(1)
@@ -442,6 +278,7 @@ class PlayerPage(QWidget):
         self.volume.setRange(0, 100)
         self.volume.setValue(int(self.engine.volume() * 100))
         self.volume.setFixedWidth(90)
+        self.volume.setStyleSheet(self._slider_css())
         self.btn_mini = QPushButton()
         self.btn_fullscreen = QPushButton()
         for b in (self.btn_lyrics, self.btn_queue_jump, self.btn_vol_icon, self.btn_mini, self.btn_fullscreen):
@@ -457,6 +294,87 @@ class PlayerPage(QWidget):
 
         bwl.addLayout(bar)
         root.addWidget(bar_wrap)
+
+        # ---- 2. CONTENIDO CENTRAL (Canciones / Álbumes / Artistas / Cola / Letras) ----
+        self._main_stack = QStackedWidget()
+        self._content_stack = QStackedWidget()
+
+        # [0] Canciones
+        songs_wrap = QWidget()
+        swl = QVBoxLayout(songs_wrap)
+        swl.setContentsMargins(0, 0, 0, 0)
+        self.songs_model = QStandardItemModel(self)
+        self.songs_view = self._make_track_list(self.songs_model)
+        self.hint = QLabel(alignment=Qt.AlignmentFlag.AlignCenter)
+        self.hint.setWordWrap(True)
+        swl.addWidget(self.songs_view, 1)
+        swl.addWidget(self.hint)
+        self._content_stack.addWidget(songs_wrap)
+
+        # [1] Álbumes (grid -> canciones del álbum)
+        self._album_inner = QStackedWidget()
+        self.albums_model = QStandardItemModel(self)
+        self.albums_grid = self._make_card_grid(self.albums_model)
+        self.albums_grid.setItemDelegate(
+            AlbumGridDelegate(self._cover_cache, self._thumb_worker.request, self.albums_grid)
+        )
+        self.album_tracks_model = QStandardItemModel(self)
+        self.album_tracks_view = self._make_track_list(self.album_tracks_model)
+        self._album_inner.addWidget(self.albums_grid)
+        self._album_inner.addWidget(self.album_tracks_view)
+        self._content_stack.addWidget(self._album_inner)
+
+        # [2] Artistas (grid igual que álbumes -> canciones del artista)
+        self._artist_inner = QStackedWidget()
+        self.artists_model = QStandardItemModel(self)
+        self.artists_grid = self._make_card_grid(self.artists_model)
+        self.artists_grid.setItemDelegate(
+            ArtistGridDelegate(self._cover_cache, self._thumb_worker.request, self.artists_grid)
+        )
+        self.artist_tracks_model = QStandardItemModel(self)
+        self.artist_tracks_view = self._make_track_list(self.artist_tracks_model)
+        self._artist_inner.addWidget(self.artists_grid)
+        self._artist_inner.addWidget(self.artist_tracks_view)
+        self._content_stack.addWidget(self._artist_inner)
+
+        # [3] Cola (pista actual + siguientes en orden real/aleatorio)
+        self.queue_model = QStandardItemModel(self)
+        self.queue_view = self._make_track_list(self.queue_model)
+        self._content_stack.addWidget(self.queue_view)
+
+        self._main_stack.addWidget(self._content_stack)
+        self.lyrics_view = LyricsView(self, store=self.store)
+        self._main_stack.addWidget(self.lyrics_view)
+        root.addWidget(self._main_stack, 1)
+
+        # ---- 3. BARRA INFERIOR DE FILTROS Y CARPETAS (ABAJO) ----
+        bottom = QHBoxLayout()
+        bottom.setSpacing(6)
+        self._sub_group = QButtonGroup(self)
+        self._sub_group.setExclusive(True)
+        self.btn_sub_songs = QPushButton()
+        self.btn_sub_albums = QPushButton()
+        self.btn_sub_artists = QPushButton()
+        for idx, b in enumerate((self.btn_sub_songs, self.btn_sub_albums, self.btn_sub_artists)):
+            b.setCheckable(True)
+            self._sub_group.addButton(b, idx)
+            bottom.addWidget(b)
+        self.btn_sub_songs.setChecked(True)
+
+        self.search_edit = QLineEdit()
+        self.search_edit.setClearButtonEnabled(True)
+        self.search_edit.setMaximumWidth(260)
+        bottom.addWidget(self.search_edit)
+        self.status = QLabel()
+        self.status.setStyleSheet("background: transparent;")
+        bottom.addWidget(self.status)
+        bottom.addStretch(1)
+        self.btn_folder = QPushButton()
+        self.btn_files = QPushButton()
+        bottom.addWidget(self.btn_folder)
+        bottom.addWidget(self.btn_files)
+        root.addLayout(bottom)
+
         self._refresh_control_icons()
 
     def _make_track_list(self, model: QStandardItemModel) -> QListView:
@@ -468,26 +386,31 @@ class PlayerPage(QWidget):
         lv.setItemDelegate(LibraryTrackDelegate(self._cover_cache, self._thumb_worker.request, lv))
         return lv
 
-    # ---- señales ----
+    def _make_card_grid(self, model: QStandardItemModel) -> QListView:
+        gv = QListView()
+        gv.setViewMode(QListView.ViewMode.IconMode)
+        gv.setResizeMode(QListView.ResizeMode.Adjust)
+        gv.setMovement(QListView.Movement.Static)
+        gv.setSpacing(8)
+        gv.setMouseTracking(True)
+        gv.setUniformItemSizes(True)
+        gv.setGridSize(QSize(AlbumGridDelegate.CARD_W, AlbumGridDelegate.CARD_H))
+        gv.setModel(model)
+        return gv
+
     def _connect_signals(self):
-        self._tab_group.idClicked.connect(self._on_main_tab)
-        self._sub_group.idClicked.connect(self._on_sub_tab)
+        self.btn_sub_songs.clicked.connect(lambda: self._show_library_tab(0))
+        self.btn_sub_albums.clicked.connect(lambda: self._show_library_tab(1))
+        self.btn_sub_artists.clicked.connect(lambda: self._show_library_tab(2))
         self.search_edit.textChanged.connect(self._apply_filter)
 
         self.btn_folder.clicked.connect(self._pick_folder)
         self.btn_files.clicked.connect(self._pick_files)
-        self.btn_folders_mgr.clicked.connect(self._manage_folders)
-        self.btn_new_pl.clicked.connect(self._new_playlist)
-        self.btn_pl_rename.clicked.connect(self._rename_playlist)
-        self.btn_pl_delete.clicked.connect(self._delete_playlist)
-        self.btn_clear_queue.clicked.connect(self.clear_queue)
-        self.btn_all_albums.clicked.connect(self._show_albums_grid)
 
         self.songs_view.doubleClicked.connect(lambda idx: self._play_from_model(self.songs_model, idx.row()))
         self.album_tracks_view.doubleClicked.connect(lambda idx: self._play_from_model(self.album_tracks_model, idx.row()))
         self.artist_tracks_view.doubleClicked.connect(lambda idx: self._play_from_model(self.artist_tracks_model, idx.row()))
-        self.pl_tracks_view.doubleClicked.connect(lambda idx: self._play_from_model(self.pl_tracks_model, idx.row()))
-        self.queue_view.doubleClicked.connect(lambda idx: self._play_row(idx.row()))
+        self.queue_view.doubleClicked.connect(lambda idx: self._play_upcoming_row(idx.row()))
 
         for lv, m in (
             (self.songs_view, self.songs_model),
@@ -495,17 +418,16 @@ class PlayerPage(QWidget):
             (self.artist_tracks_view, self.artist_tracks_model),
         ):
             lv.customContextMenuRequested.connect(lambda pos, v=lv, mod=m: self._track_context_menu(v, mod, pos))
-        self.pl_tracks_view.customContextMenuRequested.connect(self._playlist_track_menu)
         self.queue_view.customContextMenuRequested.connect(self._queue_track_menu)
 
         self.albums_grid.clicked.connect(self._open_album)
         self.albums_grid.doubleClicked.connect(self._play_album)
-        self.artists_list.currentRowChanged.connect(self._open_artist_row)
-        self.playlists_list.currentRowChanged.connect(self._open_playlist_row)
+        self.artists_grid.clicked.connect(self._open_artist)
+        self.artists_grid.doubleClicked.connect(self._play_artist)
 
         self.cover.clicked.connect(self.toggle_lyrics)
         self.btn_lyrics.clicked.connect(self.toggle_lyrics)
-        self.btn_queue_jump.clicked.connect(lambda: self._select_main_tab(2))
+        self.btn_queue_jump.clicked.connect(self._toggle_queue_view)
         self.btn_mini.clicked.connect(self.toggle_mini_player)
         self.btn_fullscreen.clicked.connect(self.toggle_fullscreen_lyrics)
 
@@ -528,23 +450,13 @@ class PlayerPage(QWidget):
         self.engine.track_finished.connect(self._on_track_finished)
         self.engine.error.connect(lambda m: self.status.setText(t("error", msg=m)))
 
-    # ---- textos ----
     def retranslate(self):
-        self.btn_tab_library.setText(t("tab_library"))
-        self.btn_tab_playlists.setText(t("tab_playlists"))
-        self.btn_tab_queue.setText(t("tab_queue"))
         self.btn_sub_songs.setText(t("sub_songs"))
         self.btn_sub_albums.setText(t("sub_albums"))
         self.btn_sub_artists.setText(t("sub_artists"))
         self.search_edit.setPlaceholderText(t("search_ph"))
         self.btn_folder.setText(t("add_folder"))
         self.btn_files.setText(t("add_files"))
-        self.btn_folders_mgr.setText(t("folders_btn"))
-        self.btn_new_pl.setText(t("new_playlist"))
-        self.btn_pl_rename.setText(t("rename_playlist"))
-        self.btn_pl_delete.setText(t("delete_playlist"))
-        self.btn_clear_queue.setText(t("clear"))
-        self.btn_all_albums.setText("← " + t("all_albums"))
         self.hint.setText(t("empty"))
         self.btn_prev.setToolTip(t("prev"))
         self.btn_next.setToolTip(t("next"))
@@ -572,7 +484,7 @@ class PlayerPage(QWidget):
         self.btn_repeat.setIcon(make_player_icon(rep_icon, rep_col, 18))
         self.btn_repeat.setToolTip(t(f"repeat_{self.queue.repeat_mode}"))
         self.btn_lyrics.setIcon(make_player_icon("lyrics", fg, 18))
-        self.btn_queue_jump.setIcon(make_player_icon("queue", fg, 18))
+        self.btn_queue_jump.setIcon(make_player_icon("queue", accent if self._showing_queue else fg, 18))
         self.btn_vol_icon.setIcon(make_player_icon("volume", fg, 18))
         self.btn_mini.setIcon(make_player_icon("mini", fg, 18))
         self.btn_fullscreen.setIcon(make_player_icon("fullscreen", fg, 18))
@@ -581,38 +493,44 @@ class PlayerPage(QWidget):
                 self.engine.is_playing, self.queue.shuffle, self.queue.repeat_mode, self.volume.value()
             )
 
-    # ---- navegación interna ----
-    def _select_main_tab(self, idx: int):
-        btn = self._tab_group.button(idx)
-        if btn:
-            btn.setChecked(True)
-        self._on_main_tab(idx)
-
-    def _on_main_tab(self, idx: int):
+    # ---- navegación ----
+    def _show_library_tab(self, idx: int):
+        self._showing_queue = False
         self._main_stack.setCurrentIndex(0)
         self._content_stack.setCurrentIndex(idx)
-        self._sub_bar.setVisible(idx == 0)
         if idx == 1:
-            self._refresh_playlists()
+            self._album_inner.setCurrentIndex(0)
         elif idx == 2:
-            self._populate_track_model(self.queue_model, self.queue.items)
+            self._artist_inner.setCurrentIndex(0)
+        self._refresh_control_icons()
 
-    def _on_sub_tab(self, idx: int):
-        self._lib_stack.setCurrentIndex(idx)
-        if idx == 1:
-            self._show_albums_grid()
+    def _toggle_queue_view(self):
+        self._main_stack.setCurrentIndex(0)
+        if self._showing_queue:
+            checked = self._sub_group.checkedId()
+            self._show_library_tab(checked if checked >= 0 else 0)
+        else:
+            self._showing_queue = True
+            self._refresh_queue_view()
+            self._content_stack.setCurrentIndex(3)
+            self._refresh_control_icons()
+
+    def _refresh_queue_view(self):
+        self._populate_track_model(self.queue_model, self.queue.upcoming())
 
     # ---- carga y escaneo persistente ----
     def _load_persisted_library(self):
         tracks = self.store.all_tracks()
         self._set_library_tracks(tracks)
-        self._refresh_playlists()
         for folder in self.store.folders():
             if os.path.isdir(folder):
                 self._start_scan(folder, rescan=True)
 
     def _set_library_tracks(self, tracks: List[TrackInfo]):
-        self._all_tracks = sorted(tracks, key=lambda trk: (trk.artist.casefold(), trk.album.casefold(), trk.track_no, trk.title.casefold()))
+        self._all_tracks = sorted(
+            tracks,
+            key=lambda trk: (trk.artist.casefold(), trk.album.casefold(), trk.track_no, trk.title.casefold()),
+        )
         self._tracks_by_path = {_norm_path(trk.path): trk for trk in self._all_tracks}
         self._apply_filter()
 
@@ -622,7 +540,7 @@ class PlayerPage(QWidget):
         self._albums = group_albums(filtered)
         self._populate_albums_grid(self._albums)
         self._artists = group_artists(filtered)
-        self._populate_artists_list(self._artists)
+        self._populate_artists_grid(self._artists)
         self.hint.setVisible(len(self._all_tracks) == 0)
         self.songs_view.setVisible(len(self._all_tracks) > 0)
         self.status.setText(t("done", n=len(self._all_tracks)))
@@ -645,19 +563,17 @@ class PlayerPage(QWidget):
             item.setData(alb, ALBUM_ROLE)
             self.albums_model.appendRow(item)
 
-    def _populate_artists_list(self, artists: List[Artist]):
-        self.artists_list.clear()
+    def _populate_artists_grid(self, artists: List[Artist]):
+        self.artists_model.clear()
         for art in artists:
-            name = art.name or t("unknown_artist")
-            self.artists_list.addItem(f"{name} ({art.track_count})")
-        if artists:
-            self.artists_list.setCurrentRow(0)
-        else:
-            self.artist_tracks_model.clear()
+            item = QStandardItem()
+            item.setEditable(False)
+            item.setData(art, ARTIST_ROLE)
+            self.artists_model.appendRow(item)
 
     def _refresh_active_markers(self):
         cur_path = _norm_path(self.queue.current.path) if self.queue.current else ""
-        for model in (self.songs_model, self.album_tracks_model, self.artist_tracks_model, self.pl_tracks_model, self.queue_model):
+        for model in (self.songs_model, self.album_tracks_model, self.artist_tracks_model, self.queue_model):
             for row in range(model.rowCount()):
                 it = model.item(row)
                 trk = it.data(TRACK_ROLE)
@@ -707,52 +623,17 @@ class PlayerPage(QWidget):
 
     def _on_thumb_ready(self, key: str):
         self._cover_cache.invalidate(key)
-        for v in (self.songs_view, self.albums_grid, self.album_tracks_view, self.artist_tracks_view, self.pl_tracks_view, self.queue_view):
+        for v in (
+            self.songs_view, self.albums_grid, self.album_tracks_view,
+            self.artists_grid, self.artist_tracks_view, self.queue_view,
+        ):
             v.viewport().update()
 
-    def _manage_folders(self):
-        dlg = QDialog(self)
-        dlg.setWindowTitle(t("folders_title"))
-        dlg.resize(420, 280)
-        lay = QVBoxLayout(dlg)
-        lw = QListWidget()
-        folders = self.store.folders()
-        for f in folders:
-            lw.addItem(f)
-        lay.addWidget(lw, 1)
-        btns = QHBoxLayout()
-        btn_rem = QPushButton(t("remove_folder"))
-        btn_close = QPushButton(t("back"))
-        btns.addWidget(btn_rem)
-        btns.addStretch(1)
-        btns.addWidget(btn_close)
-        lay.addLayout(btns)
-
-        def remove_selected():
-            it = lw.currentItem()
-            if not it:
-                return
-            self.store.remove_folder(it.text())
-            lw.takeItem(lw.row(it))
-            self._set_library_tracks(self.store.all_tracks())
-
-        btn_rem.clicked.connect(remove_selected)
-        btn_close.clicked.connect(dlg.accept)
-        dlg.exec()
-
     # ---- álbumes y artistas ----
-    def _show_albums_grid(self):
-        self._selected_album = None
-        self._album_header.setVisible(False)
-        self._album_inner.setCurrentIndex(0)
-
     def _open_album(self, index: QModelIndex):
         alb = index.data(ALBUM_ROLE)
         if alb is None:
             return
-        self._selected_album = alb
-        self.lbl_album_title.setText(f"{alb.title or t('unknown_album')} — {alb.artist or t('unknown_artist')}")
-        self._album_header.setVisible(True)
         self._populate_track_model(self.album_tracks_model, alb.tracks)
         self._album_inner.setCurrentIndex(1)
 
@@ -762,64 +643,18 @@ class PlayerPage(QWidget):
             self.queue.set_items(alb.tracks, start=0)
             self._play_current()
 
-    def _open_artist_row(self, row: int):
-        if 0 <= row < len(self._artists):
-            self._selected_artist = self._artists[row]
-            self._populate_track_model(self.artist_tracks_model, self._selected_artist.tracks)
-
-    # ---- playlists ----
-    def _refresh_playlists(self):
-        cur_id = self._current_playlist_id()
-        self.playlists_list.clear()
-        for pid, name, count in self.store.playlists():
-            it = QListWidgetItem(f"{name} ({count})")
-            it.setData(Qt.ItemDataRole.UserRole, pid)
-            self.playlists_list.addItem(it)
-            if pid == cur_id:
-                self.playlists_list.setCurrentItem(it)
-        if self.playlists_list.currentRow() < 0 and self.playlists_list.count():
-            self.playlists_list.setCurrentRow(0)
-        elif self.playlists_list.count() == 0:
-            self.pl_tracks_model.clear()
-
-    def _current_playlist_id(self) -> Optional[int]:
-        it = self.playlists_list.currentItem()
-        return it.data(Qt.ItemDataRole.UserRole) if it else None
-
-    def _open_playlist_row(self, _row: int):
-        pid = self._current_playlist_id()
-        if pid is None:
-            self.pl_tracks_model.clear()
+    def _open_artist(self, index: QModelIndex):
+        art = index.data(ARTIST_ROLE)
+        if art is None:
             return
-        tracks = self.store.tracks_by_paths(self.store.playlist_paths(pid))
-        self._populate_track_model(self.pl_tracks_model, tracks)
+        self._populate_track_model(self.artist_tracks_model, art.tracks)
+        self._artist_inner.setCurrentIndex(1)
 
-    def _new_playlist(self):
-        name, ok = QInputDialog.getText(self, t("new_playlist"), t("playlist_name_prompt"))
-        if ok and name.strip():
-            try:
-                self.store.create_playlist(name.strip())
-                self._refresh_playlists()
-            except Exception:
-                pass
-
-    def _rename_playlist(self):
-        pid = self._current_playlist_id()
-        if pid is None:
-            return
-        name, ok = QInputDialog.getText(self, t("rename_playlist"), t("playlist_name_prompt"))
-        if ok and name.strip():
-            try:
-                self.store.rename_playlist(pid, name.strip())
-                self._refresh_playlists()
-            except Exception:
-                pass
-
-    def _delete_playlist(self):
-        pid = self._current_playlist_id()
-        if pid is not None:
-            self.store.delete_playlist(pid)
-            self._refresh_playlists()
+    def _play_artist(self, index: QModelIndex):
+        art = index.data(ARTIST_ROLE)
+        if art and art.tracks:
+            self.queue.set_items(art.tracks, start=0)
+            self._play_current()
 
     # ---- menús contextuales ----
     def _track_context_menu(self, view: QListView, model: QStandardItemModel, pos):
@@ -830,64 +665,31 @@ class PlayerPage(QWidget):
         menu = QMenu(self)
         act_play = menu.addAction(t("play_now"))
         act_q = menu.addAction(t("add_to_queue"))
-        pl_menu = menu.addMenu(t("add_to_playlist"))
-        playlists = self.store.playlists()
-        pl_actions = {}
-        for pid, name, _cnt in playlists:
-            pl_actions[pl_menu.addAction(name)] = pid
-        act_new = pl_menu.addAction("+ " + t("new_playlist"))
-
         chosen = menu.exec(view.viewport().mapToGlobal(pos))
-        if chosen is None:
-            return
         if chosen == act_play:
             self._play_from_model(model, idx.row())
         elif chosen == act_q:
             self.queue.append(trk)
-            if self._content_stack.currentIndex() == 2:
-                self._populate_track_model(self.queue_model, self.queue.items)
-        elif chosen == act_new:
-            name, ok = QInputDialog.getText(self, t("new_playlist"), t("playlist_name_prompt"))
-            if ok and name.strip():
-                try:
-                    pid = self.store.create_playlist(name.strip())
-                    self.store.playlist_add(pid, [trk.path])
-                    self._refresh_playlists()
-                except Exception:
-                    pass
-        elif chosen in pl_actions:
-            self.store.playlist_add(pl_actions[chosen], [trk.path])
-            self._refresh_playlists()
-
-    def _playlist_track_menu(self, pos):
-        idx = self.pl_tracks_view.indexAt(pos)
-        pid = self._current_playlist_id()
-        if not idx.isValid() or pid is None:
-            return
-        trk: TrackInfo = idx.data(TRACK_ROLE)
-        menu = QMenu(self)
-        act_play = menu.addAction(t("play_now"))
-        act_rem = menu.addAction(t("remove_from_list"))
-        chosen = menu.exec(self.pl_tracks_view.viewport().mapToGlobal(pos))
-        if chosen == act_play:
-            self._play_from_model(self.pl_tracks_model, idx.row())
-        elif chosen == act_rem:
-            self.store.playlist_remove(pid, [trk.path])
-            self._refresh_playlists()
+            if self._showing_queue:
+                self._refresh_queue_view()
 
     def _queue_track_menu(self, pos):
         idx = self.queue_view.indexAt(pos)
         if not idx.isValid():
             return
+        trk: TrackInfo = idx.data(TRACK_ROLE)
         menu = QMenu(self)
         act_play = menu.addAction(t("play_now"))
         act_rem = menu.addAction(t("remove_from_list"))
         chosen = menu.exec(self.queue_view.viewport().mapToGlobal(pos))
         if chosen == act_play:
-            self._play_row(idx.row())
+            self._play_upcoming_row(idx.row())
         elif chosen == act_rem:
-            self.queue.remove_at(idx.row())
-            self._populate_track_model(self.queue_model, self.queue.items)
+            for i, item in enumerate(self.queue.items):
+                if item is trk:
+                    self.queue.remove_at(i)
+                    break
+            self._refresh_queue_view()
 
     # ---- reproducción ----
     def _model_tracks(self, model: QStandardItemModel) -> List[TrackInfo]:
@@ -900,9 +702,16 @@ class PlayerPage(QWidget):
         self.queue.set_items(tracks, start=row)
         self._play_current()
 
-    def _play_row(self, row: int):
-        if self.queue.jump(row) is not None:
-            self._play_current()
+    def _play_upcoming_row(self, upcoming_row: int):
+        upcoming = self.queue.upcoming()
+        if not (0 <= upcoming_row < len(upcoming)):
+            return
+        target = upcoming[upcoming_row]
+        for i, item in enumerate(self.queue.items):
+            if item is target:
+                self.queue.jump(i)
+                self._play_current()
+                return
 
     def _play_current(self):
         track = self.queue.current
@@ -917,8 +726,7 @@ class PlayerPage(QWidget):
         self.lyrics_view.set_track(track.path, info.title, info.artist, info.cover, info.duration_s)
         if self._mini is not None:
             self._mini.set_track(info.title, info.artist, info.cover)
-        if self._content_stack.currentIndex() == 2:
-            self._populate_track_model(self.queue_model, self.queue.items)
+        self._refresh_queue_view()
         self._refresh_active_markers()
         self.track_changed.emit(info, info.cover)
 
@@ -966,6 +774,7 @@ class PlayerPage(QWidget):
     def toggle_shuffle(self):
         self.queue.set_shuffle(not self.queue.shuffle)
         self.store.set("shuffle", self.queue.shuffle)
+        self._refresh_queue_view()
         self._refresh_control_icons()
 
     def cycle_repeat(self):
@@ -986,7 +795,7 @@ class PlayerPage(QWidget):
         self.lbl_title.setText(t("nothing"))
         self.lbl_artist.clear()
         self._set_bar_cover(None)
-        self._populate_track_model(self.queue_model, [])
+        self._refresh_queue_view()
         self._refresh_active_markers()
         self.track_changed.emit(None, None)
 
@@ -1029,7 +838,7 @@ class PlayerPage(QWidget):
             self._mini.restore_requested.connect(self._restore_from_mini)
 
         if self._mini.isVisible():
-            self._mini.hide()
+            self._restore_from_mini()
             return
         cur = self.queue.current
         self._mini.set_track(
@@ -1043,12 +852,15 @@ class PlayerPage(QWidget):
         self._mini.set_position(self.engine.position_ms(), self.engine.duration_ms())
         self._mini.show()
         self._mini.raise_()
+        win = self.window()
+        if win is not None and win is not self:
+            win.hide()
 
     def _restore_from_mini(self):
         if self._mini is not None:
             self._mini.hide()
         win = self.window()
-        if win is not None:
+        if win is not None and win is not self:
             win.showNormal()
             win.raise_()
             win.activateWindow()

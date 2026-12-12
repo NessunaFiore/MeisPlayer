@@ -2,13 +2,12 @@
 
 from typing import Optional
 
-from PySide6.QtCore import QPoint, QRect, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPixmap
+from PySide6.QtCore import QPoint, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QSizeGrip,
     QSlider,
     QVBoxLayout,
     QWidget,
@@ -19,6 +18,18 @@ from meisplayer.ui.icons import make_player_icon, theme_color
 from meisplayer.ui.strings import t
 
 _EDGE = 7
+
+_SLIDER_CSS = (
+    "QSlider{background:transparent;border:none;}"
+    "QSlider::groove:horizontal{height:3px;background:rgba(255,255,255,0.24);border-radius:1px;}"
+    "QSlider::sub-page:horizontal{height:3px;background:#ffffff;border-radius:1px;}"
+    "QSlider::handle:horizontal{width:10px;height:10px;margin:-4px 0;border-radius:5px;background:#ffffff;border:none;}"
+)
+
+
+def _fmt(ms: int) -> str:
+    s = int(max(0, ms) // 1000)
+    return f"{s // 60}:{s % 60:02d}"
 
 
 class MiniPlayerWindow(QWidget):
@@ -39,8 +50,8 @@ class MiniPlayerWindow(QWidget):
             | Qt.WindowType.WindowStaysOnTopHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setMinimumSize(270, 155)
-        self.resize(340, 185)
+        self.setMinimumSize(280, 165)
+        self.resize(350, 195)
         self.setMouseTracking(True)
 
         self._bg_color = QColor(34, 24, 46)
@@ -81,6 +92,7 @@ class MiniPlayerWindow(QWidget):
         mid.setSpacing(10)
         self.cover = QLabel()
         self.cover.setFixedSize(52, 52)
+        self.cover.setStyleSheet("background: transparent;")
         mid.addWidget(self.cover)
 
         meta = QVBoxLayout()
@@ -88,24 +100,29 @@ class MiniPlayerWindow(QWidget):
         self.lbl_title = QLabel(t("nothing"))
         self.lbl_title.setStyleSheet("color: #ffffff; font-size: 14px; font-weight: bold; background: transparent;")
         self.lbl_artist = QLabel("")
-        self.lbl_artist.setStyleSheet("color: rgba(255,255,255,0.72); font-size: 12px; background: transparent;")
+        self.lbl_artist.setStyleSheet("color: rgba(255,255,255,0.75); font-size: 12px; background: transparent;")
         meta.addWidget(self.lbl_title)
         meta.addWidget(self.lbl_artist)
         mid.addLayout(meta, 1)
         root.addLayout(mid)
 
-        # Barra de progreso compacta
+        # Barra de progreso con timer de tiempo
+        seek_row = QHBoxLayout()
+        seek_row.setSpacing(6)
+        self.lbl_pos = QLabel("0:00")
+        self.lbl_pos.setStyleSheet("color: rgba(255,255,255,0.78); font-size: 10px; background: transparent;")
+        self.lbl_dur = QLabel("0:00")
+        self.lbl_dur.setStyleSheet("color: rgba(255,255,255,0.78); font-size: 10px; background: transparent;")
         self.seek = QSlider(Qt.Orientation.Horizontal)
         self.seek.setRange(0, 0)
-        self.seek.setFixedHeight(14)
-        self.seek.setStyleSheet(
-            "QSlider::groove:horizontal{height:3px;background:rgba(255,255,255,0.22);border-radius:1px;}"
-            "QSlider::sub-page:horizontal{height:3px;background:#ffffff;border-radius:1px;}"
-            "QSlider::handle:horizontal{width:10px;height:10px;margin:-4px 0;border-radius:5px;background:#ffffff;}"
-        )
-        root.addWidget(self.seek)
+        self.seek.setFixedHeight(16)
+        self.seek.setStyleSheet(_SLIDER_CSS)
+        seek_row.addWidget(self.lbl_pos)
+        seek_row.addWidget(self.seek, 1)
+        seek_row.addWidget(self.lbl_dur)
+        root.addLayout(seek_row)
 
-        # Controles + volumen + grip esquina
+        # Controles + volumen transparente
         ctrl = QHBoxLayout()
         ctrl.setSpacing(4)
         btn_css = "QPushButton{background:transparent;border:none;border-radius:15px;}QPushButton:hover{background:rgba(255,255,255,0.14);}"
@@ -125,12 +142,9 @@ class MiniPlayerWindow(QWidget):
 
         self.volume = QSlider(Qt.Orientation.Horizontal)
         self.volume.setRange(0, 100)
-        self.volume.setFixedWidth(56)
-        self.volume.setStyleSheet(
-            "QSlider::groove:horizontal{height:3px;background:rgba(255,255,255,0.25);border-radius:1px;}"
-            "QSlider::sub-page:horizontal{height:3px;background:#ffffff;border-radius:1px;}"
-            "QSlider::handle:horizontal{width:8px;height:8px;margin:-3px 0;border-radius:4px;background:#ffffff;}"
-        )
+        self.volume.setFixedWidth(58)
+        self.volume.setFixedHeight(16)
+        self.volume.setStyleSheet(_SLIDER_CSS)
 
         ctrl.addWidget(self.volume)
         ctrl.addStretch(1)
@@ -140,7 +154,7 @@ class MiniPlayerWindow(QWidget):
         ctrl.addWidget(self.btn_next)
         ctrl.addWidget(self.btn_repeat)
         ctrl.addStretch(1)
-        ctrl.addWidget(QSizeGrip(self), 0, Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignRight)
+        ctrl.addSpacing(12)
         root.addLayout(ctrl)
 
         self.btn_play.clicked.connect(self.play_pause_clicked)
@@ -149,10 +163,11 @@ class MiniPlayerWindow(QWidget):
         self.btn_shuffle.clicked.connect(self.shuffle_clicked)
         self.btn_repeat.clicked.connect(self.repeat_clicked)
         self.btn_restore.clicked.connect(self.restore_requested)
-        self.btn_close.clicked.connect(self.hide)
+        self.btn_close.clicked.connect(self.restore_requested)
         self.volume.valueChanged.connect(self.volume_changed)
         self.seek.sliderPressed.connect(lambda: setattr(self, "_seeking", True))
         self.seek.sliderReleased.connect(self._on_seek_released)
+        self.seek.sliderMoved.connect(lambda v: self.lbl_pos.setText(_fmt(v)))
 
         self._refresh_icons()
 
@@ -197,8 +212,10 @@ class MiniPlayerWindow(QWidget):
     def set_position(self, pos_ms: int, dur_ms: int) -> None:
         if self.seek.maximum() != dur_ms:
             self.seek.setRange(0, max(0, dur_ms))
+            self.lbl_dur.setText(_fmt(dur_ms))
         if not self._seeking:
             self.seek.setValue(max(0, pos_ms))
+            self.lbl_pos.setText(_fmt(pos_ms))
 
     def _refresh_icons(self) -> None:
         accent = theme_color("accent", "#e879b9")
@@ -215,9 +232,16 @@ class MiniPlayerWindow(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         path = QPainterPath()
         path.addRoundedRect(self.rect().adjusted(1, 1, -1, -1), 14, 14)
-        p.fillPath(path, self._bg_color)
-        p.setPen(QColor(255, 255, 255, 36))
+        bg = QColor(self._bg_color)
+        bg.setAlpha(224)
+        p.fillPath(path, bg)
+        p.setPen(QColor(255, 255, 255, 42))
         p.drawPath(path)
+        # Indicador sutil de redimensionado en esquina inferior derecha
+        p.setPen(QPen(QColor(255, 255, 255, 90), 1.4))
+        w, h = self.width(), self.height()
+        p.drawLine(w - 13, h - 5, w - 5, h - 13)
+        p.drawLine(w - 9, h - 5, w - 5, h - 9)
 
     def _edges_at(self, pos: QPoint):
         edges = Qt.Edge(0)

@@ -96,6 +96,17 @@ class PlayQueue(Generic[T]):
     def current(self) -> Optional[T]:
         return self.items[self.index] if 0 <= self.index < len(self.items) else None
 
+    def upcoming(self) -> List[T]:
+        """Devuelve la pista actual seguida de las que vendrán después,
+        respetando el orden aleatorio si shuffle está activo."""
+        if not self.items:
+            return []
+        if self.shuffle:
+            pos = max(0, self._order_pos)
+            return [self.items[i] for i in self._order[pos:]]
+        start = max(0, self.index)
+        return list(self.items[start:])
+
     def jump(self, index: int) -> Optional[T]:
         if 0 <= index < len(self.items):
             self.index = index

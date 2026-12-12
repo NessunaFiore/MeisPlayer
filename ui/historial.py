@@ -112,7 +112,14 @@ class HistorialCard(QFrame):
         layout.addLayout(textos, 1)
 
         btn_abrir = QPushButton(tr("historial_abrir"))
-        btn_abrir.setObjectName("primaryButton")
+        btn_abrir.setStyleSheet(
+            f"QPushButton {{ background-color: {THEME_DARK['button']};"
+            f" color: {THEME_DARK['foreground']};"
+            f" border: 1.5px solid {THEME_DARK['accent']};"
+            " border-radius: 6px; padding: 5px 14px; font-weight: 700; }}"
+            f"QPushButton:hover {{ background-color: {THEME_DARK['accent']};"
+            f" color: {THEME_DARK['accent_foreground']}; }}"
+        )
         btn_abrir.clicked.connect(lambda: self.abrir.emit(self.item["url"]))
         layout.addWidget(btn_abrir)
 
