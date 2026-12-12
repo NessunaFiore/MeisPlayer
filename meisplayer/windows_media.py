@@ -119,6 +119,7 @@ class WindowsMediaBridge(QObject):
         self._buttons_added = False
         self._playing = False
         self._msg_tb_created = 0
+        self._cached_hwnd = 0
         self._hotkeys_ok = []
         self._filter = None
 
@@ -128,21 +129,11 @@ class WindowsMediaBridge(QObject):
         try:
             user32 = ctypes.windll.user32
             self._msg_tb_created = user32.RegisterWindowMessageW("TaskbarButtonCreated")
-            self._filter = _NativeFilter(self)
-            from PySide6.QtWidgets import QApplication
-
-            app = QApplication.instance()
-            if app is not None:
-                app.installNativeEventFilter(self._filter)
-            self._register_hotkeys()
         except Exception:
             log.exception("No se pudo inicializar WindowsMediaBridge")
 
     def _hwnd(self) -> int:
-        try:
-            return int(self._window.winId())
-        except Exception:
-            return 0
+        return self._cached_hwnd
 
     def _register_hotkeys(self) -> None:
         hwnd = self._hwnd()
@@ -154,7 +145,23 @@ class WindowsMediaBridge(QObject):
                 self._hotkeys_ok.append(hk_id)
 
     def ensure_taskbar_buttons(self) -> None:
-        if sys.platform != "win32" or self._buttons_added:
+        if sys.platform != "win32" or not self._window.isVisible():
+            return
+        if not self._cached_hwnd:
+            try:
+                self._cached_hwnd = int(self._window.winId())
+            except Exception:
+                return
+        if self._filter is None:
+            from PySide6.QtWidgets import QApplication
+
+            app = QApplication.instance()
+            if app is not None:
+                self._filter = _NativeFilter(self)
+                app.installNativeEventFilter(self._filter)
+        if not self._hotkeys_ok:
+            self._register_hotkeys()
+        if self._buttons_added:
             return
         hwnd = self._hwnd()
         if not hwnd:

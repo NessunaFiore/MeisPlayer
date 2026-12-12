@@ -58,3 +58,8 @@
   - `test/test_lyrics_discovery.py`: 4 tests nuevos (prioridad de descubrimiento, backup `.bak`, caché LRCLIB con mock HTTP, karaoke palabra a palabra y offset en vivo).
 - **Evidencia:** 36 tests OK (`python -m unittest discover -s test -v`).
 - **Siguiente:** compilar `dist\MeisPlayer\MeisPlayer.exe` y luego continuar con F4 (H6 Discord Rich Presence) o F5 (H7 transparencia).
+
+## 2026-12-12 17:45 — Fix `CreateWindowEx failed` al abrir `MusicApp`
+- **Problema:** `WindowsMediaBridge` instalaba el filtro nativo y llamaba `winId()` antes de `show()`, provocando `CreateWindowEx failed` con `flags QFlags<Qt::WindowType>()` en `MusicAppClassWindow` tras la configuración inicial.
+- **Solución:** diferir `winId()`, `RegisterHotKey` y la instalación de `_NativeFilter` hasta `ensure_taskbar_buttons()` cuando la ventana ya es visible; `handle_native()` solo compara contra el `HWND` cacheado.
+- **Verificación:** `Main.abrir_principal(app)` abre `MusicApp` visible sin errores y `unittest` pasa los 36 tests.
