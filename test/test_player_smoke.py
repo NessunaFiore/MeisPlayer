@@ -82,6 +82,8 @@ class PlayerSmoke(unittest.TestCase):
             page.toggle_mini_player()
             self.assertIsNotNone(page._mini)
             self.assertTrue(page._mini.isVisible())
+            page._mini.setGeometry(120, 140, 380, 210)
+            page._save_mini_geometry(120, 140, 380, 210)
             self.assertTrue(page._mini.btn_lyrics.isEnabled())
             page._mini._toggle_lyrics_mode()
             self.assertEqual(page._mini._stack.currentIndex(), 1)
@@ -111,10 +113,15 @@ class PlayerSmoke(unittest.TestCase):
             page.shutdown()
             wait(300)
 
-            # Segunda instancia carga de memoria sin re-añadir carpeta
+            # Segunda instancia carga de memoria, restaura última reproducción y geometría mini
             page2 = PlayerPage(store=LibraryStore(os.path.join(d, "lib.db")))
             self.assertEqual(page2.songs_model.rowCount(), 2)
             self.assertTrue(page2.queue.shuffle)
+            self.assertIsNotNone(page2.queue.current)
+            self.assertEqual(os.path.basename(page2.queue.current.path), "a.wav")
+            page2.toggle_mini_player()
+            self.assertEqual(page2._mini.width(), 380)
+            self.assertEqual(page2._mini.height(), 210)
             page2.shutdown()
             wait(200)
 

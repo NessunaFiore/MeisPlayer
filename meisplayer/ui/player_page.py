@@ -177,6 +177,8 @@ class PlayerPage(QWidget):
         self._dominant_color: Optional[QColor] = None
         self._seeking = False
         self._showing_queue = False
+        self._pending_seek_ms = 0
+        self._last_saved_pos_s = -1
         self._workers: List[_ScanWorker] = []
         self._cover_cache = CoverPixmapCache()
         self._thumb_worker = _ThumbWorker()
@@ -571,9 +573,30 @@ class PlayerPage(QWidget):
     def _load_persisted_library(self):
         tracks = self.store.all_tracks()
         self._set_library_tracks(tracks)
+        self._restore_last_playback()
         for folder in self.store.folders():
             if os.path.isdir(folder):
                 self._start_scan(folder, rescan=True)
+
+    def _restore_last_playback(self):
+        last_path = self.store.get("last_track_path", "")
+        if not last_path:
+            return
+        q_paths = self.store.get("last_queue_paths", []) or []
+        q_tracks = [self._tracks_by_path[_norm_path(p)] for p in q_paths if _norm_path(p) in self._tracks_by_path]
+        if not q_tracks and _norm_path(last_path) in self._tracks_by_path:
+            q_tracks = list(self._all_tracks)
+        start_idx = -1
+        norm_last = _norm_path(last_path)
+        for i, trk in enumerate(q_tracks):
+            if _norm_path(trk.path) == norm_last:
+                start_idx = i
+                break
+        if start_idx < 0 or not os.path.isfile(q_tracks[start_idx].path):
+            return
+        self.queue.set_items(q_tracks, start=start_idx)
+        self._pending_seek_ms = max(0, int(self.store.get("last_position_ms", 0) or 0))
+        self._play_current(autoplay=False)
 
     def _set_library_tracks(self, tracks: List[TrackInfo]):
         self._all_tracks = sorted(
@@ -762,11 +785,16 @@ class PlayerPage(QWidget):
                 self._play_current()
                 return
 
-    def _play_current(self):
+    def _play_current(self, autoplay: bool = True):
         track = self.queue.current
         if track is None:
             return
-        self.engine.load(track.path)
+        self.engine.load(track.path, autoplay=autoplay)
+        self.store.set("last_track_path", track.path)
+        self.store.set("last_queue_paths", [t_.path for t_ in self.queue.items])
+        if autoplay:
+            self._pending_seek_ms = 0
+            self.store.set("last_position_ms", 0)
         info = read_track(track.path, with_cover=True)
         self._current_cover_bytes = info.cover
         self._dominant_color = dominant_color_from_bytes(info.cover) if info.cover else None
@@ -939,6 +967,7 @@ class PlayerPage(QWidget):
             self._mini.seek_requested.connect(self.engine.seek)
             self._mini.volume_changed.connect(self.volume.setValue)
             self._mini.restore_requested.connect(self._restore_from_mini)
+            self._mini.geometry_changed.connect(self._save_mini_geometry)
 
         if self._mini.isVisible():
             self._restore_from_mini()
@@ -955,11 +984,47 @@ class PlayerPage(QWidget):
         )
         self._mini.set_position(self.engine.position_ms(), self.engine.duration_ms())
         self._mini.update_lyrics(self.engine.position_ms() + self.lyrics_view._live_offset_ms)
+        self._place_mini_player()
         self._mini.show()
         self._mini.raise_()
         win = self.window()
         if win is not None and win is not self:
             win.hide()
+
+    def _save_mini_geometry(self, x: int, y: int, w: int, h: int):
+        self.store.set("mini_geometry", [int(x), int(y), int(w), int(h)])
+
+    def _place_mini_player(self):
+        from PySide6.QtWidgets import QApplication
+
+        saved = self.store.get("mini_geometry")
+        if isinstance(saved, list) and len(saved) == 4:
+            x, y, w, h = [int(v) for v in saved]
+            w = max(self._mini.minimumWidth(), w)
+            h = max(self._mini.minimumHeight(), h)
+            screen = QApplication.primaryScreen()
+            for scr in QApplication.screens():
+                if scr.availableGeometry().contains(x + w // 2, y + h // 2):
+                    screen = scr
+                    break
+            if screen is not None:
+                avail = screen.availableGeometry()
+                x = max(avail.left(), min(x, avail.right() - w))
+                y = max(avail.top(), min(y, avail.bottom() - h))
+            self._mini.setGeometry(x, y, w, h)
+            return
+
+        win = self.window()
+        w, h = self._mini.width(), self._mini.height()
+        if win is not None and win is not self:
+            wg = win.geometry()
+            x = wg.right() - w - 16
+            y = wg.bottom() - h - 16
+        else:
+            avail = QApplication.primaryScreen().availableGeometry()
+            x = avail.right() - w - 20
+            y = avail.bottom() - h - 20
+        self._mini.move(max(0, x), max(0, y))
 
     def _restore_from_mini(self):
         if self._mini is not None:
@@ -979,10 +1044,20 @@ class PlayerPage(QWidget):
         if self._mini is not None and self._mini.isVisible():
             self._mini.set_position(ms, self.engine.duration_ms())
             self._mini.update_lyrics(ms + self.lyrics_view._live_offset_ms)
+        sec = int(ms // 5000)
+        if self.queue.current is not None and sec != self._last_saved_pos_s:
+            self._last_saved_pos_s = sec
+            self.store.set("last_position_ms", int(ms))
 
     def _on_duration(self, ms: int):
         self.seek.setRange(0, ms)
         self.lbl_dur.setText(_fmt(ms))
+        if self._pending_seek_ms > 0 and ms > 0:
+            target = min(self._pending_seek_ms, max(0, ms - 500))
+            self._pending_seek_ms = 0
+            self.engine.seek(target)
+            self.seek.setValue(target)
+            self.lbl_pos.setText(_fmt(target))
 
     def _on_playing(self, playing: bool):
         self._refresh_control_icons()
@@ -1018,6 +1093,8 @@ class PlayerPage(QWidget):
             self._start_scan(files)
 
     def shutdown(self):
+        if self.queue.current is not None:
+            self.store.set("last_position_ms", int(self.engine.position_ms()))
         for w in list(self._workers):
             w.cancel()
         self._thumb_worker.stop()

@@ -44,6 +44,7 @@ class MiniPlayerWindow(QWidget):
     seek_requested = Signal(int)
     volume_changed = Signal(int)
     restore_requested = Signal()
+    geometry_changed = Signal(int, int, int, int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -369,3 +370,21 @@ class MiniPlayerWindow(QWidget):
         else:
             self.setCursor(Qt.CursorShape.ArrowCursor)
         super().mouseMoveEvent(event)
+
+    def _emit_geometry(self) -> None:
+        g = self.geometry()
+        self.geometry_changed.emit(g.x(), g.y(), g.width(), g.height())
+
+    def moveEvent(self, event) -> None:
+        super().moveEvent(event)
+        if self.isVisible():
+            self._emit_geometry()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if self.isVisible():
+            self._emit_geometry()
+
+    def hideEvent(self, event) -> None:
+        self._emit_geometry()
+        super().hideEvent(event)

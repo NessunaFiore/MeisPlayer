@@ -89,3 +89,9 @@
   - `meisplayer/ui/lyrics_view.py`: fondo transparente cuando está integrado en `PlayerPage`.
   - `meisplayer/integration.py`: al ver letras, el sidebar izquierdo también toma el color de la carátula con degradado y se restaura al salir de letras o cambiar de pestaña.
 - **Evidencia:** 36 tests OK.
+
+## 2026-12-12 18:45 — Persistencia de última reproducción y geometría de ventana flotante
+- **Qué se hizo:**
+  - `meisplayer/ui/player_page.py`: guarda `last_track_path`, `last_queue_paths` y `last_position_ms`; al iniciar restaura la cola y deja lista (en pausa) la última canción en su posición.
+  - `meisplayer/ui/mini_player.py` + `player_page.py`: la ventana flotante aparece por defecto en la esquina inferior derecha de la app y recuerda su última posición y tamaño (`mini_geometry`).
+- **Evidencia:** 36 tests OK (`test_player_smoke.py` verifica restauración de pista y geometría).
