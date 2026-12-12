@@ -39,3 +39,13 @@
 - **Problemas encontrados:** (1) `Signal(int)` ≠ `qlonglong` de Qt → reenviado con lambda; (2) `mutagen easy=True` no lee ID3 de WAV → lectura directa de frames; (3) Windows bloquea el archivo mientras el reproductor lo tiene abierto → `engine.release()`.
 - **Pendiente/limitaciones:** persistencia de biblioteca/cola/ajustes (H2); shuffle/repeat/cola editable (H2); FLAC/OGG/Opus verificados solo por código (no hay fixtures binarios de esos formatos sin herramientas de codificación) → verificación manual en `PRUEBAS.md`.
 - **Siguiente:** H2 (streaming yt-dlp, cola completa, persistencia SQLite).
+
+## 2026-12-12 17:30 — Reproductor visual completo, persistencia, letras básicas, mini-player y controles Windows
+- **Qué se hizo:**
+  - `meisplayer/player/queue.py`: `shuffle`, `repeat_mode` (`off`/`all`/`one`), edición (`remove_at`, `move`).
+  - `meisplayer/library/`: `LibraryStore` (SQLite en `%APPDATA%\MeisPlayer\library.db`), `grouping.py` (álbumes/artistas/filtro), `covers.py` (miniaturas + `dominant_color_from_image` + portada para notificación).
+  - `meisplayer/ui/`: `delegates.py` (filas estilo Inicio + cuadrícula de álbumes), `icons.py`, `lyrics_view.py` (fondo del color mayoritario de carátula, portada+título arriba, sincronía con `.lrc`/etiquetas, click para seek), `mini_player.py` (ventana flotante redimensionable con color dominante), `player_page.py` (Biblioteca: Canciones/Álbumes/Artistas, Playlists persistentes, Cola, barra estilo reproductor moderno).
+  - `meisplayer/windows_media.py`: `ITaskbarList3` (botones Anterior, Play/Pausa, Siguiente en la vista previa de barra de tareas) + teclas de audífonos/multimedia (`RegisterHotKey` + `WM_APPCOMMAND`).
+  - `meisplayer/integration.py`: Reproductor insertado en 2ª posición del sidebar (encima de Historial), menú de bandeja simplificado (Abrir, Anterior, Reproducir/Pausar, Siguiente, Salir), notificación al cerrar con portada y "Actualmente estás escuchando X".
+- **Tests:** `test_library.py`, `test_lrc.py`, `test_player_smoke.py` → 32 tests OK.
+- **Siguiente:** H6 (Discord Rich Presence) y H9 (letras avanzado / karaoke por palabra / ajuste de offset / LRCLIB opt-in).

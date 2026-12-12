@@ -1,26 +1,96 @@
-"""Cola de reproducción (lógica pura, sin Qt). H1: navegación básica.
-H2 ampliará con shuffle/repeat/edición."""
+"""Cola de reproducción (lógica pura, sin Qt) con shuffle y repeat (off/all/one)."""
 
+import random
 from typing import Generic, List, Optional, TypeVar
 
 T = TypeVar("T")
+
+REPEAT_MODES = ("off", "all", "one")
 
 
 class PlayQueue(Generic[T]):
     def __init__(self) -> None:
         self.items: List[T] = []
         self.index: int = -1
+        self.shuffle: bool = False
+        self.repeat_mode: str = "off"  # "off" | "all" | "one"
+        self._order: List[int] = []
+        self._order_pos: int = -1
 
     def set_items(self, items: List[T], start: int = -1) -> None:
         self.items = list(items)
         self.index = start if 0 <= start < len(self.items) else -1
+        self._rebuild_order()
 
     def append(self, item: T) -> None:
+        idx = len(self.items)
         self.items.append(item)
+        if self.shuffle:
+            self._order.append(idx)
+
+    def remove_at(self, idx: int) -> None:
+        if not (0 <= idx < len(self.items)):
+            return
+        self.items.pop(idx)
+        if not self.items:
+            self.index = -1
+            self._order.clear()
+            self._order_pos = -1
+            return
+        if idx < self.index:
+            self.index -= 1
+        elif idx == self.index:
+            if self.index >= len(self.items):
+                self.index = len(self.items) - 1
+        self._rebuild_order()
+
+    def move(self, src: int, dst: int) -> None:
+        if not (0 <= src < len(self.items) and 0 <= dst < len(self.items)) or src == dst:
+            return
+        cur = self.current
+        item = self.items.pop(src)
+        self.items.insert(dst, item)
+        if cur is not None:
+            for i, candidate in enumerate(self.items):
+                if candidate is cur:
+                    self.index = i
+                    break
+        self._rebuild_order()
 
     def clear(self) -> None:
         self.items.clear()
         self.index = -1
+        self._order.clear()
+        self._order_pos = -1
+
+    def set_shuffle(self, enabled: bool) -> None:
+        self.shuffle = bool(enabled)
+        self._rebuild_order()
+
+    def set_repeat_mode(self, mode: str) -> None:
+        if mode not in REPEAT_MODES:
+            raise ValueError(f"Modo repeat inválido: {mode}")
+        self.repeat_mode = mode
+
+    def cycle_repeat(self) -> str:
+        idx = (REPEAT_MODES.index(self.repeat_mode) + 1) % len(REPEAT_MODES)
+        self.repeat_mode = REPEAT_MODES[idx]
+        return self.repeat_mode
+
+    def _rebuild_order(self) -> None:
+        n = len(self.items)
+        if not self.shuffle or n == 0:
+            self._order = list(range(n))
+            self._order_pos = self.index if 0 <= self.index < n else -1
+            return
+        others = [i for i in range(n) if i != self.index]
+        random.shuffle(others)
+        if 0 <= self.index < n:
+            self._order = [self.index] + others
+            self._order_pos = 0
+        else:
+            self._order = others
+            self._order_pos = -1
 
     @property
     def current(self) -> Optional[T]:
@@ -29,18 +99,64 @@ class PlayQueue(Generic[T]):
     def jump(self, index: int) -> Optional[T]:
         if 0 <= index < len(self.items):
             self.index = index
+            if self.shuffle:
+                if index in self._order:
+                    self._order_pos = self._order.index(index)
+                else:
+                    self._rebuild_order()
             return self.current
         return None
 
-    def next(self) -> Optional[T]:
-        """Avanza; devuelve None al final de la cola (no hace wrap en H1)."""
+    def next(self, auto: bool = False) -> Optional[T]:
+        """Avanza a la siguiente pista respetando repeat_mode y shuffle."""
+        if not self.items:
+            return None
+        if auto and self.repeat_mode == "one" and self.current is not None:
+            return self.current
+
+        if self.shuffle:
+            if not self._order:
+                self._rebuild_order()
+            if self._order_pos + 1 < len(self._order):
+                self._order_pos += 1
+                self.index = self._order[self._order_pos]
+                return self.current
+            if self.repeat_mode in ("all", "one"):
+                self.index = -1
+                self._rebuild_order()
+                if self._order:
+                    self._order_pos = 0
+                    self.index = self._order[0]
+                    return self.current
+            return None
+
         if self.index + 1 < len(self.items):
             self.index += 1
+            return self.current
+        if self.repeat_mode in ("all", "one"):
+            self.index = 0
             return self.current
         return None
 
     def previous(self) -> Optional[T]:
+        """Retrocede a la pista anterior respetando repeat_mode y shuffle."""
+        if not self.items:
+            return None
+        if self.shuffle:
+            if self._order_pos > 0:
+                self._order_pos -= 1
+                self.index = self._order[self._order_pos]
+                return self.current
+            if self.repeat_mode in ("all", "one") and self._order:
+                self._order_pos = len(self._order) - 1
+                self.index = self._order[self._order_pos]
+                return self.current
+            return self.current
+
         if self.index > 0:
             self.index -= 1
             return self.current
-        return self.current if self.items and self.index == 0 else None
+        if self.repeat_mode in ("all", "one"):
+            self.index = len(self.items) - 1
+            return self.current
+        return self.current if self.index == 0 else None

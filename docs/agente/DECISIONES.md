@@ -38,3 +38,7 @@
 
 ## Pendientes
 - Rotación del `CLIENT_SECRET` de Spotify (recomendación al usuario, no bloqueante).
+
+## ADR-011 — Prioridad de hitos: posponer F2/F3 y completar UX Windows + F4/F6 (usuario, 2026-12-12)
+- El usuario decidió posponer F2 (importación por enlace) y F3 (descargas desde reproductor) porque el descargador existente ya cubre la prioridad actual, y avanzar hacia F4 (Discord Rich Presence) y F6 (letras completas) tras completar la UI del reproductor local y controles nativos de Windows.
+- Para botones en vista previa de barra de tareas (`ITaskbarList3`) y teclas de audífonos (`RegisterHotKey` + `WM_APPCOMMAND`) se usó `ctypes` directo sobre Win32/COM sin añadir dependencias externas ni otro lenguaje.

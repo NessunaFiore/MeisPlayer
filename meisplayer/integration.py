@@ -1,35 +1,123 @@
 """Integra el reproductor en la ventana existente SIN modificar VentanaPrincipal
-ni interfaz_principal: añade una página al QStackedWidget y un botón al sidebar."""
+ni interfaz_principal:
+- Inserta Reproductor en 2ª posición del sidebar (encima de Historial).
+- Reemplaza el menú de bandeja por Abrir, Anterior, Play/Pausa, Siguiente, Salir.
+- Muestra portada y 'Actualmente estás escuchando X' al cerrar a la bandeja.
+- Conecta botones de vista previa de barra de tareas y teclas de audífonos."""
 
 import logging
+import os
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF
-from PySide6.QtCore import QPointF
-from PySide6.QtWidgets import QFrame, QToolButton
+from PySide6.QtCore import QSize, QTimer, Qt
+from PySide6.QtGui import QAction
+from PySide6.QtWidgets import QFrame, QMenu, QToolButton
 
+from meisplayer.ui.icons import make_player_icon, theme_color
 from meisplayer.ui.player_page import PlayerPage
 from meisplayer.ui.strings import t
+from meisplayer.windows_media import WindowsMediaBridge
 
 log = logging.getLogger("meisplayer")
 
 
-def _play_icon(color: str) -> QIcon:
-    pm = QPixmap(24, 24)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(QPen(QColor(color), 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-    p.setBrush(Qt.BrushStyle.NoBrush)
-    p.drawEllipse(3, 3, 18, 18)
-    p.setBrush(QColor(color))
-    p.drawPolygon(QPolygonF([QPointF(10, 8), QPointF(10, 16), QPointF(16, 12)]))
-    p.end()
-    return QIcon(pm)
+def _rewire_sidebar(ventana, page: PlayerPage) -> None:
+    stack = ventana.page_stack
+    sidebar = ventana.findChild(QFrame, "sidebar")
+    layout = sidebar.layout()
+
+    stack.insertWidget(1, page)
+
+    button = QToolButton()
+    button.setText(t("nav"))
+    button.setIcon(make_player_icon("nav", theme_color("icon", "#e6e6e6"), 22))
+    button.setIconSize(QSize(22, 22))
+    button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+    button.setObjectName("navButton")
+    button.setFixedSize(100, 70)
+    button.setCheckable(True)
+
+    ventana.nav_buttons.insert(1, button)
+    layout.insertWidget(1, button, alignment=Qt.AlignmentFlag.AlignHCenter)
+
+    # Re-asignar IDs y clics de todos los botones según su nuevo índice
+    for i, btn in enumerate(ventana.nav_buttons):
+        if btn.receivers("2clicked()") > 0:
+            btn.clicked.disconnect()
+        ventana.nav_group.setId(btn, i)
+        btn.clicked.connect(lambda _=False, b=btn: ventana._select_page(ventana.nav_buttons.index(b)))
+
+
+def _setup_tray_and_notifications(ventana, page: PlayerPage) -> None:
+    tray = getattr(ventana, "tray_icon", None)
+    if tray is None:
+        return
+
+    menu = QMenu(ventana)
+    act_show = getattr(ventana, "action_show", None)
+    if act_show is not None:
+        menu.addAction(act_show)
+    else:
+        a = QAction("Abrir", ventana)
+        a.triggered.connect(ventana.mostrar_ventana)
+        menu.addAction(a)
+
+    menu.addSeparator()
+    act_prev = QAction(t("tray_prev"), ventana)
+    act_prev.triggered.connect(page.prev_track)
+    menu.addAction(act_prev)
+
+    act_play = QAction(t("tray_play"), ventana)
+    act_play.triggered.connect(page.toggle_play)
+    menu.addAction(act_play)
+
+    act_next = QAction(t("tray_next"), ventana)
+    act_next.triggered.connect(page.next_track)
+    menu.addAction(act_next)
+
+    menu.addSeparator()
+    act_exit = QAction("Salir", ventana)
+    if hasattr(ventana, "salir_programa"):
+        act_exit.triggered.connect(ventana.salir_programa)
+    menu.addAction(act_exit)
+
+    tray.setContextMenu(menu)
+    ventana._player_tray_menu = menu
+
+    def _sync_play_label(playing: bool):
+        act_play.setText(t("tray_pause") if playing else t("tray_play"))
+
+    page.playing_changed.connect(_sync_play_label)
+
+    # Notificación al cerrar con la X si se está reproduciendo algo
+    orig_notify = getattr(ventana, "notificar_minimizado", None)
+
+    def _custom_notify():
+        cur = page.current_track()
+        if page.engine.is_playing and cur is not None:
+            cover = page.current_notification_cover()
+            icon = cover if (cover and os.path.isfile(cover)) else getattr(ventana, "icon_path", "")
+            try:
+                from winotify import Notification, audio
+
+                n = Notification(
+                    app_id=ventana.windowTitle() or "Mei's Player",
+                    title=cur.artist or ventana.windowTitle() or "Mei's Player",
+                    msg=t("tray_now_playing", title=cur.title),
+                    icon=icon,
+                )
+                n.set_audio(audio.Default, loop=False)
+                n.show()
+                return
+            except Exception:
+                log.debug("winotify falló con portada; usando fallback", exc_info=True)
+        if orig_notify is not None:
+            orig_notify()
+
+    ventana.notificar_minimizado = _custom_notify
 
 
 def integrar_reproductor(ventana):
-    """Devuelve la PlayerPage, o None si la ventana usa un layout sin sidebar (tema vinyl)."""
+    """Devuelve la PlayerPage, o None si la ventana usa un layout sin sidebar."""
     try:
         stack = getattr(ventana, "page_stack", None)
         sidebar = ventana.findChild(QFrame, "sidebar")
@@ -37,34 +125,29 @@ def integrar_reproductor(ventana):
             return None
 
         page = PlayerPage()
-        index = stack.addWidget(page)
+        _rewire_sidebar(ventana, page)
+        _setup_tray_and_notifications(ventana, page)
 
-        try:
-            from ui.styles import THEME_DARK
-
-            color = THEME_DARK["icon"]
-        except Exception:
-            color = "#e6e6e6"
-
-        button = QToolButton()
-        button.setText(t("nav"))
-        button.setIcon(_play_icon(color))
-        button.setIconSize(QSize(22, 22))
-        button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
-        button.setObjectName("navButton")
-        button.setFixedSize(100, 70)  # = NAV_BUTTON_SIZE de la UI existente
-        button.setCheckable(True)
-        button.clicked.connect(lambda _=False, i=index: ventana._select_page(i))
-        ventana.nav_group.addButton(button, index)
-        ventana.nav_buttons.append(button)  # índice == posición en page_stack
-
-        layout = sidebar.layout()
-        # insertar antes del stretch (justo después del último botón de navegación)
-        pos = layout.indexOf(ventana.nav_buttons[index - 1]) + 1
-        layout.insertWidget(pos, button, alignment=Qt.AlignmentFlag.AlignHCenter)
+        bridge = WindowsMediaBridge(
+            ventana,
+            on_play_pause=page.toggle_play,
+            on_prev=page.prev_track,
+            on_next=page.next_track,
+            on_stop=page.engine.stop,
+            on_play=page.engine.play,
+            on_pause=page.engine.pause,
+        )
+        page.playing_changed.connect(bridge.set_playing)
+        QTimer.singleShot(500, bridge.ensure_taskbar_buttons)
 
         ventana.player_page = page
-        ventana.destroyed.connect(page.shutdown)
+        ventana._windows_media_bridge = bridge
+
+        def _cleanup():
+            bridge.shutdown()
+            page.shutdown()
+
+        ventana.destroyed.connect(_cleanup)
         return page
     except Exception:
         log.exception("No se pudo integrar el reproductor")

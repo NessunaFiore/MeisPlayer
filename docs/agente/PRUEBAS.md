@@ -30,3 +30,14 @@ Comando previsto: `python -m pytest test -q`
   4. Arrastrar archivos de audio sobre la pestaña → se añaden.
   5. Comprobar que los archivos originales no cambian (fecha de modificación).
   6. La pestaña de descargas funciona igual que antes.
+
+## H1+/H2 parcial — UI Reproductor, Persistencia, Letras y Controles Windows (2026-12-12)
+- **Automáticas:** `.\.venv\Scripts\python.exe -m unittest discover -s test -v` → 32 tests OK.
+- **Manual (por verificar en Windows):**
+  1. Pestaña **Reproductor** aparece de segunda (encima de Historial).
+  2. **Biblioteca** (Canciones / Álbumes / Artistas) + **Playlists** persisten al cerrar y reabrir la app.
+  3. **Letras**: muestra carátula y título arriba, texto sincronizado abajo y fondo con el color mayoritario de la carátula.
+  4. **Ventana flotante**: redimensionable desde bordes/esquina, arrastrable y con controles completos.
+  5. **Vista previa en barra de tareas**: al pasar el ratón sobre el icono de la barra de tareas aparecen Anterior, Play/Pausa y Siguiente.
+  6. **Cerrar con X**: si hay música sonando, la notificación muestra carátula y "Actualmente estás escuchando <título>"; clic derecho en el icono oculto muestra solo Abrir, Anterior, Reproducir/Pausar, Siguiente y Salir.
+  7. **Audífonos / teclas multimedia**: pausar/reanudar/cambiar canción con el botón de los audífonos.

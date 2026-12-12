@@ -1,4 +1,4 @@
-"""Smoke test headless del reproductor (QT_QPA_PLATFORM=offscreen)."""
+"""Smoke test headless del reproductor, mini-player, letras e integración (QT_QPA_PLATFORM=offscreen)."""
 import os
 import struct
 import sys
@@ -10,7 +10,18 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from PySide6.QtCore import QEventLoop, QTimer  # noqa: E402
-from PySide6.QtWidgets import QApplication, QButtonGroup, QFrame, QMainWindow, QStackedWidget, QVBoxLayout, QWidget, QHBoxLayout  # noqa: E402
+from PySide6.QtGui import QColor, QImage  # noqa: E402
+from PySide6.QtWidgets import (  # noqa: E402
+    QApplication,
+    QButtonGroup,
+    QFrame,
+    QHBoxLayout,
+    QMainWindow,
+    QStackedWidget,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 app = QApplication.instance() or QApplication([])
 
@@ -35,57 +46,100 @@ def make_wav(path, seconds=2.0, rate=8000):
 
 
 class PlayerSmoke(unittest.TestCase):
-    def test_page_scan_and_engine_loads_duration(self):
+    def test_page_scan_persistence_lyrics_and_mini(self):
+        from meisplayer.library import LibraryStore
+        from meisplayer.library.covers import dominant_color_from_image
         from meisplayer.ui.player_page import PlayerPage
 
         with tempfile.TemporaryDirectory() as d:
-            for n in ("a.wav", "b.wav"):
-                make_wav(os.path.join(d, n))
-            page = PlayerPage()
-            page._start_scan(d)
-            wait(5000, lambda: page.list.count() == 2)
-            self.assertEqual(page.list.count(), 2)
-            page._play_row(0)
+            os.environ["MEIS_DATA_DIR"] = os.path.join(d, "appdata")
+            music = os.path.join(d, "music")
+            os.makedirs(music)
+            make_wav(os.path.join(music, "a.wav"))
+            make_wav(os.path.join(music, "b.wav"))
+            with open(os.path.join(music, "a.lrc"), "w", encoding="utf-8") as f:
+                f.write("[00:00.20]Primera linea\n[00:01.00]Segunda linea\n")
+
+            store = LibraryStore(os.path.join(d, "lib.db"))
+            page = PlayerPage(store=store)
+            store.add_folder(music)
+            page._start_scan(music)
+            wait(5000, lambda: page.songs_model.rowCount() == 2)
+            self.assertEqual(page.songs_model.rowCount(), 2)
+
+            page._play_from_model(page.songs_model, 0)
             wait(5000, lambda: page.engine.duration_ms() > 0)
             self.assertGreater(page.engine.duration_ms(), 1000)
-            page.engine.seek(500)
-            wait(1000, lambda: page.engine.position_ms() >= 400)
-            self.assertGreaterEqual(page.engine.position_ms(), 400)
-            page.engine.set_volume(0.3)
-            self.assertAlmostEqual(page.engine.volume(), 0.3, places=1)
+
+            # Letras sincronizadas descubiertas automáticamente
+            self.assertTrue(page.lyrics_view._doc.is_synced)
+            page.lyrics_view.update_position(500)
+            self.assertEqual(page.lyrics_view._active_row, 0)
+            page.lyrics_view.update_position(1200)
+            self.assertEqual(page.lyrics_view._active_row, 1)
+
+            # Mini-player sincroniza estado
+            page.toggle_mini_player()
+            self.assertIsNotNone(page._mini)
+            self.assertTrue(page._mini.isVisible())
+            page.toggle_shuffle()
+            self.assertTrue(page.queue.shuffle)
+            self.assertTrue(page._mini._shuffle)
+
+            # Color dominante
+            img = QImage(16, 16, QImage.Format.Format_RGB32)
+            img.fill(QColor(20, 120, 40))
+            dom = dominant_color_from_image(img)
+            self.assertGreater(dom.green(), dom.red())
+
             page.shutdown()
             wait(300)
 
-    def test_integration_adds_page_and_nav_button(self):
+            # Segunda instancia carga de memoria sin re-añadir carpeta
+            page2 = PlayerPage(store=LibraryStore(os.path.join(d, "lib.db")))
+            self.assertEqual(page2.songs_model.rowCount(), 2)
+            self.assertTrue(page2.queue.shuffle)
+            page2.shutdown()
+            wait(200)
+
+    def test_integration_inserts_player_second_above_history(self):
         from meisplayer.integration import integrar_reproductor
 
-        win = QMainWindow()
-        central = QWidget()
-        lay = QHBoxLayout(central)
-        sidebar = QFrame()
-        sidebar.setObjectName("sidebar")
-        sl = QVBoxLayout(sidebar)
-        sl.addStretch(1)
-        win.page_stack = QStackedWidget()
-        win.nav_group = QButtonGroup(win)
-        win.nav_buttons = []
-        lay.addWidget(sidebar)
-        lay.addWidget(win.page_stack)
-        win.setCentralWidget(central)
-        win.page_stack.addWidget(QWidget())
-        from PySide6.QtWidgets import QToolButton
+        with tempfile.TemporaryDirectory() as d:
+            os.environ["MEIS_DATA_DIR"] = d
+            win = QMainWindow()
+            central = QWidget()
+            lay = QHBoxLayout(central)
+            sidebar = QFrame()
+            sidebar.setObjectName("sidebar")
+            sl = QVBoxLayout(sidebar)
+            win.page_stack = QStackedWidget()
+            win.nav_group = QButtonGroup(win)
+            win.nav_buttons = []
+            for idx in range(2):  # 0: Inicio, 1: Historial
+                win.page_stack.addWidget(QWidget())
+                b = QToolButton()
+                b.setCheckable(True)
+                sl.addWidget(b)
+                win.nav_group.addButton(b, idx)
+                win.nav_buttons.append(b)
+            sl.addStretch(1)
+            lay.addWidget(sidebar)
+            lay.addWidget(win.page_stack)
+            win.setCentralWidget(central)
+            win._select_page = lambda i: (win.page_stack.setCurrentIndex(i), win.nav_buttons[i].setChecked(True))
 
-        b = QToolButton()
-        b.setCheckable(True)
-        sl.insertWidget(0, b)
-        win.nav_buttons.append(b)
-        win._select_page = lambda i: win.page_stack.setCurrentIndex(i)
-        page = integrar_reproductor(win)
-        self.assertIsNotNone(page)
-        self.assertEqual(win.page_stack.count(), 2)
-        self.assertEqual(len(win.nav_buttons), 2)
-        win.nav_buttons[1].click()
-        self.assertEqual(win.page_stack.currentIndex(), 1)
+            page = integrar_reproductor(win)
+            self.assertIsNotNone(page)
+            self.assertEqual(win.page_stack.count(), 3)
+            self.assertIs(win.page_stack.widget(1), page)  # 2ª posición, encima de Historial
+            win.nav_buttons[1].click()
+            self.assertEqual(win.page_stack.currentIndex(), 1)
+            win.nav_buttons[2].click()
+            self.assertEqual(win.page_stack.currentIndex(), 2)
+            page.shutdown()
+            if getattr(win, "_windows_media_bridge", None):
+                win._windows_media_bridge.shutdown()
 
     def test_integration_skips_when_no_sidebar(self):
         from meisplayer.integration import integrar_reproductor
