@@ -5,8 +5,8 @@ Leyenda: ⬜ Pendiente · 🟦 En curso · ✅ Cumplido · ⛔ Bloqueado
 | ID | Hito | Función | Criterio de aceptación | Estado | Evidencia | Fecha |
 |---|---|---|---|---|---|---|
 | H0 | Auditoría completa y plan aprobado | — | `docs/00-auditoria.md` + 5 docs creados; plan y decisiones aprobadas por el usuario | ✅ Cumplido | `docs/00-auditoria.md`; usuario aprobó stack/decisiones el 2026-12-12 | 2026-12-12 |
-| H0.5 | Andamiaje: rama, paquete `meisplayer/`, config/logs por usuario, pytest | — | Rama `feature/player-integration`; la app actual arranca igual (`python Main.py`); `pytest` ejecuta | ⬜ Pendiente | — | — |
-| H1 | Reproductor base con archivos locales | F1 parcial | Reproduce MP3/FLAC/WAV/OGG/M4A/Opus; indexa carpeta; lee ID3 + carátula sin modificar archivos; play/pausa/seek/volumen | ⬜ Pendiente | — | — |
+| H0.5 | Andamiaje: rama, paquete `meisplayer/`, config/logs por usuario, tests | — | Rama `feature/player-integration`; la app actual arranca igual; tests ejecutan | ✅ Cumplido | rama + `unittest` + exe arranca (12 s) | 2026-12-12 |
+| H1 | Reproductor base con archivos locales | F1 parcial | Reproduce MP3/FLAC/WAV/OGG/M4A/Opus; indexa carpeta; lee ID3 + carátula sin modificar archivos; play/pausa/seek/volumen | ✅ Cumplido (verificación manual de la GUI con audio real pendiente de tu lado) | 29 tests OK (`python -m unittest discover -s test`): indexado recursivo, tags+carátula ID3 con hash idéntico antes/después, archivo corrupto, cola, smoke headless (QMediaPlayer carga WAV, duración, seek, volumen) e integración en sidebar; build PyInstaller OK | 2026-12-12 |
 | H2 | Streaming YouTube/SoundCloud y cola completa | F1 | Stream por yt-dlp; shuffle/repeat/cola editable; persistencia de biblioteca, cola y ajustes | ⬜ Pendiente | — | — |
 | H3 | Importación de playlists YouTube/SoundCloud | F2 parcial | URL pública → playlist local reproducible; progreso cancelable; test del parser de URLs | ⬜ Pendiente | — | — |
 | H4 | Importación Spotify con resolución y revisión manual | F2 | Metadatos 100+ pistas; resolvedor con score; revisión manual; no resueltas marcadas; tests del resolvedor | ⬜ Pendiente | — | — |

@@ -26,10 +26,23 @@ def abrir_principal(app=None):
 
     app = app or QApplication.instance()
     ventana = MusicApp()
+    _integrar_reproductor(ventana)
     ventana.cargar_ultima_busqueda()
     ventana.show()
     app._mei_main_window = ventana
     return ventana
+
+
+def _integrar_reproductor(ventana):
+    """Añade la pestaña del reproductor (meisplayer/). Nunca rompe el arranque."""
+    try:
+        from meisplayer.integration import integrar_reproductor
+
+        integrar_reproductor(ventana)
+    except Exception:
+        import logging
+
+        logging.getLogger("meisplayer").exception("Reproductor no disponible")
 
 
 def _ruta_archivo_inicio(nombre):
@@ -153,6 +166,7 @@ def iniciar_app():
         from VentanaPrincipal import MusicApp
 
         ventana = MusicApp()
+        _integrar_reproductor(ventana)
         if cache_exists:
             ventana.cargar_ultima_busqueda()
         if not applying_changes:

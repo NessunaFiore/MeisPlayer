@@ -25,3 +25,17 @@
 - **Compilación:** `.\.venv\Scripts\pyinstaller.exe MeisPlayer.spec --noconfirm` → OK en ~4 min. `dist\MeisPlayer\MeisPlayer.exe` arranca y sigue vivo a los 12 s (smoke test).
 - **Nota:** el parser LRC aún no está conectado a la app, así que el exe es funcionalmente igual al anterior.
 - **Siguiente:** H1; al terminar, tests + commit + build.
+
+## 2026-12-12 16:40 — H1 Reproductor base con archivos locales
+- **Qué se hizo:**
+  - `meisplayer/library/` (scanner recursivo solo lectura + `read_track` con mutagen: ID3, Vorbis, MP4, carátula embebida).
+  - `meisplayer/player/` (`PlayQueue` pura y `PlayerEngine` sobre QMediaPlayer/QAudioOutput).
+  - `meisplayer/ui/` (`PlayerPage`: añadir carpeta/archivos, drag & drop, lista, portada, anterior/play/siguiente, seek, volumen, auto-avance).
+  - `meisplayer/integration.py`: añade la pestaña "Reproductor" al sidebar y al `QStackedWidget` existentes **sin editar** `VentanaPrincipal.py` ni `interfaz_principal.py` (que tienen tus cambios sin commitear). Se invoca desde `Main.py` (única edición a archivo existente), con try/except para no romper el arranque.
+- **Decisiones:**
+  - Textos propios es/en en `meisplayer/ui/strings.py` (`Conf_idioma` tiene cambios tuyos sin commitear); otros idiomas caen a inglés.
+  - La música sigue sonando si cierras la ventana a la bandeja (comportamiento heredado de la app).
+  - El tema "vinyl" no tiene sidebar → no se integra ahí por ahora (la integración devuelve None sin error).
+- **Problemas encontrados:** (1) `Signal(int)` ≠ `qlonglong` de Qt → reenviado con lambda; (2) `mutagen easy=True` no lee ID3 de WAV → lectura directa de frames; (3) Windows bloquea el archivo mientras el reproductor lo tiene abierto → `engine.release()`.
+- **Pendiente/limitaciones:** persistencia de biblioteca/cola/ajustes (H2); shuffle/repeat/cola editable (H2); FLAC/OGG/Opus verificados solo por código (no hay fixtures binarios de esos formatos sin herramientas de codificación) → verificación manual en `PRUEBAS.md`.
+- **Siguiente:** H2 (streaming yt-dlp, cola completa, persistencia SQLite).

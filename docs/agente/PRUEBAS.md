@@ -20,3 +20,13 @@ Fase 0: no se ejecutaron pruebas de funciones (no hay código nuevo). Línea bas
 - **Matriz de compatibilidad F5 y F6 (por separado), solo Windows:** Windows 10 y Windows 11 (macOS/Linux fuera de alcance por decisión del usuario). Este equipo permite probar una sola versión de Windows; la otra queda como checklist.
 
 Comando previsto: `python -m pytest test -q`
+
+## H1 — Reproductor local (2026-12-12)
+- **Automáticas:** `.\.venv\Scripts\python.exe -m unittest discover -s test` → 29 tests OK (`test_library.py`, `test_player_smoke.py`, `test_lrc.py`). El smoke usa `QT_QPA_PLATFORM=offscreen` y WAVs generados.
+- **Manual (por hacer por el usuario, Windows):**
+  1. Ejecutar `dist\MeisPlayer\MeisPlayer.exe` → pestaña **Reproductor** en la barra lateral.
+  2. *Añadir carpeta* con MP3/FLAC/OGG/M4A/Opus/WAV → la lista se llena sin congelar la UI.
+  3. Doble clic en una pista → suena, se muestra título/artista/portada; probar seek, volumen, siguiente/anterior (anterior tras 3 s reinicia la pista).
+  4. Arrastrar archivos de audio sobre la pestaña → se añaden.
+  5. Comprobar que los archivos originales no cambian (fecha de modificación).
+  6. La pestaña de descargas funciona igual que antes.
