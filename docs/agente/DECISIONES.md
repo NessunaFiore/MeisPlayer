@@ -28,7 +28,7 @@
 - Modo scraping: máximo 200 pistas con aviso en UI. Modo API: paginación completa.
 
 ## ADR-008 — Sin operaciones de git remotas (usuario)
-- No se hace `push` ni se sube nada a GitHub. El repo ya está clonado en `MeiPlayer`. **Decisión del agente (reversible):** no hacer commits ni crear la rama hasta que el usuario lo pida; los hitos se registran en `HITOS.md`. (Anula el requisito de un commit por hito.)
+- No se hace `push` ni se sube nada a GitHub. El repo ya está clonado en `MeiPlayer`. **Actualizado (usuario):** commits locales en `feature/player-integration` (nunca push) con Git for Windows, y tras cada mejora compilar con `pyinstaller MeisPlayer.spec --noconfirm` para probar `dist\MeisPlayer\MeisPlayer.exe`. No se rota el secreto de Spotify (JSON de config son archivos generados y desechables). Los cambios previos sin commitear del usuario no se incluyen en mis commits.
 
 ## ADR-009 — Pruebas con `unittest` (stdlib)
 - `pytest` no está instalado y no hay red en el sandbox. Los tests usan `unittest` (compatibles con pytest). Comando: `python -m unittest discover -s test`.

@@ -18,3 +18,10 @@
 - **Decisiones:** offset positivo = adelantar (ADR-005); `unittest` en vez de pytest (sin red); no se crea rama ni commits (ADR-008).
 - **Problemas:** un test falló por espacios dobles en LRC mejorado → corregido.
 - **Siguiente:** H1 (reproductor local con QMediaPlayer, biblioteca con mutagen, UI integrada en la ventana actual).
+
+## 2026-12-12 16:00 — Flujo de commits locales y compilación
+- **Decisión del usuario:** commits locales (sin push) y compilar el exe en `dist/` tras cada mejora; no rotar el secreto de Spotify (los JSON son generados y desechables). ADR-008 actualizado.
+- **Hecho:** usé Git for Windows (`C:\Program Files\Git\cmd\git.exe`; el git de msys2 falla en el sandbox). Rama `feature/player-integration` creada. Commit `066366b` (H0+H8). Solo se añaden mis rutas (`docs`, `meisplayer`, `test`); **los cambios sin commitear del usuario** (Downloader.py, VentanaPrincipal.py, ui/*, Conf_idioma/*) no se tocan ni se incluyen. `riff-main/` (clon de referencia) excluido localmente en `.git/info/exclude`.
+- **Compilación:** `.\.venv\Scripts\pyinstaller.exe MeisPlayer.spec --noconfirm` → OK en ~4 min. `dist\MeisPlayer\MeisPlayer.exe` arranca y sigue vivo a los 12 s (smoke test).
+- **Nota:** el parser LRC aún no está conectado a la app, así que el exe es funcionalmente igual al anterior.
+- **Siguiente:** H1; al terminar, tests + commit + build.
