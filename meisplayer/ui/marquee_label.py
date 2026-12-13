@@ -13,6 +13,7 @@ class MarqueeLabel(QWidget):
         self._offset = 0
         self._gap = 48
         self._hovered = False
+        self._align = Qt.AlignmentFlag.AlignLeft
 
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -31,6 +32,10 @@ class MarqueeLabel(QWidget):
 
     def text(self) -> str:
         return self._text
+
+    def setAlignment(self, align) -> None:
+        self._align = align
+        self.update()
 
     def clear(self) -> None:
         self.setText("")
@@ -92,7 +97,7 @@ class MarqueeLabel(QWidget):
 
         if not self._hovered or not self._needs_scroll():
             elided = fm.elidedText(self._text, Qt.TextElideMode.ElideRight, w)
-            p.drawText(QRect(0, 0, w, h), int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), elided)
+            p.drawText(QRect(0, 0, w, h), int(Qt.AlignmentFlag.AlignVCenter | self._align), elided)
             return
 
         text_w = fm.horizontalAdvance(self._text)

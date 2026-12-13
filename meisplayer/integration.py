@@ -10,7 +10,7 @@ import os
 
 from PySide6.QtCore import QRectF, QSize, QTimer, Qt
 from PySide6.QtGui import QAction, QColor, QPainter, QPixmap
-from PySide6.QtWidgets import QAbstractButton, QFrame, QGroupBox, QHBoxLayout, QLabel, QMenu, QToolButton, QVBoxLayout
+from PySide6.QtWidgets import QAbstractButton, QFrame, QHBoxLayout, QLabel, QMenu, QToolButton, QVBoxLayout, QWidget
 
 from meisplayer.integrations import DiscordPresenceService
 from meisplayer.ui.icons import make_player_icon, theme_color
@@ -201,34 +201,40 @@ def _setup_discord(ventana, page: PlayerPage):
 
     cfg = getattr(ventana, "configuracion_page", None)
     if cfg is not None and cfg.layout() is not None:
-        box = QGroupBox(t("discord_group"), cfg)
-        bl = QVBoxLayout(box)
-        bl.setSpacing(8)
+        lay = cfg.layout()
 
-        lbl_head = QLabel(t("discord_share_title"), box)
+        head = QWidget(cfg)
+        head.setStyleSheet("background: transparent;")
+        hl = QVBoxLayout(head)
+        hl.setContentsMargins(0, 0, 0, 4)
+        hl.setSpacing(6)
+
+        lbl_head = QLabel(t("discord_share_title"), head)
         lbl_head.setStyleSheet("font-weight: bold; background: transparent;")
-        bl.addWidget(lbl_head)
+        hl.addWidget(lbl_head)
 
         row = QHBoxLayout()
-        row.setSpacing(10)
-        pm = _discord_icon_pixmap(22)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        pm = _discord_icon_pixmap(20)
         if not pm.isNull():
-            ico = QLabel(box)
+            ico = QLabel(head)
             ico.setPixmap(pm)
             ico.setStyleSheet("background: transparent;")
             row.addWidget(ico)
-        lbl_toggle = QLabel(t("discord_enable"), box)
+        lbl_toggle = QLabel(t("discord_enable"), head)
         lbl_toggle.setStyleSheet("background: transparent;")
-        row.addWidget(lbl_toggle, 1)
+        row.addWidget(lbl_toggle)
 
-        switch = _ToggleSwitch(checked=discord.enabled, parent=box)
+        switch = _ToggleSwitch(checked=discord.enabled, parent=head)
         switch.toggled.connect(discord.set_enabled)
         row.addWidget(switch)
-        bl.addLayout(row)
+        row.addStretch(1)
+        hl.addLayout(row)
 
-        lay = cfg.layout()
-        idx = max(0, lay.count() - 1) if lay.count() > 0 else 0
-        lay.insertWidget(idx, box)
+        combo = getattr(cfg, "language_combo", None)
+        idx = lay.indexOf(combo) - 1 if combo is not None else 2
+        lay.insertWidget(max(0, idx), head)
 
     ventana._discord_service = discord
     return discord

@@ -249,6 +249,8 @@ TEXTOS_ESP = {
     "configuracion_idioma_label": "Idioma de la aplicación:",
     "configuracion_idioma_esp": "Español",
     "configuracion_idioma_eng": "English",
+    "configuracion_idioma_itl": "Italian",
+    "configuracion_idioma_prt": "Portuguese",
     "configuracion_idioma_reiniciar_titulo": "Reiniciar para aplicar idioma",
     "configuracion_idioma_reiniciar_msg": (
         "La aplicación se reiniciará para aplicar el nuevo idioma. "

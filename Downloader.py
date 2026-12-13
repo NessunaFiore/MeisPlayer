@@ -26,6 +26,7 @@ MODO_API = "api"
 MODO_SIN_API = "scraping"
 FORMATOS_SOPORTADOS = ("mp3", "m4a")
 ARTISTA_DESCONOCIDO = "desconocido"
+_SIN_CACHE = object()
 
 
 def obtener_ruta_config():
@@ -318,6 +319,13 @@ class MusicDownloader:
         return mejor_miniatura["url"]
 
     @staticmethod
+    def _mejorar_url_yt(url, lado=544):
+        """Las miniaturas de YT Music vienen en 60/120 px; permite pedir otro tamaño."""
+        if not url:
+            return url
+        return re.sub(r"=w\d+-h\d+", f"=w{lado}-h{lado}", url, count=1)
+
+    @staticmethod
     def _es_metadatos_publicos_sin_api(song_dict):
         source = song_dict.get("metadata_source") or ""
         url = song_dict.get("url", "")
@@ -428,7 +436,30 @@ class MusicDownloader:
         with self._ytmusic_lock:
             self._ytmusic_result_cache[self._ytmusic_cache_key(song_dict)] = resultado
 
-    def _actualizar_metadatos_desde_ytmusic(self, song_dict, resultado):
+    def _detalles_album(self, album_id):
+        """Detalles del álbum en YT Music, con caché. La red va fuera del lock."""
+        with self._ytmusic_lock:
+            detalles = self._ytmusic_album_cache.get(album_id, _SIN_CACHE)
+        if detalles is not _SIN_CACHE:
+            return detalles
+        try:
+            detalles = self.ytmusic.get_album(album_id)
+        except Exception as error:
+            detalles = None
+            print(
+                f"Aviso: no se pudieron obtener los detalles del álbum "
+                f"{album_id} de YouTube Music: {error}"
+            )
+        with self._ytmusic_lock:
+            self._ytmusic_album_cache[album_id] = detalles
+        return detalles
+
+    def _actualizar_metadatos_desde_ytmusic(self, song_dict, resultado, completo=True):
+        """
+        completo=False (vista previa): no consulta el álbum, solo toma artista,
+        álbum y una portada mediana del resultado. Es mucho más rápido.
+        completo=True (al descargar): consulta el álbum para año y portada grande.
+        """
         if not self._es_metadatos_publicos_sin_api(song_dict):
             return
 
@@ -443,23 +474,14 @@ class MusicDownloader:
         cover_url = (
             song_dict.get("cover_url")
             if es_album_publico
-            else self._mejor_url_miniatura(resultado.get("thumbnails"))
+            else self._mejorar_url_yt(
+                self._mejor_url_miniatura(resultado.get("thumbnails")),
+                544 if completo else 300,
+            )
         )
 
-        if album_id:
-            with self._ytmusic_lock:
-                if album_id not in self._ytmusic_album_cache:
-                    try:
-                        self._ytmusic_album_cache[album_id] = self.ytmusic.get_album(
-                            album_id
-                        )
-                    except Exception as error:
-                        self._ytmusic_album_cache[album_id] = None
-                        print(
-                            f"Aviso: no se pudieron obtener los detalles del álbum "
-                            f"'{album or album_id}' de YouTube Music: {error}"
-                        )
-                album_details = self._ytmusic_album_cache[album_id]
+        if completo and album_id:
+            album_details = self._detalles_album(album_id)
             if isinstance(album_details, dict):
                 album = album_details.get("title") or album
                 year = album_details.get("year") or year
@@ -496,39 +518,41 @@ class MusicDownloader:
             if cache_key in self._ytmusic_result_cache:
                 return self._ytmusic_result_cache[cache_key]
 
-            # Si no se conoce el artista, se busca solo por el título
-            # para no contaminar la consulta con la palabra "Desconocido".
-            if self._artista_desconocido(song_dict):
-                query = song_dict['name']
-            else:
-                query = f"{song_dict['artist']} {song_dict['name']}"
-            search_results = self.ytmusic.search(
-                query,
-                filter="songs",
-                limit=5,
-            )
-            target_duration = song_dict.get("duration_ms", 0) / 1000
+        # La búsqueda de red va FUERA del lock para poder hacer varias a la vez.
+        # Si no se conoce el artista, se busca solo por el título
+        # para no contaminar la consulta con la palabra "Desconocido".
+        if self._artista_desconocido(song_dict):
+            query = song_dict['name']
+        else:
+            query = f"{song_dict['artist']} {song_dict['name']}"
+        search_results = self.ytmusic.search(
+            query,
+            filter="songs",
+            limit=5,
+        )
+        target_duration = song_dict.get("duration_ms", 0) / 1000
+        selected_result = next(
+            (
+                result
+                for result in search_results or []
+                if result.get("videoId")
+                and result.get("duration_seconds") is not None
+                and abs(result["duration_seconds"] - target_duration) < 10
+            ),
+            None,
+        )
+        if selected_result is None:
             selected_result = next(
                 (
                     result
                     for result in search_results or []
                     if result.get("videoId")
-                    and result.get("duration_seconds") is not None
-                    and abs(result["duration_seconds"] - target_duration) < 10
                 ),
                 None,
             )
-            if selected_result is None:
-                selected_result = next(
-                    (
-                        result
-                        for result in search_results or []
-                        if result.get("videoId")
-                    ),
-                    None,
-                )
+        with self._ytmusic_lock:
             self._ytmusic_result_cache[cache_key] = selected_result
-            return selected_result
+        return selected_result
 
     def obtener_metadatos_preview(self, song_dict):
         if not self._es_metadatos_publicos_sin_api(song_dict):
@@ -547,7 +571,11 @@ class MusicDownloader:
             resultado = None
 
         if self._resultado_es_confiable(song_dict, resultado):
-            self._actualizar_metadatos_desde_ytmusic(metadatos, resultado)
+            self._actualizar_metadatos_desde_ytmusic(
+                metadatos,
+                resultado,
+                completo=False,
+            )
 
         # Paso 2: si sigue sin portada, la portada oficial de Spotify.
         if not metadatos.get("cover_url"):

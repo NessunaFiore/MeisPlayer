@@ -164,8 +164,8 @@ class LyricsView(QWidget):
 
     def _build_ui(self):
         root = QVBoxLayout(self)
-        root.setContentsMargins(28, 20, 28, 20)
-        root.setSpacing(10)
+        root.setContentsMargins(28, 0, 28, 6)
+        root.setSpacing(4)
 
         # Cabecera: carátula + título/artista + botones principales
         header = QHBoxLayout()
@@ -183,27 +183,28 @@ class LyricsView(QWidget):
         meta.addWidget(self.lbl_title)
         meta.addWidget(self.lbl_artist)
         header.addLayout(meta, 1)
+        # La portada y el título se muestran en el reproductor (modo letra): se ocultan aquí
+        self.cover.setVisible(False)
+        self.lbl_title.setVisible(False)
+        self.lbl_artist.setVisible(False)
 
-        pill = (
-            "QPushButton{background: rgba(255,255,255,0.14); color: #fff; border: none;"
-            "border-radius: 7px; padding: 6px 11px; font-weight: bold;}"
-            "QPushButton:hover{background: rgba(255,255,255,0.24);}"
-            "QPushButton:disabled{color: rgba(255,255,255,0.35);}"
-        )
+        for w_ in (self.cover, self.lbl_title, self.lbl_artist):
+            w_.setParent(self)
+            w_.hide()
+
         self.btn_open_lrc = QPushButton()
         self.btn_search_online = QPushButton()
-        self.btn_back = QPushButton()
-        for b in (self.btn_open_lrc, self.btn_search_online, self.btn_back):
-            b.setStyleSheet(pill)
-            header.addWidget(b)
-        root.addLayout(header)
+        # El botón 'Volver' se eliminó: se sale de letras con el icono de letra o la portada
+        self.btn_back = QPushButton(self)
+        self.btn_back.hide()
 
         # Barra de herramientas de letras (fuente, alineación, atenuación, offset, carpeta, opt-in)
         tools = QHBoxLayout()
         tools.setSpacing(6)
+        tools.setContentsMargins(0, 0, 0, 0)
         small_pill = (
             "QPushButton{background: rgba(255,255,255,0.10); color: #fff; border: none;"
-            "border-radius: 5px; padding: 4px 8px; font-size: 11px;}"
+            "border-radius: 5px; padding: 3px 7px; font-size: 11px;}"
             "QPushButton:hover{background: rgba(255,255,255,0.20);}"
             "QPushButton:disabled{color: rgba(255,255,255,0.3);}"
         )
@@ -223,6 +224,7 @@ class LyricsView(QWidget):
             self.chk_online.setChecked(bool(self._store.get("lyrics_online_enabled", False)))
 
         for b in (
+            self.btn_open_lrc, self.btn_search_online,
             self.btn_font_down, self.btn_font_up, self.btn_align, self.btn_dim,
             self.btn_offset_minus, self.btn_offset_plus, self.btn_save_offset, self.btn_lyrics_folder,
         ):
@@ -230,6 +232,7 @@ class LyricsView(QWidget):
         self.btn_save_offset.setEnabled(False)
 
         for w in (
+            self.btn_open_lrc, self.btn_search_online,
             self.btn_font_down, self.btn_font_up, self.btn_align, self.btn_dim,
             self.btn_offset_minus, self.lbl_offset, self.btn_offset_plus, self.btn_save_offset,
             self.btn_lyrics_folder, self.chk_online,

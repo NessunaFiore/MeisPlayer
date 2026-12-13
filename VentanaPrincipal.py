@@ -5,6 +5,7 @@ import subprocess
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from winotify import Notification, audio
 from PySide6.QtCore import (
@@ -95,7 +96,10 @@ class MusicApp(QMainWindow):
         self._dispatcher = UiDispatcher(self)
         self.downloader_sp = MusicDownloader()
         self.downloader_yt = MusicDownloaderYT()
-        self._cover_lookup_semaphore = threading.Semaphore(2)
+        self._cover_pool = ThreadPoolExecutor(
+            max_workers=4,
+            thread_name_prefix="covers",
+        )
         self.songs = []
         self.items_ui = []
         self.ultima_ruta = obtener_ultima_carpeta()
@@ -114,6 +118,11 @@ class MusicApp(QMainWindow):
             os.path.join(base_path, "historial.json")
         )
         self._ultima_url_buscada = ""
+        # Guarda la caché unos segundos después de la última portada resuelta.
+        self._cache_timer = QTimer(self)
+        self._cache_timer.setSingleShot(True)
+        self._cache_timer.setInterval(3000)
+        self._cache_timer.timeout.connect(self.guardar_busqueda)
 
         self._create_widgets()
         self._create_tray_icon()
@@ -287,154 +296,86 @@ class MusicApp(QMainWindow):
         ):
             self.mostrar_ventana()
 
+    # ------------------------------------------------------------ portadas
+    def _indice_de(self, song):
+        """Índice actual de la canción (por identidad), o -1 si ya no está."""
+        for index, candidate in enumerate(self.songs):
+            if candidate is song:
+                return index
+        return -1
+
     def _request_cover(self, index, url):
-        if not url:
-            if index >= len(self.songs):
-                return
-            threading.Thread(
-                target=self._lookup_preview_cover,
-                args=(
-                    index,
-                    dict(self.songs[index]),
-                    self.downloader_sp,
-                ),
-                daemon=True,
-            ).start()
-            return
-
-        def loaded(path):
-            self._dispatcher.post(self._apply_cover, index, url, path)
-
-        descargar_caratula(url, loaded)
-
-    def _preparar_portadas_sin_api(self, canciones, downloader):
-        total = len(canciones)
-        for index, song in enumerate(canciones, start=1):
-            self._marcar_fuente_publica(song)
-            if not song.get("cover_url"):
-                try:
-                    metadata = downloader.obtener_metadatos_preview(song)
-                    if metadata:
-                        song.update(metadata)
-                except Exception as error:
-                    print(
-                        f"No se pudo preparar la portada de "
-                        f"'{song.get('name', 'canción')}': {error}"
-                    )
-            self._dispatcher.post(
-                self.actualizar_estado,
-                tr(
-                    "estado_buscando_portadas",
-                    actual=index,
-                    total=total,
-                ),
-                "",
-            )
-
-        pending = {}
-        for song in canciones:
-            cover_url = song.get("cover_url")
-            if not cover_url or cover_url in pending:
-                continue
-
-            completed = threading.Event()
-            result = {}
-
-            def on_cover_loaded(path, event=completed, outcome=result):
-                outcome["path"] = path
-                event.set()
-
-            pending[cover_url] = (completed, result)
-            descargar_caratula(cover_url, on_cover_loaded)
-
-        cached_covers = {}
-        for index, (cover_url, (completed, result)) in enumerate(
-            pending.items(),
-            start=1,
-        ):
-            completed.wait()
-            path = result.get("path")
-            if path:
-                cached_covers[cover_url] = path
-            self._dispatcher.post(
-                self.actualizar_estado,
-                tr(
-                    "estado_cargando_portadas",
-                    actual=index,
-                    total=len(pending),
-                ),
-                "",
-            )
-        return cached_covers
-
-    def _preparar_cache_sin_api(self, canciones, downloader):
-        try:
-            cached_covers = self._preparar_portadas_sin_api(
-                canciones,
-                downloader,
-            )
-        except Exception as error:
-            self._dispatcher.post(self._cache_sin_api_fallida, error)
-            return
-        self._dispatcher.post(
-            self._mostrar_cache_sin_api,
-            canciones,
-            cached_covers,
-        )
-
-    def _mostrar_cache_sin_api(self, canciones, cached_covers):
-        self.songs = canciones
-        self.actualizar_lista_visual(canciones, cached_covers)
-        self.actualizar_estado(
-            tr("estado_cache_cargada", n=len(canciones))
-        )
-        self.btn_buscar.setEnabled(True)
-        self.btn_limpiar.setEnabled(True)
-
-    def _cache_sin_api_fallida(self, error):
-        self.actualizar_estado(
-            tr("estado_cache_error", error=error)
-        )
-        self.btn_buscar.setEnabled(True)
-        self.btn_limpiar.setEnabled(True)
-
-    def _lookup_preview_cover(self, index, song_snapshot, downloader):
-        try:
-            with self._cover_lookup_semaphore:
-                metadata = downloader.obtener_metadatos_preview(song_snapshot)
-        except Exception as error:
-            print(
-                f"No se pudo buscar la portada de "
-                f"'{song_snapshot.get('name', 'canción')}' en YouTube Music: {error}"
-            )
-            return
-
-        if metadata and metadata.get("cover_url"):
-            self._dispatcher.post(
-                self._apply_preview_metadata,
-                index,
-                song_snapshot,
-                metadata,
-            )
-
-    def _apply_preview_metadata(self, index, song_snapshot, metadata):
         if index >= len(self.songs):
             return
         song = self.songs[index]
+        if not url:
+            try:
+                self._cover_pool.submit(
+                    self._lookup_preview_cover,
+                    song,
+                    dict(song),
+                    self.downloader_sp,
+                )
+            except RuntimeError:
+                pass  # el pool ya se cerró (la app se está cerrando)
+            return
+
+        def loaded(path):
+            self._dispatcher.post(self._apply_cover, song, url, path)
+
+        descargar_caratula(url, loaded)
+
+    def _precargar_portadas(self):
+        """Pide en segundo plano las portadas de toda la lista, de arriba abajo."""
+        for index, (song, item) in enumerate(zip(self.songs, self.items_ui)):
+            if item.get("cover_pixmap") is not None or item.get("cover_requested"):
+                continue
+            item["cover_requested"] = True
+            self._request_cover(index, song.get("cover_url"))
+
+    def _lookup_preview_cover(self, song, snapshot, downloader):
+        if self._indice_de(song) < 0:
+            return  # la canción ya no está en la lista
+        try:
+            metadata = downloader.obtener_metadatos_preview(snapshot)
+        except Exception as error:
+            print(
+                f"No se pudo buscar la portada de "
+                f"'{snapshot.get('name', 'canción')}' en YouTube Music: {error}"
+            )
+            return
+
+        if metadata:
+            self._dispatcher.post(
+                self._apply_preview_metadata,
+                song,
+                snapshot,
+                metadata,
+            )
+
+    def _apply_preview_metadata(self, song, snapshot, metadata):
+        index = self._indice_de(song)
+        if index < 0:
+            return
         if any(
-            song.get(key) != song_snapshot.get(key)
+            song.get(key) != snapshot.get(key)
             for key in ("name", "artist", "url", "duration_ms")
         ):
             return
 
         song.update(metadata)
         self.model.refresh_row(index)
-        self._request_cover(index, song["cover_url"])
+        if song.get("cover_url"):
+            self._request_cover(index, song["cover_url"])
+        self._cache_timer.start()
 
-    def _apply_cover(self, index, url, path):
-        if path is None or index >= len(self.songs):
+    def _apply_cover(self, song, url, path):
+        if path is None:
             return
-        if self.songs[index].get("cover_url") != url:
+        index = self._indice_de(song)
+        if index < 0 or index >= len(self.items_ui):
+            return
+        if song.get("cover_url") != url:
             return
         cover_size = (
             QSize(260, 260)
@@ -504,6 +445,7 @@ class MusicApp(QMainWindow):
 
     def salir_programa(self):
         self._force_exit = True
+        self._cover_pool.shutdown(wait=False, cancel_futures=True)
         self.tray_icon.hide()
         self.close()
         QApplication.instance().quit()
@@ -542,19 +484,6 @@ class MusicApp(QMainWindow):
             try:
                 with open(self.ruta_cache, "r", encoding="utf-8") as cache_file:
                     songs = json.load(cache_file)
-                if self.downloader_sp.mode == MODO_SIN_API:
-                    self.btn_buscar.setEnabled(False)
-                    self.btn_limpiar.setEnabled(False)
-                    self.actualizar_estado(
-                        tr("estado_preparando_portadas")
-                    )
-                    threading.Thread(
-                        target=self._preparar_cache_sin_api,
-                        args=(songs, self.downloader_sp),
-                        daemon=True,
-                    ).start()
-                    return
-
                 self.songs = songs
                 self.actualizar_lista_visual(self.songs)
                 self.actualizar_estado(
@@ -726,7 +655,6 @@ class MusicApp(QMainWindow):
 
     def _buscar_en_hilo(self, url):
         try:
-            cached_covers = None
             if "youtube.com" in url or "youtu.be" in url:
                 self._dispatcher.post(
                     self.actualizar_estado,
@@ -743,10 +671,6 @@ class MusicApp(QMainWindow):
                         "",
                     )
                     canciones = self.downloader_sp.search_songs(url)
-                    cached_covers = self._preparar_portadas_sin_api(
-                        canciones,
-                        self.downloader_sp,
-                    )
                     desde_scraping = True
                 else:
                     self._dispatcher.post(
@@ -782,7 +706,6 @@ class MusicApp(QMainWindow):
                 self._actualizar_lista_y_visual,
                 canciones,
                 desde_scraping,
-                cached_covers,
             )
         except Exception as error:
             self._dispatcher.post(self._busqueda_fallida, error)
@@ -824,15 +747,10 @@ class MusicApp(QMainWindow):
     def _buscar_playlist_sin_api_en_hilo(self, url):
         try:
             canciones = self.downloader_sp.search_songs(url)
-            cached_covers = self._preparar_portadas_sin_api(
-                canciones,
-                self.downloader_sp,
-            )
             self._dispatcher.post(
                 self._actualizar_lista_y_visual,
                 canciones,
                 True,
-                cached_covers,
             )
         except Exception as error:
             self._dispatcher.post(self._busqueda_fallida, error)
@@ -850,7 +768,6 @@ class MusicApp(QMainWindow):
         if song.get("album") == "Desconocido":
             url = song.get("url", "")
             if "open.spotify.com/playlist/" in url:
-                song["cover_url"] = None
                 song["metadata_source"] = "spotify_public_playlist"
             elif "open.spotify.com/album/" in url:
                 song["metadata_source"] = "spotify_public_album"
@@ -873,7 +790,6 @@ class MusicApp(QMainWindow):
         self,
         canciones,
         desde_scraping=False,
-        cached_covers=None,
     ):
         if not canciones:
             self.actualizar_estado(tr("estado_sin_canciones"), "")
@@ -886,12 +802,6 @@ class MusicApp(QMainWindow):
             self._crear_modelo_item(index, song)
             for index, song in enumerate(nuevas_canciones)
         ]
-        if desde_scraping:
-            self._aplicar_portadas_precargadas(
-                nuevas_canciones,
-                nuevas_items,
-                cached_covers or {},
-            )
         self.songs = nuevas_canciones + self.songs
         self.items_ui = nuevas_items + self.items_ui
         for index, item in enumerate(self.items_ui):
@@ -907,6 +817,7 @@ class MusicApp(QMainWindow):
             )
         self._actualizar_contador_canciones()
         self._actualizar_reportes()
+        self._precargar_portadas()
         if desde_scraping:
             mensaje_estado = tr(
                 "estado_playlist_publica",
@@ -926,37 +837,17 @@ class MusicApp(QMainWindow):
         self._registrar_historial(self._ultima_url_buscada, nuevas_canciones)
         self.url_entry.clear()
 
-    def _aplicar_portadas_precargadas(self, canciones, items, cached_covers):
-        cover_size = (
-            QSize(260, 260)
-            if theme_manager.current_theme.layout == "vinyl"
-            else QSize(48, 48)
-        )
-        for song, item in zip(canciones, items):
-            item["cover_requested"] = True
-            path = cached_covers.get(song.get("cover_url"))
-            if not path:
-                continue
-            pixmap = cargar_pixmap(path, cover_size)
-            if not pixmap.isNull():
-                item["cover_pixmap"] = pixmap
-
-    def actualizar_lista_visual(self, canciones, cached_covers=None):
+    def actualizar_lista_visual(self, canciones):
         self.items_ui = [
             self._crear_modelo_item(index)
             for index in range(len(canciones))
         ]
-        if cached_covers is not None:
-            self._aplicar_portadas_precargadas(
-                canciones,
-                self.items_ui,
-                cached_covers,
-            )
         self.model.set_records(self.songs, self.items_ui)
         if getattr(self, "vinyl_ui", None) is not None:
             self.vinyl_ui.set_songs(self.songs, self.items_ui)
         self._actualizar_contador_canciones()
         self._actualizar_reportes()
+        self._precargar_portadas()
         self.list_view.scrollToTop()
 
     # ------------------------------------------------------------ historial

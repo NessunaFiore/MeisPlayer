@@ -58,7 +58,7 @@ _STRINGS = {
         "tray_next": "Siguiente",
         "discord_group": "Discord Rich Presence",
         "discord_share_title": "¡Comparte tu actividad en Discord!",
-        "discord_enable": "Mostrar actividad en Discord (Escuchando Mei's Player)",
+        "discord_enable": "Mostrar actividad en Discord",
     },
     "eng": {
         "nav": "Player",
@@ -117,7 +117,7 @@ _STRINGS = {
         "tray_next": "Next",
         "discord_group": "Discord Rich Presence",
         "discord_share_title": "Share your activity on Discord!",
-        "discord_enable": "Show activity on Discord (Listening to Mei's Player)",
+        "discord_enable": "Show activity on Discord",
     },
     "prt": {
         "nav": "Reprodutor",
@@ -176,7 +176,7 @@ _STRINGS = {
         "tray_next": "Próxima",
         "discord_group": "Discord Rich Presence",
         "discord_share_title": "Compartilhe sua atividade no Discord!",
-        "discord_enable": "Mostrar atividade no Discord (Ouvindo Mei's Player)",
+        "discord_enable": "Mostrar atividade no Discord",
     },
     "itl": {
         "nav": "Lettore",
@@ -235,7 +235,7 @@ _STRINGS = {
         "tray_next": "Successivo",
         "discord_group": "Discord Rich Presence",
         "discord_share_title": "Condividi la tua attività su Discord!",
-        "discord_enable": "Mostra attività su Discord (In ascolto su Mei's Player)",
+        "discord_enable": "Mostra attività su Discord",
     },
 }
 

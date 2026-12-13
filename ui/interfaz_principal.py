@@ -1,4 +1,4 @@
-# interfaz_principal.py
+#interfaz_principal.py
 
 import os
 
@@ -43,9 +43,9 @@ from Conf_idioma.idioma_manager import tr
 from ui.acerca import AcercaPage
 from ui.apoyar import ApoyarPage
 from ui.configuracion import ConfiguracionPage
+from ui.historial import HistorialPage
 from ui.temas import TemasPage
 from ui.reportes import ReportesPage
-from ui.historial import HistorialPage
 from ui.progress_bar import draw_progress_bar
 from ui.styles import (
     THEME_DARK,
@@ -58,6 +58,7 @@ from Downloader import obtener_ultimo_formato
 
 
 ROW_HEIGHT = 64
+NAV_BUTTON_SIZE = (100, 70)
 
 
 class SongListModel(QAbstractListModel):
@@ -317,6 +318,7 @@ class UiVentanaPrincipal:
         window.nav_group = QButtonGroup(window)
         window.nav_group.setExclusive(True)
         window.nav_buttons = []
+        # El orden debe coincidir con el orden de addWidget en page_stack.
         navigation = [
             (tr("nav_inicio"), 0, "home"),
             (tr("nav_historial"), 1, "history"),
@@ -333,7 +335,7 @@ class UiVentanaPrincipal:
             button.setIconSize(QSize(22, 22))
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
             button.setObjectName("navButton")
-            button.setFixedSize(100, 82)
+            button.setFixedSize(*NAV_BUTTON_SIZE)
             button.setCheckable(True)
             button.clicked.connect(
                 lambda checked=False, index=page_index: window._select_page(index)
@@ -353,7 +355,7 @@ class UiVentanaPrincipal:
         exit_button.setIconSize(QSize(22, 22))
         exit_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         exit_button.setObjectName("navButton")
-        exit_button.setFixedSize(100, 82)
+        exit_button.setFixedSize(*NAV_BUTTON_SIZE)
         exit_button.clicked.connect(window.salir_programa)
         sidebar_layout.addWidget(
             exit_button,
@@ -526,11 +528,9 @@ class UiVentanaPrincipal:
         song_panel_layout.addWidget(window.list_view, 1)
         layout.addWidget(song_panel, 1)
         window.scrollbar = window.list_view.verticalScrollBar()
+        window.page_stack.addWidget(home_page)
 
-        # Orden de páginas = orden de la lista "navigation"
-        window.page_stack.addWidget(home_page)  # 0 Inicio
-
-        window.historial_page = HistorialPage()  # 1 Historial
+        window.historial_page = HistorialPage()
         window.historial_page.abrir_solicitado.connect(
             window.abrir_desde_historial
         )
@@ -542,16 +542,16 @@ class UiVentanaPrincipal:
         )
         window.page_stack.addWidget(window.historial_page)
 
-        window.reportes_page = ReportesPage()  # 2 Reportes
+        window.reportes_page = ReportesPage()
         window.page_stack.addWidget(window.reportes_page)
-        window.apoyar_page = ApoyarPage()  # 3 Apoyar
+        window.apoyar_page = ApoyarPage()
         window.page_stack.addWidget(window.apoyar_page)
-        window.temas_page = TemasPage()  # 4 Temas
+        window.temas_page = TemasPage()
         window.temas_page.aplicar_tema_solicitado.connect(
             window.seleccionar_tema
         )
         window.page_stack.addWidget(window.temas_page)
-        window.configuracion_page = ConfiguracionPage(  # 5 Configuración
+        window.configuracion_page = ConfiguracionPage(
             theme_id=theme_manager.current_theme_id,
             spotify_mode=window.downloader_sp.mode,
         )
@@ -565,12 +565,10 @@ class UiVentanaPrincipal:
             window.cambiar_idioma
         )
         window.page_stack.addWidget(window.configuracion_page)
-        window.acerca_page = AcercaPage()  # 6 Acerca de
+        window.acerca_page = AcercaPage()
         window.page_stack.addWidget(window.acerca_page)
 
-        # ESTA LÍNEA FALTABA: sin ella el contenido no se muestra
         root_layout.addWidget(window.page_stack, 1)
-
         window.nav_buttons[0].setChecked(True)
         window._actualizar_reportes()
         window._refrescar_historial()
@@ -581,7 +579,6 @@ def _separator():
     separator.setFrameShape(QFrame.Shape.VLine)
     separator.setStyleSheet(f"color: {THEME_DARK['outline']};")
     return separator
-
 
 def make_icon(name, color=None):
     if name == "kofi":
@@ -621,6 +618,10 @@ def make_icon(name, color=None):
         path.lineTo(18, 10)
         painter.drawPath(path)
         painter.drawRect(QRect(10, 14, 4, 6))
+    elif name == "history":
+        painter.drawEllipse(QRectF(3, 3, 18, 18))
+        painter.drawLine(12, 7, 12, 12)
+        painter.drawLine(12, 12, 16, 14)
     elif name == "settings":
         painter.drawEllipse(QRectF(8, 8, 8, 8))
         painter.drawEllipse(QRectF(10.5, 10.5, 3, 3))
@@ -710,10 +711,6 @@ def make_icon(name, color=None):
             painter.drawEllipse(QRectF(x - 3, y - 3, 6, 6))
         painter.setBrush(QColor(THEME_DARK["foreground"]))
         painter.drawEllipse(QRectF(10.5, 10.5, 3, 3))
-    elif name == "history":
-        painter.drawEllipse(QRectF(3, 3, 18, 18))
-        painter.drawLine(12, 7, 12, 12)
-        painter.drawLine(12, 12, 16, 14)
-
+    
     painter.end()
     return QIcon(pixmap)

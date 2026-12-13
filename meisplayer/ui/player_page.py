@@ -178,6 +178,8 @@ class PlayerPage(QWidget):
         self._dominant_color: Optional[QColor] = None
         self._seeking = False
         self._showing_queue = False
+        self._cover_px = 52
+        self._lyrics_layout_active = False
         self._pending_seek_ms = 0
         self._last_saved_pos_s = -1
         self._workers: List[_ScanWorker] = []
@@ -214,16 +216,16 @@ class PlayerPage(QWidget):
 
     def _build_ui(self):
         root = QVBoxLayout(self)
-        root.setContentsMargins(20, 12, 20, 12)
-        root.setSpacing(10)
+        root.setContentsMargins(20, 8, 20, 12)
+        root.setSpacing(4)
 
         # ---- 1. BARRA DEL REPRODUCTOR (ARRIBA) ----
         bar_wrap = QWidget()
         bar_wrap.setObjectName("playerBar")
-        bar_wrap.setStyleSheet("QWidget#playerBar{background:transparent;}")
+        bar_wrap.setStyleSheet("QWidget#playerBar, QWidget#barWrapper{background:transparent;}")
         bwl = QVBoxLayout(bar_wrap)
-        bwl.setContentsMargins(6, 4, 6, 4)
-        bwl.setSpacing(4)
+        bwl.setContentsMargins(6, 0, 6, 0)
+        bwl.setSpacing(0)
 
         bar = QHBoxLayout()
         bar.setSpacing(12)
@@ -235,7 +237,9 @@ class PlayerPage(QWidget):
         self.cover.setStyleSheet("QPushButton{border:none;border-radius:6px;background:rgba(255,255,255,0.06);padding:0;}")
         bar.addWidget(self.cover)
 
-        meta = QVBoxLayout()
+        self._meta_widget = QWidget()
+        meta = QVBoxLayout(self._meta_widget)
+        meta.setContentsMargins(0, 0, 0, 0)
         meta.setSpacing(1)
         self.lbl_title = MarqueeLabel("", theme_color("foreground", "#ffffff"))
         self.lbl_title.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
@@ -243,9 +247,11 @@ class PlayerPage(QWidget):
         self.lbl_artist.setFont(QFont("Segoe UI", 8))
         meta.addWidget(self.lbl_title)
         meta.addWidget(self.lbl_artist)
-        bar.addLayout(meta, 1)
+        bar.addWidget(self._meta_widget, 1)
 
-        center = QVBoxLayout()
+        self._center_widget = QWidget()
+        center = QVBoxLayout(self._center_widget)
+        center.setContentsMargins(0, 0, 0, 0)
         center.setSpacing(4)
         ctrl = QHBoxLayout()
         ctrl.setSpacing(6)
@@ -280,15 +286,19 @@ class PlayerPage(QWidget):
         self.seek.setRange(0, 0)
         self.seek.setMinimumWidth(240)
         self.seek.setStyleSheet(self._slider_css())
+        seek_row.addStretch(0)
         seek_row.addWidget(self.lbl_pos)
         seek_row.addWidget(self.seek, 1)
         seek_row.addWidget(self.lbl_dur)
+        seek_row.addStretch(0)
+        self._seek_row = seek_row
         center.addLayout(seek_row)
-        bar.addLayout(center, 2)
+        bar.addWidget(self._center_widget, 2)
 
-        right = QHBoxLayout()
+        self._right_widget = QWidget()
+        right = QHBoxLayout(self._right_widget)
+        right.setContentsMargins(0, 0, 0, 0)
         right.setSpacing(4)
-        right.addStretch(1)
         self.btn_lyrics = QPushButton()
         self.btn_queue_jump = QPushButton()
         self.btn_vol_icon = QPushButton()
@@ -308,9 +318,25 @@ class PlayerPage(QWidget):
         right.addWidget(self.volume)
         right.addWidget(self.btn_mini)
         right.addWidget(self.btn_fullscreen)
-        bar.addLayout(right, 1)
+        bar.addWidget(self._right_widget, 1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
-        bwl.addLayout(bar)
+        self._bar_h = bar
+        self._bar_normal = QWidget()
+        nl = QVBoxLayout(self._bar_normal)
+        nl.setContentsMargins(0, 0, 0, 0)
+        nl.addLayout(bar)
+
+        self._bar_lyrics = QWidget()
+        self._bar_lv = QVBoxLayout(self._bar_lyrics)
+        self._bar_lv.setContentsMargins(0, 0, 0, 0)
+        self._bar_lv.setSpacing(3)
+        self._bar_lyrics.setVisible(False)
+
+        for w_ in (self._bar_normal, self._bar_lyrics, self._meta_widget, self._center_widget, self._right_widget):
+            w_.setObjectName("barWrapper")
+
+        bwl.addWidget(self._bar_normal)
+        bwl.addWidget(self._bar_lyrics)
         root.addWidget(bar_wrap)
 
         # ---- 2. CONTENIDO CENTRAL (Canciones / Álbumes / Artistas / Cola / Letras) ----
@@ -465,6 +491,7 @@ class PlayerPage(QWidget):
         self.artists_grid.clicked.connect(self._open_artist)
         self.artists_grid.doubleClicked.connect(self._play_artist)
 
+        self._main_stack.currentChanged.connect(self._on_main_stack_changed)
         self.cover.clicked.connect(self.toggle_lyrics)
         self.btn_lyrics.clicked.connect(self.toggle_lyrics)
         self.btn_queue_jump.clicked.connect(self._toggle_queue_view)
@@ -818,21 +845,80 @@ class PlayerPage(QWidget):
         self.track_changed.emit(info, info.cover)
 
     def _set_bar_cover(self, cover_bytes: Optional[bytes]):
+        px = self._cover_px
         pix = QPixmap()
         if cover_bytes and pix.loadFromData(cover_bytes):
-            scaled = pix.scaled(52, 52, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
-            out = QPixmap(52, 52)
+            scaled = pix.scaled(px, px, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
+            out = QPixmap(px, px)
             out.fill(Qt.GlobalColor.transparent)
             p = QPainter(out)
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             path = QPainterPath()
-            path.addRoundedRect(0, 0, 52, 52, 6, 6)
+            radius = 6 if px <= 60 else 12
+            path.addRoundedRect(0, 0, px, px, radius, radius)
             p.setClipPath(path)
             p.drawPixmap(0, 0, scaled)
             p.end()
             self.cover.setIcon(out)
         else:
-            self.cover.setIcon(make_player_icon("nav", theme_color("icon", "#e6e6e6"), 26))
+            self.cover.setIcon(make_player_icon("nav", theme_color("icon", "#e6e6e6"), px // 2))
+
+    def _apply_player_layout(self, lyrics: bool):
+        """Modo letra: portada grande centrada, debajo título, artista-álbum y controles."""
+        if lyrics == self._lyrics_layout_active:
+            return
+        self._lyrics_layout_active = lyrics
+        bar, lv = self._bar_h, self._bar_lv
+        widgets = (self.cover, self._meta_widget, self._center_widget, self._right_widget)
+        for w in widgets:
+            (lv if not lyrics else bar).removeWidget(w)
+
+        center_al = Qt.AlignmentFlag.AlignHCenter
+        if lyrics:
+            self._cover_px = 150
+            self.cover.setFixedSize(150, 150)
+            self.cover.setIconSize(QSize(150, 150))
+            self.cover.setStyleSheet("QPushButton{border:none;border-radius:12px;background:rgba(255,255,255,0.06);padding:0;}")
+            self.lbl_title.setFont(QFont("Segoe UI", 14, QFont.Weight.Bold))
+            self.lbl_artist.setFont(QFont("Segoe UI", 10))
+            self.lbl_title.setAlignment(center_al)
+            self.lbl_artist.setAlignment(center_al)
+            lv.addWidget(self.cover, 0, center_al)
+            lv.addWidget(self._meta_widget)
+            lv.addWidget(self._center_widget)
+            lv.addWidget(self._right_widget, 0, center_al)
+            self.seek.setMinimumWidth(420)
+            self.seek.setMaximumWidth(560)
+            self._seek_row.setStretch(0, 1)
+            self._seek_row.setStretch(2, 0)
+            self._seek_row.setStretch(4, 1)
+        else:
+            self._cover_px = 52
+            self.cover.setFixedSize(52, 52)
+            self.cover.setIconSize(QSize(52, 52))
+            self.cover.setStyleSheet("QPushButton{border:none;border-radius:6px;background:rgba(255,255,255,0.06);padding:0;}")
+            self.lbl_title.setFont(QFont("Segoe UI", 10, QFont.Weight.Bold))
+            self.lbl_artist.setFont(QFont("Segoe UI", 8))
+            self.lbl_title.setAlignment(Qt.AlignmentFlag.AlignLeft)
+            self.lbl_artist.setAlignment(Qt.AlignmentFlag.AlignLeft)
+            bar.addWidget(self.cover)
+            bar.addWidget(self._meta_widget, 1)
+            bar.addWidget(self._center_widget, 2)
+            bar.addWidget(self._right_widget, 1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            self.seek.setMinimumWidth(240)
+            self.seek.setMaximumWidth(16777215)
+            self._seek_row.setStretch(0, 0)
+            self._seek_row.setStretch(2, 1)
+            self._seek_row.setStretch(4, 0)
+
+        self._bar_normal.setVisible(not lyrics)
+        self._bar_lyrics.setVisible(lyrics)
+        self._set_bar_cover(self._current_cover_bytes)
+
+    def _on_main_stack_changed(self, idx: int):
+        self._apply_player_layout(idx == 1)
+        self._emit_sidebar_tint()
+        self.update()
 
     def toggle_play(self):
         if self.queue.current is None and self.songs_model.rowCount():
