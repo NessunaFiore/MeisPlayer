@@ -57,9 +57,8 @@ _STRINGS = {
         "tray_prev": "Anterior",
         "tray_next": "Siguiente",
         "discord_group": "Discord Rich Presence",
-        "discord_enable": "Activar Discord Rich Presence (Escuchando Mei's Player)",
-        "discord_hide_title": "Ocultar título de la canción (privacidad)",
-        "discord_show_lyrics": "Mostrar línea de letra actual en Discord",
+        "discord_share_title": "¡Comparte tu actividad en Discord!",
+        "discord_enable": "Mostrar actividad en Discord (Escuchando Mei's Player)",
     },
     "eng": {
         "nav": "Player",
@@ -117,9 +116,8 @@ _STRINGS = {
         "tray_prev": "Previous",
         "tray_next": "Next",
         "discord_group": "Discord Rich Presence",
-        "discord_enable": "Enable Discord Rich Presence (Listening to Mei's Player)",
-        "discord_hide_title": "Hide song title (privacy)",
-        "discord_show_lyrics": "Show current lyric line on Discord",
+        "discord_share_title": "Share your activity on Discord!",
+        "discord_enable": "Show activity on Discord (Listening to Mei's Player)",
     },
     "prt": {
         "nav": "Reprodutor",
@@ -177,9 +175,8 @@ _STRINGS = {
         "tray_prev": "Anterior",
         "tray_next": "Próxima",
         "discord_group": "Discord Rich Presence",
-        "discord_enable": "Ativar Discord Rich Presence (Ouvindo Mei's Player)",
-        "discord_hide_title": "Ocultar título da música (privacidade)",
-        "discord_show_lyrics": "Mostrar linha atual da letra no Discord",
+        "discord_share_title": "Compartilhe sua atividade no Discord!",
+        "discord_enable": "Mostrar atividade no Discord (Ouvindo Mei's Player)",
     },
     "itl": {
         "nav": "Lettore",
@@ -237,9 +234,8 @@ _STRINGS = {
         "tray_prev": "Precedente",
         "tray_next": "Successivo",
         "discord_group": "Discord Rich Presence",
-        "discord_enable": "Attiva Discord Rich Presence (In ascolto su Mei's Player)",
-        "discord_hide_title": "Nascondi titolo del brano (privacy)",
-        "discord_show_lyrics": "Mostra riga di testo attuale su Discord",
+        "discord_share_title": "Condividi la tua attività su Discord!",
+        "discord_enable": "Mostra attività su Discord (In ascolto su Mei's Player)",
     },
 }
 

@@ -34,6 +34,8 @@ datas.extend(
 
 if os.path.isdir('recursos/NO TOCAR'):
     datas.append(('recursos/NO TOCAR', 'recursos/NO TOCAR'))
+if os.path.isdir('recursos/Discord'):
+    datas.append(('recursos/Discord', 'recursos/Discord'))
 
 binaries = []
 hiddenimports = []

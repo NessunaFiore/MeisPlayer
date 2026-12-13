@@ -183,28 +183,29 @@ class MiniPlayerWindow(QWidget):
         cpl.addLayout(ctrl)
         self._stack.addWidget(ctrl_page)
 
-        # --- Página 1: Solo letra flotante sincronizada ---
+        # --- Página 1: Solo letra flotante sincronizada (5 líneas) ---
         lyr_page = QWidget()
         lyr_page.setStyleSheet("background: transparent;")
         lpl = QVBoxLayout(lyr_page)
         lpl.setContentsMargins(6, 4, 6, 6)
-        lpl.setSpacing(6)
+        lpl.setSpacing(4)
         lpl.addStretch(1)
+        self.lbl_lyr_prev2 = QLabel()
         self.lbl_lyr_prev = QLabel()
-        self.lbl_lyr_prev.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_lyr_prev.setWordWrap(True)
-        self.lbl_lyr_prev.setStyleSheet("color: rgba(255,255,255,0.45); font-size: 12px; background: transparent;")
         self.lbl_lyr_cur = QLabel()
-        self.lbl_lyr_cur.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_lyr_cur.setWordWrap(True)
-        self.lbl_lyr_cur.setStyleSheet("color: #ffffff; font-size: 16px; font-weight: bold; background: transparent;")
         self.lbl_lyr_next = QLabel()
-        self.lbl_lyr_next.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_lyr_next.setWordWrap(True)
-        self.lbl_lyr_next.setStyleSheet("color: rgba(255,255,255,0.45); font-size: 12px; background: transparent;")
-        lpl.addWidget(self.lbl_lyr_prev)
-        lpl.addWidget(self.lbl_lyr_cur)
-        lpl.addWidget(self.lbl_lyr_next)
+        self.lbl_lyr_next2 = QLabel()
+        for lbl, css in (
+            (self.lbl_lyr_prev2, "color: rgba(255,255,255,0.28); font-size: 11px; background: transparent;"),
+            (self.lbl_lyr_prev, "color: rgba(255,255,255,0.52); font-size: 12px; background: transparent;"),
+            (self.lbl_lyr_cur, "color: #ffffff; font-size: 15px; font-weight: bold; background: transparent;"),
+            (self.lbl_lyr_next, "color: rgba(255,255,255,0.52); font-size: 12px; background: transparent;"),
+            (self.lbl_lyr_next2, "color: rgba(255,255,255,0.28); font-size: 11px; background: transparent;"),
+        ):
+            lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lbl.setWordWrap(True)
+            lbl.setStyleSheet(css)
+            lpl.addWidget(lbl)
         lpl.addStretch(1)
         self._stack.addWidget(lyr_page)
 
@@ -267,9 +268,11 @@ class MiniPlayerWindow(QWidget):
         self.btn_lyrics.setEnabled(synced)
         if not synced and self._stack.currentIndex() == 1:
             self._stack.setCurrentIndex(0)
+        self.lbl_lyr_prev2.clear()
         self.lbl_lyr_prev.clear()
         self.lbl_lyr_cur.setText("♪" if synced else "")
         self.lbl_lyr_next.clear()
+        self.lbl_lyr_next2.clear()
         self._refresh_icons()
 
     def update_lyrics(self, pos_ms: int) -> None:
@@ -280,9 +283,12 @@ class MiniPlayerWindow(QWidget):
             return
         self._active_lyric_idx = idx
         lines = self._lyrics_doc.lines
-        self.lbl_lyr_prev.setText(lines[idx - 1].text if idx - 1 >= 0 else "")
-        self.lbl_lyr_cur.setText((lines[idx].text or "♪") if 0 <= idx < len(lines) else "♪")
-        self.lbl_lyr_next.setText(lines[idx + 1].text if idx + 1 < len(lines) else "")
+        n = len(lines)
+        self.lbl_lyr_prev2.setText(lines[idx - 2].text if 0 <= idx - 2 < n else "")
+        self.lbl_lyr_prev.setText(lines[idx - 1].text if 0 <= idx - 1 < n else "")
+        self.lbl_lyr_cur.setText((lines[idx].text or "♪") if 0 <= idx < n else "♪")
+        self.lbl_lyr_next.setText(lines[idx + 1].text if 0 <= idx + 1 < n else "")
+        self.lbl_lyr_next2.setText(lines[idx + 2].text if 0 <= idx + 2 < n else "")
 
     def set_state(self, playing: bool, shuffle: bool, repeat_mode: str, volume_pct: int) -> None:
         self._playing = playing

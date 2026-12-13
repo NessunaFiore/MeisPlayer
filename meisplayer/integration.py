@@ -8,9 +8,9 @@ ni interfaz_principal:
 import logging
 import os
 
-from PySide6.QtCore import QSize, QTimer, Qt
-from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QCheckBox, QFrame, QGroupBox, QMenu, QToolButton, QVBoxLayout
+from PySide6.QtCore import QRectF, QSize, QTimer, Qt
+from PySide6.QtGui import QAction, QColor, QPainter, QPixmap
+from PySide6.QtWidgets import QAbstractButton, QFrame, QGroupBox, QHBoxLayout, QLabel, QMenu, QToolButton, QVBoxLayout
 
 from meisplayer.integrations import DiscordPresenceService
 from meisplayer.ui.icons import make_player_icon, theme_color
@@ -117,6 +117,57 @@ def _setup_tray_and_notifications(ventana, page: PlayerPage) -> None:
     ventana.notificar_minimizado = _custom_notify
 
 
+class _ToggleSwitch(QAbstractButton):
+    """Interruptor tipo slider (on/off) para Ajustes."""
+
+    def __init__(self, checked: bool = True, parent=None):
+        super().__init__(parent)
+        self.setCheckable(True)
+        self.setChecked(checked)
+        self.setFixedSize(44, 24)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def paintEvent(self, event) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        on = self.isChecked()
+        track_col = QColor(theme_color("accent", "#e879b9")) if on else QColor(theme_color("outline", "#5a4b68"))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(track_col)
+        p.drawRoundedRect(QRectF(0, 0, self.width(), self.height()), 12, 12)
+        thumb_x = self.width() - 21 if on else 3
+        p.setBrush(QColor(theme_color("accent_foreground", "#ffffff") if on else "#e6e6e6"))
+        p.drawEllipse(QRectF(thumb_x, 3, 18, 18))
+
+
+def _discord_icon_pixmap(size: int = 22) -> QPixmap:
+    import sys
+
+    candidates = []
+    if getattr(sys, "frozen", False):
+        meipass = getattr(sys, "_MEIPASS", "")
+        if meipass:
+            candidates.append(os.path.join(meipass, "recursos", "Discord", "Discord-Symbol-Black.png"))
+        candidates.append(os.path.join(os.path.dirname(sys.executable), "recursos", "Discord", "Discord-Symbol-Black.png"))
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    candidates.append(os.path.join(root, "recursos", "Discord", "Discord-Symbol-Black.png"))
+
+    for path in candidates:
+        if os.path.isfile(path):
+            pm = QPixmap(path)
+            if not pm.isNull():
+                scaled = pm.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+                tinted = QPixmap(scaled.size())
+                tinted.fill(Qt.GlobalColor.transparent)
+                p = QPainter(tinted)
+                p.drawPixmap(0, 0, scaled)
+                p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+                p.fillRect(tinted.rect(), QColor(theme_color("icon", "#e6e6e6")))
+                p.end()
+                return tinted
+    return QPixmap()
+
+
 def _setup_discord(ventana, page: PlayerPage):
     discord = DiscordPresenceService(store=page.store, parent=ventana)
 
@@ -143,9 +194,7 @@ def _setup_discord(ventana, page: PlayerPage):
     page.playing_changed.connect(_on_playing)
     page.seeked.connect(_on_seek)
     page.lyrics_view.seek_requested.connect(_on_seek)
-    page.lyrics_view.active_line_changed.connect(discord.update_lyric_line)
 
-    # Si ya se restauró la última canción en pausa, prepararla si se da play luego
     cur = page.current_track()
     if cur is not None and page.engine.is_playing:
         _on_track(cur, None)
@@ -154,19 +203,28 @@ def _setup_discord(ventana, page: PlayerPage):
     if cfg is not None and cfg.layout() is not None:
         box = QGroupBox(t("discord_group"), cfg)
         bl = QVBoxLayout(box)
-        bl.setSpacing(6)
-        chk_enable = QCheckBox(t("discord_enable"), box)
-        chk_enable.setChecked(discord.enabled)
-        chk_hide = QCheckBox(t("discord_hide_title"), box)
-        chk_hide.setChecked(discord.hide_title)
-        chk_lyr = QCheckBox(t("discord_show_lyrics"), box)
-        chk_lyr.setChecked(discord.show_lyrics)
+        bl.setSpacing(8)
 
-        chk_enable.toggled.connect(discord.set_enabled)
-        chk_hide.toggled.connect(discord.set_hide_title)
-        chk_lyr.toggled.connect(discord.set_show_lyrics)
-        for w in (chk_enable, chk_hide, chk_lyr):
-            bl.addWidget(w)
+        lbl_head = QLabel(t("discord_share_title"), box)
+        lbl_head.setStyleSheet("font-weight: bold; background: transparent;")
+        bl.addWidget(lbl_head)
+
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        pm = _discord_icon_pixmap(22)
+        if not pm.isNull():
+            ico = QLabel(box)
+            ico.setPixmap(pm)
+            ico.setStyleSheet("background: transparent;")
+            row.addWidget(ico)
+        lbl_toggle = QLabel(t("discord_enable"), box)
+        lbl_toggle.setStyleSheet("background: transparent;")
+        row.addWidget(lbl_toggle, 1)
+
+        switch = _ToggleSwitch(checked=discord.enabled, parent=box)
+        switch.toggled.connect(discord.set_enabled)
+        row.addWidget(switch)
+        bl.addLayout(row)
 
         lay = cfg.layout()
         idx = max(0, lay.count() - 1) if lay.count() > 0 else 0

@@ -13,7 +13,7 @@
 
 ## English
 
-**Mei's Player** is an Open Source desktop application built with **Python**. It is designed for digital music preservation, allowing you to download Spotify playlists, albums, and tracks directly to your computer in **MP3** and **M4A** formats with full metadata, lyrics, and embedded album art for offline listening.
+**Mei's Player** is an Open Source desktop application built with **Python**. It combines a **built-in local music player** with a music downloader for digital preservation, letting you organize and play your local library (MP3, FLAC, WAV, OGG, M4A, Opus) or download Spotify playlists, albums, and tracks with full metadata, lyrics, and embedded album art.
 
 *📌 This is the original desktop version. Check out the mobile port: [Mei's Player (Android)](https://github.com/NessunaFiore/MeisPlayerAndroid)*
 
@@ -33,7 +33,15 @@
   * **Pause**, **Resume**, and **Stop** batch downloads. The list automatically centers on the active song and places errors at the beginning when the batch finishes.
 * **Resume & Session Recovery:** If you close the program, you can resume downloading later. The system skips songs that already exist and continues where it left off (you must select the same folder where you had started your download).
 * **Modern Interface:** Side navigation layout featuring a dark plum and pink palette, with tabs for songs, failure reports with reasons, support, themes, API settings, and system information.
-* **Multi-language Support:** The interface is available in Spanish, English, Portuguese, and Italian.
+* **Built-in Music Player:**
+  * Local library persisted in SQLite (`%APPDATA%\MeisPlayer\library.db`), organized by **Songs**, **Albums** (cover grid), and **Artists** (cover grid) with live search and automatic last-track/position resume.
+  * Playback controls: Play/Pause, Next/Previous, Seek, Volume, **Shuffle**, **Repeat** (`off` / `all` / `one`), and live **Queue** view.
+  * **Dynamic Cover-Color UI:** Smooth fade from the current album cover's dominant color in the player header, and full-window dominant color styling in Lyrics mode.
+  * **Synchronized Lyrics & Karaoke:** Custom LRC parser supporting standard & Enhanced LRC (word-by-word karaoke), embedded tags (`SYLT`/`USLT`/Vorbis/MP4), custom lyrics folder, optional **LRCLIB** online lookup (opt-in), live sync offset (`-100ms` / `+100ms` with `.bak` backup), and click-to-seek.
+  * **Floating Mini-Player:** Draggable, resizable translucent floating window that remembers its last position and size, with time counter and a 5-line floating synced lyrics mode.
+  * **Windows Integration:** Taskbar thumbnail preview controls (Previous / Play-Pause / Next), headphone & media key support, simplified system tray playback menu, and Windows toast notification with album art when minimized to tray.
+  * **Discord Rich Presence:** Shows *"Listening to Mei's Player"* with song title, artist, album art, and live progress bar, with a visibility toggle in Settings.
+* **Multi-language Support:** The interface and player are available in Spanish, English, Portuguese, and Italian.
 
 ---
 
@@ -42,6 +50,10 @@
 | Home & Search | History | Settings |
 | :---: | :---: | :---: |
 | <img src="recursos/README IMAGENES/home.png" width="400" alt="Home Screen"/> | <img src="recursos/README IMAGENES/history.png" width="400" alt="History Screen"/> | <img src="recursos/README IMAGENES/settings.png" width="400" alt="Settings Screen"/> |
+
+| Player | Lyrics | Floating Player |
+| :---: | :---: | :---: |
+| <img src="recursos/README IMAGENES/reproductor.png" width="400" alt="Player Screen"/> | <img src="recursos/README IMAGENES/letras.png" width="400" alt="Lyrics Screen"/> | <img src="recursos/README IMAGENES/ventana flotante.png" width="400" alt="Floating Player"/> |
 
 ---
 
@@ -119,7 +131,7 @@ Mei's Player is created strictly for **educational and personal digital music pr
 
 ## Español
 
-**Mei's Player** es una aplicación de escritorio Open Source desarrollada con **Python**. Diseñada para la conservación de música digital, te permite descargar playlists, álbumes y canciones de Spotify directamente en tu computadora en formato **MP3** y **M4A** con metadatos completos, letras y portadas incrustadas para escuchar sin conexión.
+**Mei's Player** es una aplicación de escritorio Open Source desarrollada con **Python**. Combina un **reproductor de música local integrado** con un descargador diseñado para la conservación de música digital, permitiéndote organizar y reproducir tu biblioteca (MP3, FLAC, WAV, OGG, M4A, Opus) o descargar playlists, álbumes y canciones de Spotify con metadatos completos, letras y portadas incrustadas.
 
 *📌 Esta es la versión original de escritorio. Visita la versión para móviles: [Mei's Player (Android)](https://github.com/NessunaFiore/MeisPlayerAndroid)*
 
@@ -139,7 +151,15 @@ Mei's Player is created strictly for **educational and personal digital music pr
   * Controles de descarga: **Pausar**, **Reanudar** y **Detener**. La lista centra automáticamente la canción activa y coloca los errores al principio al terminar el lote.
 * **Reanudación:** Si cierras el programa, al volver a descargar, el sistema omite las canciones existentes y continúa donde se quedó (debes seleccionar la misma carpeta).
 * **Interfaz moderna:** Navegación lateral con paleta oscura ciruela y rosa. Incluye pestañas para canciones, reportes de fallos con motivos, apoyo, temas, configuración de API e información del sistema.
-* **Soporte multiidioma:** La interfaz está disponible en español, inglés, portugués e italiano.
+* **Reproductor de música integrado:**
+  * Biblioteca local persistente en SQLite (`%APPDATA%\MeisPlayer\library.db`), organizada por **Canciones**, **Álbumes** (cuadrícula de portadas) y **Artistas** (cuadrícula de portadas), con buscador en tiempo real y recuperación automática de la última reproducción.
+  * Controles completos: Play/Pausa, Anterior/Siguiente, barra de progreso con seek, volumen, **Aleatorio**, **Repetir** (`off` / `all` / `one`) y vista de **Cola** en vivo.
+  * **Interfaz dinámica por carátula:** desvanecimiento suave con el color mayoritario de la portada en el reproductor, y tema completo en la vista de letras.
+  * **Letras sincronizadas y Karaoke:** parser LRC propio compatible con LRC estándar y mejorado (karaoke palabra por palabra), etiquetas incrustadas (`SYLT`/`USLT`/Vorbis/MP4), carpeta de letras opcional, búsqueda online opcional en **LRCLIB** (desactivada por defecto), ajuste de sincronía en vivo (`-100ms` / `+100ms` con copia `.bak`) y clic para saltar en la canción.
+  * **Ventana flotante (Mini-Player):** ventana translúcida, arrastrable y redimensionable que recuerda su última posición y tamaño, con temporizador y modo de letra sincronizada flotante de 5 líneas.
+  * **Integración nativa con Windows:** botones de reproducción en la vista previa de la barra de tareas, soporte para teclas multimedia y audífonos, menú simplificado en el icono de bandeja y notificación con carátula al minimizar.
+  * **Discord Rich Presence:** muestra *"Escuchando Mei's Player"* con título, artista, carátula y barra de tiempo, con interruptor de visibilidad en Configuración.
+* **Soporte multiidioma:** La interfaz y el reproductor están disponibles en español, inglés, portugués e italiano.
 
 ---
 
@@ -148,6 +168,10 @@ Mei's Player is created strictly for **educational and personal digital music pr
 | Inicio | Historial | Configuración |
 | :---: | :---: | :---: |
 | <img src="recursos/README IMAGENES/home.png" width="400" alt="Pantalla de Inicio"/> | <img src="recursos/README IMAGENES/history.png" width="400" alt="Historial"/> | <img src="recursos/README IMAGENES/settings.png" width="400" alt="Configuración"/> |
+
+| Reproductor | Letras | Ventana Flotante |
+| :---: | :---: | :---: |
+| <img src="recursos/README IMAGENES/reproductor.png" width="400" alt="Reproductor"/> | <img src="recursos/README IMAGENES/letras.png" width="400" alt="Letras"/> | <img src="recursos/README IMAGENES/ventana flotante.png" width="400" alt="Ventana Flotante"/> |
 
 ---
 

@@ -2,6 +2,7 @@
 venv/
 env/
 
+**/__pycache__/
 __pycache__/
 *.py[cod]
 *$py.class
@@ -16,7 +17,6 @@ build/
 dist/
 Output/
 
-
 config.json
 error_debug.txt
 ultima_busqueda.json
@@ -30,7 +30,7 @@ build_log.txt
 *.log
 *.tmp
 *.bak
+*.swp
 docs/
 test/
 riff-main/
-recursos/NO TOCAR/
