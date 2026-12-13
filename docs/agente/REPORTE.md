@@ -95,3 +95,12 @@
   - `meisplayer/ui/player_page.py`: guarda `last_track_path`, `last_queue_paths` y `last_position_ms`; al iniciar restaura la cola y deja lista (en pausa) la última canción en su posición.
   - `meisplayer/ui/mini_player.py` + `player_page.py`: la ventana flotante aparece por defecto en la esquina inferior derecha de la app y recuerda su última posición y tamaño (`mini_geometry`).
 - **Evidencia:** 36 tests OK (`test_player_smoke.py` verifica restauración de pista y geometría).
+
+## 2026-12-12 20:00 — H6 Discord Rich Presence completo (F4)
+- **Qué se hizo:**
+  - `recursos/NO TOCAR/discord.json` (excluido en `.gitignore`, incluido en `MeisPlayer.spec` al compilar): guarda el `client_id` fuera del código fuente.
+  - `meisplayer/integrations/discord_rpc.py`: cliente IPC local de Windows (`\\.\pipe\discord-ipc-N`) con `type: 2` (Listening → "Escuchando Mei's Player"), barra de progreso (`timestamps`), búsqueda de carátula pública vía iTunes Search API con fallback a `mei_logo`, reconexión automática cada 15 s si Discord no está abierto y limpieza tras 5 min de pausa o al cerrar.
+  - `meisplayer/integration.py`: sección **Discord Rich Presence** en **Configuración** con interruptores de activar/desactivar, ocultar título (privacidad) y mostrar línea de letra actual (integración F4+F6).
+  - `test/test_discord_rpc.py`: 5 tests unitarios de formateo y lectura de configuración.
+- **Evidencia:** 41 tests OK (`python -m unittest discover -s test -v`).
+- **Siguiente:** F5 (H7 transparencia/materiales) o compilación final desde VS Code.

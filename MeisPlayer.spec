@@ -32,6 +32,9 @@ datas.extend(
     if os.path.isfile(source)
 )
 
+if os.path.isdir('recursos/NO TOCAR'):
+    datas.append(('recursos/NO TOCAR', 'recursos/NO TOCAR'))
+
 binaries = []
 hiddenimports = []
 

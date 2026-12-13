@@ -49,3 +49,11 @@ Comando previsto: `python -m pytest test -q`
   2. Probar `-100ms` / `+100ms` (o teclas `[` / `]`) y **Guardar ajuste** → actualiza `[offset:]` y crea `.lrc.bak`.
   3. Configurar **Carpeta letras** y/o activar **Online (LRCLIB)** (desactivado por defecto) → descarga y cachea localmente.
   4. Arrastrar un `.lrc` sobre la vista de letras o el reproductor → lo carga al instante.
+
+## H6 — Discord Rich Presence / F4 (2026-12-12)
+- **Automáticas:** `.\.venv\Scripts\python.exe -m unittest discover -s test -v` → **41 tests OK** (`test_discord_rpc.py` + suite previa).
+- **Manual (por verificar en Windows con Discord abierto):**
+  1. Abrir Discord y reproducir una canción en Mei's Player → aparece **"Escuchando Mei's Player"** con título, artista, carátula y barra de progreso.
+  2. Pausar, hacer seek y cambiar de canción → el estado se actualiza; al cerrar la app se limpia.
+  3. En **Configuración → Discord Rich Presence**, probar desactivar, ocultar título y mostrar línea de letra actual.
+  4. Con Discord cerrado → la app funciona normal sin errores visibles y conecta sola al abrir Discord.

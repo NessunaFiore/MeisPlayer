@@ -125,6 +125,7 @@ class _LyricsDelegate(QStyledItemDelegate):
 class LyricsView(QWidget):
     seek_requested = Signal(int)
     close_requested = Signal()
+    active_line_changed = Signal(str)
     _online_result = Signal(str, object)  # track_path, LyricsResult|None
 
     def __init__(self, parent=None, store=None):
@@ -399,6 +400,7 @@ class LyricsView(QWidget):
             self._emit_row(idx)
             if old_row != idx:
                 self.list.scrollTo(self.model.index(idx, 0), QListView.ScrollHint.PositionAtCenter)
+                self.active_line_changed.emit(self._doc.lines[idx].text or "")
 
     def _emit_row(self, row: int) -> None:
         m_idx = self.model.index(row, 0)

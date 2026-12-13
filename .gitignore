@@ -24,3 +24,13 @@ cache/
 historial.json
 
 instalador.iss
+
+# Archivos temporales, auditoria, tests y repositorio de referencia
+build_log.txt
+*.log
+*.tmp
+*.bak
+docs/
+test/
+riff-main/
+recursos/NO TOCAR/

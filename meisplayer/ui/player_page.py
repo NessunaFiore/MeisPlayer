@@ -161,6 +161,7 @@ class _ThumbWorker(QObject):
 class PlayerPage(QWidget):
     track_changed = Signal(object, object)
     playing_changed = Signal(bool)
+    seeked = Signal(int)
     sidebar_tint_changed = Signal(object)  # QColor | None
 
     def __init__(self, parent=None, store: Optional[LibraryStore] = None):
@@ -219,6 +220,7 @@ class PlayerPage(QWidget):
         # ---- 1. BARRA DEL REPRODUCTOR (ARRIBA) ----
         bar_wrap = QWidget()
         bar_wrap.setObjectName("playerBar")
+        bar_wrap.setStyleSheet("QWidget#playerBar{background:transparent;}")
         bwl = QVBoxLayout(bar_wrap)
         bwl.setContentsMargins(6, 4, 6, 4)
         bwl.setSpacing(4)
@@ -313,10 +315,13 @@ class PlayerPage(QWidget):
 
         # ---- 2. CONTENIDO CENTRAL (Canciones / Álbumes / Artistas / Cola / Letras) ----
         self._main_stack = QStackedWidget()
+        self._main_stack.setStyleSheet("background: transparent;")
         self._content_stack = QStackedWidget()
+        self._content_stack.setStyleSheet("background: transparent;")
 
         # [0] Canciones
         songs_wrap = QWidget()
+        songs_wrap.setStyleSheet("background: transparent;")
         swl = QVBoxLayout(songs_wrap)
         swl.setContentsMargins(0, 0, 0, 0)
         self.songs_model = QStandardItemModel(self)
@@ -361,6 +366,7 @@ class PlayerPage(QWidget):
         self._main_stack.addWidget(self._content_stack)
         self.lyrics_view = LyricsView(self, store=self.store)
         self.lyrics_view._transparent_bg = True
+        self.lyrics_view.setStyleSheet("background: transparent;")
         self._main_stack.addWidget(self.lyrics_view)
         root.addWidget(self._main_stack, 1)
 
@@ -941,20 +947,13 @@ class PlayerPage(QWidget):
             vig.setColorAt(1.0, QColor(app_bg.red(), app_bg.green(), app_bg.blue(), 190))
             p.fillRect(self.rect(), vig)
         else:
-            # Reproduciendo sin letras: desvanecimiento desde arriba hacia los colores de la app en los bordes
-            vert = QLinearGradient(0, 0, 0, h)
-            c_top = QColor(dom.red(), dom.green(), dom.blue(), 225)
-            c_mid = QColor(dom.red(), dom.green(), dom.blue(), 135)
-            c_end = QColor(dom.red(), dom.green(), dom.blue(), 0)
-            vert.setColorAt(0.0, c_top)
-            vert.setColorAt(0.55, c_mid)
-            vert.setColorAt(0.95, c_end)
-            p.fillRect(self.rect(), vert)
-            # Suave desvanecimiento hacia el borde derecho e inferior
-            edge = QRadialGradient(w * 0.45, h * 0.35, max(w, h) * 0.72)
-            edge.setColorAt(0.55, QColor(app_bg.red(), app_bg.green(), app_bg.blue(), 0))
-            edge.setColorAt(1.0, QColor(app_bg.red(), app_bg.green(), app_bg.blue(), 170))
-            p.fillRect(self.rect(), edge)
+            # Reproduciendo sin letras: el desvanecimiento termina justo donde inicia la lista de canciones
+            fade_end = max(90, self._main_stack.y() + 28)
+            vert = QLinearGradient(0, 0, 0, fade_end)
+            vert.setColorAt(0.0, QColor(dom.red(), dom.green(), dom.blue(), 235))
+            vert.setColorAt(0.65, QColor(dom.red(), dom.green(), dom.blue(), 150))
+            vert.setColorAt(1.0, QColor(dom.red(), dom.green(), dom.blue(), 0))
+            p.fillRect(0, 0, w, fade_end, vert)
 
     def toggle_mini_player(self):
         if self._mini is None:
@@ -1065,7 +1064,9 @@ class PlayerPage(QWidget):
 
     def _seek_released(self):
         self._seeking = False
-        self.engine.seek(self.seek.value())
+        pos = self.seek.value()
+        self.engine.seek(pos)
+        self.seeked.emit(pos)
 
     # ---- drag & drop ----
     def dragEnterEvent(self, e):

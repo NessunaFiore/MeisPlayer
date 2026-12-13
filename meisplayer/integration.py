@@ -10,8 +10,9 @@ import os
 
 from PySide6.QtCore import QSize, QTimer, Qt
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QFrame, QMenu, QToolButton
+from PySide6.QtWidgets import QCheckBox, QFrame, QGroupBox, QMenu, QToolButton, QVBoxLayout
 
+from meisplayer.integrations import DiscordPresenceService
 from meisplayer.ui.icons import make_player_icon, theme_color
 from meisplayer.ui.player_page import PlayerPage
 from meisplayer.ui.strings import t
@@ -116,6 +117,65 @@ def _setup_tray_and_notifications(ventana, page: PlayerPage) -> None:
     ventana.notificar_minimizado = _custom_notify
 
 
+def _setup_discord(ventana, page: PlayerPage):
+    discord = DiscordPresenceService(store=page.store, parent=ventana)
+
+    def _on_track(info, _cover):
+        if info is None:
+            discord.clear()
+            return
+        discord.update_track(
+            title=info.title,
+            artist=info.artist or info.album_artist,
+            album=info.album,
+            duration_s=info.duration_s,
+            position_s=page.engine.position_ms() / 1000.0,
+            playing=page.engine.is_playing,
+        )
+
+    def _on_playing(playing: bool):
+        discord.update_playback(playing, page.engine.position_ms() / 1000.0)
+
+    def _on_seek(ms: int):
+        discord.update_playback(page.engine.is_playing, ms / 1000.0)
+
+    page.track_changed.connect(_on_track)
+    page.playing_changed.connect(_on_playing)
+    page.seeked.connect(_on_seek)
+    page.lyrics_view.seek_requested.connect(_on_seek)
+    page.lyrics_view.active_line_changed.connect(discord.update_lyric_line)
+
+    # Si ya se restauró la última canción en pausa, prepararla si se da play luego
+    cur = page.current_track()
+    if cur is not None and page.engine.is_playing:
+        _on_track(cur, None)
+
+    cfg = getattr(ventana, "configuracion_page", None)
+    if cfg is not None and cfg.layout() is not None:
+        box = QGroupBox(t("discord_group"), cfg)
+        bl = QVBoxLayout(box)
+        bl.setSpacing(6)
+        chk_enable = QCheckBox(t("discord_enable"), box)
+        chk_enable.setChecked(discord.enabled)
+        chk_hide = QCheckBox(t("discord_hide_title"), box)
+        chk_hide.setChecked(discord.hide_title)
+        chk_lyr = QCheckBox(t("discord_show_lyrics"), box)
+        chk_lyr.setChecked(discord.show_lyrics)
+
+        chk_enable.toggled.connect(discord.set_enabled)
+        chk_hide.toggled.connect(discord.set_hide_title)
+        chk_lyr.toggled.connect(discord.set_show_lyrics)
+        for w in (chk_enable, chk_hide, chk_lyr):
+            bl.addWidget(w)
+
+        lay = cfg.layout()
+        idx = max(0, lay.count() - 1) if lay.count() > 0 else 0
+        lay.insertWidget(idx, box)
+
+    ventana._discord_service = discord
+    return discord
+
+
 def integrar_reproductor(ventana):
     """Devuelve la PlayerPage, o None si la ventana usa un layout sin sidebar."""
     try:
@@ -138,10 +198,21 @@ def integrar_reproductor(ventana):
             on_pause=page.engine.pause,
         )
         page.playing_changed.connect(bridge.set_playing)
-        QTimer.singleShot(500, bridge.ensure_taskbar_buttons)
+        for delay in (500, 2000, 4500):
+            QTimer.singleShot(delay, bridge.ensure_taskbar_buttons)
+
+        if hasattr(ventana, "mostrar_ventana"):
+            orig_mostrar = ventana.mostrar_ventana
+
+            def _mostrar_con_tb():
+                orig_mostrar()
+                QTimer.singleShot(200, bridge.ensure_taskbar_buttons)
+
+            ventana.mostrar_ventana = _mostrar_con_tb
 
         ventana.player_page = page
         ventana._windows_media_bridge = bridge
+        discord = _setup_discord(ventana, page)
 
         sidebar = ventana.findChild(QFrame, "sidebar")
 
@@ -168,6 +239,7 @@ def integrar_reproductor(ventana):
         )
 
         def _cleanup():
+            discord.shutdown()
             bridge.shutdown()
             page.shutdown()
 

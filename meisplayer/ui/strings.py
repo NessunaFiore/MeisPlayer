@@ -56,6 +56,10 @@ _STRINGS = {
         "tray_pause": "Pausar",
         "tray_prev": "Anterior",
         "tray_next": "Siguiente",
+        "discord_group": "Discord Rich Presence",
+        "discord_enable": "Activar Discord Rich Presence (Escuchando Mei's Player)",
+        "discord_hide_title": "Ocultar título de la canción (privacidad)",
+        "discord_show_lyrics": "Mostrar línea de letra actual en Discord",
     },
     "eng": {
         "nav": "Player",
@@ -112,6 +116,10 @@ _STRINGS = {
         "tray_pause": "Pause",
         "tray_prev": "Previous",
         "tray_next": "Next",
+        "discord_group": "Discord Rich Presence",
+        "discord_enable": "Enable Discord Rich Presence (Listening to Mei's Player)",
+        "discord_hide_title": "Hide song title (privacy)",
+        "discord_show_lyrics": "Show current lyric line on Discord",
     },
     "prt": {
         "nav": "Reprodutor",
@@ -168,6 +176,10 @@ _STRINGS = {
         "tray_pause": "Pausar",
         "tray_prev": "Anterior",
         "tray_next": "Próxima",
+        "discord_group": "Discord Rich Presence",
+        "discord_enable": "Ativar Discord Rich Presence (Ouvindo Mei's Player)",
+        "discord_hide_title": "Ocultar título da música (privacidade)",
+        "discord_show_lyrics": "Mostrar linha atual da letra no Discord",
     },
     "itl": {
         "nav": "Lettore",
@@ -224,6 +236,10 @@ _STRINGS = {
         "tray_pause": "Pausa",
         "tray_prev": "Precedente",
         "tray_next": "Successivo",
+        "discord_group": "Discord Rich Presence",
+        "discord_enable": "Attiva Discord Rich Presence (In ascolto su Mei's Player)",
+        "discord_hide_title": "Nascondi titolo del brano (privacy)",
+        "discord_show_lyrics": "Mostra riga di testo attuale su Discord",
     },
 }
 

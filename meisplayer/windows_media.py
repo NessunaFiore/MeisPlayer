@@ -256,6 +256,7 @@ class WindowsMediaBridge(QObject):
                     return False
 
             if self._msg_tb_created and msg.message == self._msg_tb_created:
+                self._buttons_added = False
                 self.ensure_taskbar_buttons()
                 return False
 
