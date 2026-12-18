@@ -1,21 +1,26 @@
 import os
+import platform
 
-from PySide6.QtCore import QEvent, QSize, QTimer, Qt, QUrl, Signal
-from PySide6.QtGui import QIcon, QMovie, QPixmap
+from PySide6.QtCore import QEvent, QSize, QTimer, Qt, QUrl, Signal, qVersion
+from PySide6.QtGui import QDesktopServices, QFont, QIcon, QMovie, QPixmap
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtWidgets import (
     QApplication,
+    QFrame,
     QHBoxLayout,
-    QComboBox,
     QLabel,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
+from meisplayer.ui.widgets.safe_controls import SafeComboBox as QComboBox
 
-from Conf_idioma.idioma_manager import tr, obtener_idioma
+from Conf_idioma.idioma_manager import obtener_idioma, tr
+from Downloader import MODO_API, MODO_SIN_API
+from meisplayer.ui.theme.palette import live_theme_bus
 from ui.styles import (
     FUENTE_MINECRAFT,
     FUENTE_WINDOWS,
@@ -25,7 +30,6 @@ from ui.styles import (
     obtener_fuente_seleccionada,
     resource_path,
 )
-from Downloader import MODO_API, MODO_SIN_API
 from ui.theme_manager import theme_manager
 
 
@@ -59,19 +63,37 @@ class ConfiguracionPage(QWidget):
 
     def __init__(self, parent=None, theme_id=None, spotify_mode=MODO_API):
         super().__init__(parent)
-        layout = QVBoxLayout(self)
+
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setContentsMargins(0, 0, 0, 0)
+        outer_layout.setSpacing(0)
+
+        scroll = QScrollArea(self)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setStyleSheet("QScrollArea{background:transparent;border:none;}")
+
+        content = QWidget()
+        content.setStyleSheet("background: transparent;")
+        layout = QVBoxLayout(content)
         layout.setContentsMargins(30, 30, 30, 30)
         layout.setSpacing(12)
+        self.content_layout = layout
 
-        title = QLabel(tr("configuracion_titulo"))
-        title.setStyleSheet(
-            f"font-size: 20pt; font-weight: 700; color: {THEME_DARK['accent']};"
-        )
-        layout.addWidget(title)
+        self._title_label = QLabel(tr("configuracion_titulo"))
+        layout.addWidget(self._title_label)
 
         description = QLabel(tr("configuracion_descripcion"))
         description.setWordWrap(True)
         layout.addWidget(description)
+
+        # Contenedor reservado para interruptores del sistema e integraciones
+        self.toggles_container = QWidget(content)
+        self.toggles_container.setStyleSheet("background: transparent;")
+        self.toggles_layout = QVBoxLayout(self.toggles_container)
+        self.toggles_layout.setContentsMargins(0, 4, 0, 4)
+        self.toggles_layout.setSpacing(10)
+        layout.addWidget(self.toggles_container)
 
         language_label = QLabel(tr("configuracion_idioma_label"))
         layout.addWidget(language_label)
@@ -99,8 +121,9 @@ class ConfiguracionPage(QWidget):
         self.set_spotify_mode(spotify_mode)
         layout.addWidget(self.mode_combo)
 
+        is_standard_layout = theme_manager.current_theme.layout != "vinyl"
         self.font_combo = None
-        if theme_id in ("tema1", "tema2"):
+        if is_standard_layout:
             layout.addWidget(QLabel(tr("configuracion_fuente_label")))
             self.font_combo = QComboBox()
             self.font_combo.addItem("Segoe UI", FUENTE_WINDOWS)
@@ -121,10 +144,60 @@ class ConfiguracionPage(QWidget):
         change_api_button = QPushButton(tr("configuracion_cambiar_api"))
         change_api_button.clicked.connect(self.cambiar_api_solicitado.emit)
         layout.addWidget(change_api_button, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        # Sección "Acerca de" al final de Configuración
+        self._add_about_section(layout)
+
         layout.addStretch()
         self.egg_button = None
-        if theme_id in ("tema1", "tema2"):
+        if is_standard_layout:
             self._add_egg_button(layout)
+
+        scroll.setWidget(content)
+        outer_layout.addWidget(scroll)
+
+        self._refresh_theme_styles()
+        live_theme_bus.theme_changed.connect(self._refresh_theme_styles)
+
+    def _add_about_section(self, layout: QVBoxLayout) -> None:
+        self._about_separator = QFrame()
+        self._about_separator.setFrameShape(QFrame.Shape.HLine)
+        layout.addWidget(self._about_separator)
+
+        self._about_title = QLabel(tr("acerca_titulo"))
+        layout.addWidget(self._about_title)
+
+        about_description = QLabel(tr("acerca_descripcion"))
+        about_description.setWordWrap(True)
+        layout.addWidget(about_description)
+
+        system_title = QLabel(tr("acerca_sistema_titulo"))
+        system_title.setStyleSheet("font-size: 12pt; font-weight: 700; background: transparent;")
+        layout.addWidget(system_title)
+
+        system_info = QLabel(
+            f"<b>OS:</b> {platform.system()} {platform.release()}<br>"
+            f"<b>Python:</b> {platform.python_version()}<br>"
+            f"<b>Qt:</b> {qVersion()}"
+        )
+        system_info.setTextFormat(Qt.TextFormat.RichText)
+        system_info.setWordWrap(True)
+        layout.addWidget(system_info)
+
+    def _refresh_theme_styles(self, _theme_id: str = "") -> None:
+        self._title_label.setStyleSheet(
+            f"font-size: 20pt; font-weight: 700; color: {THEME_DARK['accent']}; background: transparent;"
+        )
+        self._about_separator.setStyleSheet(
+            f"color: {THEME_DARK['outline']}; margin-top: 14px;"
+        )
+        self._about_title.setStyleSheet(
+            f"font-size: 16pt; font-weight: 700; color: {THEME_DARK['accent']}; background: transparent;"
+        )
+
+    def add_integration_widget(self, widget: QWidget) -> None:
+        """Inserta un ajuste/interruptor en el bloque de integraciones."""
+        self.toggles_layout.addWidget(widget)
 
     def set_spotify_mode(self, mode):
         index = self.mode_combo.findData(mode)
@@ -179,7 +252,6 @@ class ConfiguracionPage(QWidget):
         if os.path.isfile(egg_path):
             icon_pixmap = QPixmap(egg_path)
             if icon_pixmap.isNull():
-                print(f"No se pudo cargar el icono del huevo: {egg_path}")
                 self.egg_button.setText("E")
             else:
                 self.egg_button.setIcon(QIcon(icon_pixmap))

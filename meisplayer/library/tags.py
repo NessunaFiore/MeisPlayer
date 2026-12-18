@@ -1,4 +1,4 @@
-"""Lectura de etiquetas y carátula con mutagen. NUNCA escribe en los archivos."""
+"""Lectura de etiquetas y modelo de pista (local y streaming). NUNCA escribe en los archivos."""
 
 import hashlib
 import os
@@ -21,10 +21,75 @@ class TrackInfo:
     track_no: int = 0
     mtime: float = 0.0
     cover_key: str = ""
+    source_type: str = "local"  # "local" | "streaming"
+    ytmusic_id: str = ""
+    cover_url: str = ""
+    stream_url: str = ""
 
     @property
     def display_artist(self) -> str:
         return self.artist or self.album_artist
+
+    @property
+    def is_streaming(self) -> bool:
+        return self.source_type == "streaming"
+
+    @property
+    def is_local(self) -> bool:
+        return self.source_type != "streaming"
+
+    @property
+    def track_id(self) -> str:
+        """Identificador estable para playlists y favoritos (local o streaming)."""
+        if self.is_streaming and self.ytmusic_id:
+            return f"ytmusic:{self.ytmusic_id}"
+        if self.path:
+            return os.path.normpath(self.path)
+        if self.ytmusic_id:
+            return f"ytmusic:{self.ytmusic_id}"
+        return f"meta:{self.title.casefold()}|{self.artist.casefold()}"
+
+    @property
+    def share_url(self) -> str:
+        if self.ytmusic_id:
+            return f"https://music.youtube.com/watch?v={self.ytmusic_id}"
+        return ""
+
+    def to_dict(self) -> dict:
+        return {
+            "path": self.path,
+            "title": self.title,
+            "artist": self.artist,
+            "album": self.album,
+            "duration_s": float(self.duration_s or 0.0),
+            "album_artist": self.album_artist,
+            "track_no": int(self.track_no or 0),
+            "mtime": float(self.mtime or 0.0),
+            "cover_key": self.cover_key,
+            "source_type": self.source_type,
+            "ytmusic_id": self.ytmusic_id,
+            "cover_url": self.cover_url,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "TrackInfo":
+        source_type = str(data.get("source_type") or "local")
+        if source_type not in ("local", "streaming"):
+            source_type = "local"
+        return cls(
+            path=str(data.get("path") or ""),
+            title=str(data.get("title") or "Sin título"),
+            artist=str(data.get("artist") or ""),
+            album=str(data.get("album") or ""),
+            duration_s=float(data.get("duration_s") or 0.0),
+            album_artist=str(data.get("album_artist") or ""),
+            track_no=int(data.get("track_no") or 0),
+            mtime=float(data.get("mtime") or 0.0),
+            cover_key=str(data.get("cover_key") or ""),
+            source_type=source_type,
+            ytmusic_id=str(data.get("ytmusic_id") or ""),
+            cover_url=str(data.get("cover_url") or ""),
+        )
 
 
 def make_cover_key(album: str, artist: str) -> str:

@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QListView,
+    QMessageBox,
     QPushButton,
     QStyle,
     QStyledItemDelegate,
@@ -470,6 +471,28 @@ class LyricsView(QWidget):
             return
         if not self._track_title:
             return
+
+        sidecar_lrc = (
+            os.path.splitext(self._track_path)[0] + ".lrc"
+            if self._track_path and os.path.isfile(self._track_path)
+            else ""
+        )
+        has_existing_lrc = bool(
+            (self._lrc_path and os.path.isfile(self._lrc_path))
+            or (sidecar_lrc and os.path.isfile(sidecar_lrc))
+            or self._doc.is_synced
+        )
+        if has_existing_lrc:
+            ans = QMessageBox.question(
+                self,
+                "Archivo LRC existente",
+                "Ya hay un archivo LRC, ¿desea reemplazarlo?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if ans != QMessageBox.StandardButton.Yes:
+                return
+
         self.lbl_note.setText(t("searching_online"))
         self.lbl_note.setVisible(True)
         path, art, tit, dur = self._track_path, self._track_artist, self._track_title, self._track_duration_s

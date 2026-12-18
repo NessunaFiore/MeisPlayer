@@ -1,4 +1,5 @@
-#VentanaPrincipal.py
+# VentanaPrincipal.py
+import ctypes
 import json
 import os
 import subprocess
@@ -43,9 +44,19 @@ from Downloader import (
 )
 from DownloaderYT import MusicDownloaderYT
 from VentanaConfig import ConfigApp
-from ui.historial import HistorialStore
+from meisplayer.core.backup_loader import BackgroundBackupLoader
+from meisplayer.app.window_config import WindowBounds
+from meisplayer.core.ytdlp_updater import YtDlpUpdaterService
+from meisplayer.library.history_service import (
+    DownloadHistoryEntry,
+    DownloadHistoryService,
+)
+from meisplayer.player.stream_resolver import stream_resolver
 from ui.styles import (
     THEME_DARK,
+    animate_dark_theme,
+    aplicar_barra_titulo_oscura,
+    apply_dark_theme,
     cargar_pixmap,
     descargar_caratula,
     resource_path,
@@ -76,17 +87,20 @@ class MusicApp(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(tr("app_titulo"))
-        if theme_manager.current_theme.layout == "vinyl":
+        layout_mode = theme_manager.current_theme.layout
+        if layout_mode == "vinyl":
             self.setWindowFlags(
                 Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint
             )
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-            self.resize(1054, 658)
-            self.setMinimumSize(900, 560)
-        else:
-            self.resize(1040, 740)
-            self.setMinimumSize(900, 640)
+
+        self._window_bounds = WindowBounds.for_layout(layout_mode)
+        self._window_bounds.apply_to(self)
+
         self._centrado_inicial = False
+        self._single_instance_guard = None
+        self._backup_loader = None
+        self.ytdlp_updater = None
         self._theme = dict(THEME_DARK)
         self._force_exit = False
         self.icon_path = resource_path(os.path.join("recursos", "imagenes", "Mei.ico"))
@@ -114,11 +128,11 @@ class MusicApp(QMainWindow):
         else:
             base_path = os.path.dirname(os.path.abspath(__file__))
         self.ruta_cache = os.path.join(base_path, "ultima_busqueda.json")
-        self.historial_store = HistorialStore(
-            os.path.join(base_path, "historial.json")
+        self.download_history_service = DownloadHistoryService(
+            legacy_path=os.path.join(base_path, "historial.json"),
+            parent=self,
         )
         self._ultima_url_buscada = ""
-        # Guarda la caché unos segundos después de la última portada resuelta.
         self._cache_timer = QTimer(self)
         self._cache_timer.setSingleShot(True)
         self._cache_timer.setInterval(3000)
@@ -131,6 +145,9 @@ class MusicApp(QMainWindow):
         self._progress_timer.timeout.connect(self.list_view.viewport().update)
         if getattr(self, "vinyl_ui", None) is not None:
             self._progress_timer.timeout.connect(self.vinyl_ui.refresh)
+
+    def set_single_instance_guard(self, guard):
+        self._single_instance_guard = guard
 
     def _create_widgets(self):
         self.ui = UiVentanaPrincipal(self)
@@ -154,14 +171,20 @@ class MusicApp(QMainWindow):
         self._actualizar_contador_canciones()
 
     def _select_page(self, page_index):
-        self.page_stack.setCurrentIndex(page_index)
-        self.nav_buttons[page_index].setChecked(True)
+        if 0 <= page_index < self.page_stack.count():
+            self.page_stack.setCurrentIndex(page_index)
+            if page_index < len(self.nav_buttons):
+                self.nav_buttons[page_index].setChecked(True)
+
+    def _select_page_widget(self, widget):
+        if widget is None or not hasattr(self, "page_stack"):
+            return
+        idx = self.page_stack.indexOf(widget)
+        if idx >= 0:
+            self._select_page(idx)
 
     def cambiar_idioma(self, codigo):
         from Conf_idioma.idioma_manager import guardar_idioma, obtener_idioma
-        from PySide6.QtWidgets import QMessageBox
-        import subprocess
-        import sys
 
         if obtener_idioma() == codigo:
             return
@@ -194,20 +217,39 @@ class MusicApp(QMainWindow):
             working_directory = os.path.dirname(main_path)
 
         try:
+            if self._single_instance_guard is not None:
+                self._single_instance_guard.release()
             subprocess.Popen(command, cwd=working_directory)
             self.salir_programa()
         except Exception as error:
             QMessageBox.critical(self, tr("config_error_titulo"), str(error))
 
     def seleccionar_tema(self, theme_id):
-        if theme_manager.current_theme_id == theme_id:
-            theme_name = theme_manager.get_theme(theme_id).name
-            QMessageBox.information(
-                self,
-                tr("msg_tema_seleccionado_titulo"),
-                tr("msg_tema_seleccionado", nombre=theme_name),
-            )
+        target_theme = theme_manager.get_theme(theme_id)
+        current_theme = theme_manager.current_theme
+
+        if current_theme.theme_id == target_theme.theme_id:
             return
+
+        requires_restart = (
+            current_theme.layout == "vinyl" or target_theme.layout == "vinyl"
+        )
+        if not requires_restart:
+            try:
+                theme_manager.select_theme(target_theme.theme_id)
+                app = QApplication.instance()
+                if app is not None:
+                    animate_dark_theme(app, target_theme.theme_id)
+                self._theme = dict(THEME_DARK)
+                self.list_view.viewport().update()
+            except (OSError, ValueError) as error:
+                QMessageBox.critical(
+                    self,
+                    tr("msg_tema_error_titulo"),
+                    tr("msg_tema_error", error=error),
+                )
+            return
+
         if self.descargando:
             response = QMessageBox.question(
                 self,
@@ -220,7 +262,7 @@ class MusicApp(QMainWindow):
             if response != QMessageBox.StandardButton.Yes:
                 return
 
-        current_theme = theme_manager.current_theme_id
+        prev_theme_id = current_theme.theme_id
         if getattr(sys, "frozen", False):
             command = [sys.executable, "--aplicar-cambios"]
             working_directory = os.path.dirname(sys.executable)
@@ -233,12 +275,14 @@ class MusicApp(QMainWindow):
             working_directory = os.path.dirname(main_path)
 
         try:
-            theme_manager.select_theme(theme_id)
+            theme_manager.select_theme(target_theme.theme_id)
+            if self._single_instance_guard is not None:
+                self._single_instance_guard.release()
             subprocess.Popen(command, cwd=working_directory)
         except (OSError, ValueError) as error:
             restore_error = None
             try:
-                theme_manager.select_theme(current_theme)
+                theme_manager.select_theme(prev_theme_id)
             except (OSError, ValueError) as rollback_error:
                 restore_error = rollback_error
             message = tr("msg_tema_error", error=error)
@@ -251,20 +295,62 @@ class MusicApp(QMainWindow):
 
         self.salir_programa()
 
+    def aplicar_rgb_personalizado(self, primary_hex: str, secondary_hex: str):
+        try:
+            theme_manager.set_custom_rgb(primary_hex, secondary_hex, save=True)
+            app = QApplication.instance()
+            if app is not None:
+                apply_dark_theme(app, theme_manager.CUSTOM_RGB_ID)
+            self._theme = dict(THEME_DARK)
+            self.list_view.viewport().update()
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(
+                self,
+                tr("msg_tema_error_titulo"),
+                tr("msg_tema_error", error=error),
+            )
+
+    def restablecer_rgb_personalizado(self):
+        try:
+            theme_manager.reset_custom_rgb()
+            app = QApplication.instance()
+            if app is not None:
+                apply_dark_theme(app, theme_manager.CUSTOM_RGB_ID)
+            self._theme = dict(THEME_DARK)
+            self.list_view.viewport().update()
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(
+                self,
+                tr("msg_tema_error_titulo"),
+                tr("msg_tema_error", error=error),
+            )
+
+    def preparar_y_mostrar_centrada(self, on_visible=None):
+        from meisplayer.app.window_config import WindowPositioner
+
+        self._centrado_inicial = True
+        WindowPositioner.show_centered_without_flicker(
+            self,
+            on_before_reveal=lambda: aplicar_barra_titulo_oscura(self),
+            on_visible=on_visible,
+        )
+
     def showEvent(self, event):
         super().showEvent(event)
         if not self._centrado_inicial:
             self._centrado_inicial = True
-            QTimer.singleShot(0, self._centrar_en_pantalla)
+            self._centrar_en_pantalla()
 
     def _centrar_en_pantalla(self):
-        screen = self.screen() or QApplication.primaryScreen()
-        if screen is None:
-            return
-        available = screen.availableGeometry()
-        frame_geometry = self.frameGeometry()
-        frame_geometry.moveCenter(available.center())
-        self.move(frame_geometry.topLeft())
+        from meisplayer.app.window_config import WindowPositioner
+
+        WindowPositioner.center_on_screen(self)
+
+    @Slot()
+    def enfocar_instancia_existente(self):
+        from meisplayer.app.window_config import WindowPositioner
+
+        WindowPositioner.focus_existing_window(self)
 
     def _create_tray_icon(self):
         self.tray_icon = QSystemTrayIcon(self)
@@ -296,9 +382,7 @@ class MusicApp(QMainWindow):
         ):
             self.mostrar_ventana()
 
-    # ------------------------------------------------------------ portadas
     def _indice_de(self, song):
-        """Índice actual de la canción (por identidad), o -1 si ya no está."""
         for index, candidate in enumerate(self.songs):
             if candidate is song:
                 return index
@@ -317,7 +401,7 @@ class MusicApp(QMainWindow):
                     self.downloader_sp,
                 )
             except RuntimeError:
-                pass  # el pool ya se cerró (la app se está cerrando)
+                pass
             return
 
         def loaded(path):
@@ -326,7 +410,6 @@ class MusicApp(QMainWindow):
         descargar_caratula(url, loaded)
 
     def _precargar_portadas(self):
-        """Pide en segundo plano las portadas de toda la lista, de arriba abajo."""
         for index, (song, item) in enumerate(zip(self.songs, self.items_ui)):
             if item.get("cover_pixmap") is not None or item.get("cover_requested"):
                 continue
@@ -335,7 +418,7 @@ class MusicApp(QMainWindow):
 
     def _lookup_preview_cover(self, song, snapshot, downloader):
         if self._indice_de(song) < 0:
-            return  # la canción ya no está en la lista
+            return
         try:
             metadata = downloader.obtener_metadatos_preview(snapshot)
         except Exception as error:
@@ -434,17 +517,22 @@ class MusicApp(QMainWindow):
         self.hide()
         if not self.tray_icon.isVisible():
             self.tray_icon.show()
-            self.notificar_minimizado()
+        self.notificar_minimizado()
         self.actualizar_tooltip()
 
     def mostrar_ventana(self):
         self.tray_icon.show()
-        self.showNormal()
-        self.raise_()
-        self.activateWindow()
+        self.enfocar_instancia_existente()
 
     def salir_programa(self):
         self._force_exit = True
+        if self._backup_loader is not None:
+            self._backup_loader.cancel()
+        if getattr(self, "web_search_view", None) is not None:
+            self.web_search_view.stop_preview()
+        stream_resolver.cleanup_temp_files()
+        if self._single_instance_guard is not None:
+            self._single_instance_guard.release()
         self._cover_pool.shutdown(wait=False, cancel_futures=True)
         self.tray_icon.hide()
         self.close()
@@ -479,20 +567,34 @@ class MusicApp(QMainWindow):
         self.tray_icon.setToolTip(tooltip)
         self._update_tray_actions()
 
+    def cargar_ultima_busqueda_async(self):
+        if self._backup_loader is not None:
+            self._backup_loader.cancel()
+
+        loader = BackgroundBackupLoader(self.ruta_cache, parent=self)
+        loader.loaded.connect(self._on_backup_cargado)
+        loader.failed.connect(self._on_backup_error)
+        self._backup_loader = loader
+        loader.start()
+
+    @Slot(list)
+    def _on_backup_cargado(self, songs):
+        if self._force_exit or self.songs:
+            return
+        self.songs = songs
+        self.actualizar_lista_visual(self.songs)
+        self.actualizar_estado(tr("estado_cache_cargada", n=len(self.songs)))
+
+    @Slot(str)
+    def _on_backup_error(self, error_text):
+        if self._force_exit:
+            return
+        self.actualizar_estado(
+            tr("estado_cache_lectura_error", error=error_text)
+        )
+
     def cargar_ultima_busqueda(self):
-        if os.path.exists(self.ruta_cache):
-            try:
-                with open(self.ruta_cache, "r", encoding="utf-8") as cache_file:
-                    songs = json.load(cache_file)
-                self.songs = songs
-                self.actualizar_lista_visual(self.songs)
-                self.actualizar_estado(
-                    tr("estado_cache_cargada", n=len(self.songs))
-                )
-            except (OSError, ValueError) as error:
-                self.actualizar_estado(
-                    tr("estado_cache_lectura_error", error=error)
-                )
+        self.cargar_ultima_busqueda_async()
 
     def guardar_busqueda(self):
         try:
@@ -595,9 +697,7 @@ class MusicApp(QMainWindow):
                 with open(config_path, "r", encoding="utf-8") as config_file:
                     config_data = json.load(config_file)
                 if not isinstance(config_data, dict):
-                    raise ValueError(
-                        "El archivo de configuración no es válido."
-                    )
+                    raise ValueError("El archivo de configuración no es válido.")
 
             config_data["API_KEYS_SETUP_PENDING"] = True
             with open(config_path, "w", encoding="utf-8") as config_file:
@@ -834,7 +934,6 @@ class MusicApp(QMainWindow):
         self.btn_buscar.setEnabled(True)
         self.btn_limpiar.setEnabled(True)
         self.guardar_busqueda()
-        self._registrar_historial(self._ultima_url_buscada, nuevas_canciones)
         self.url_entry.clear()
 
     def actualizar_lista_visual(self, canciones):
@@ -850,129 +949,245 @@ class MusicApp(QMainWindow):
         self._precargar_portadas()
         self.list_view.scrollToTop()
 
-    # ------------------------------------------------------------ historial
-    def _refrescar_historial(self):
-        page = getattr(self, "historial_page", None)
-        if page is not None:
-            page.set_items(self.historial_store.items)
-
-    def _registrar_historial(self, url, canciones):
-        if not url or not canciones:
+    def descargar_resultado_web(self, song: dict):
+        if self.descargando:
+            QMessageBox.information(
+                self,
+                "Descarga en curso",
+                "Espera a que termine la descarga actual antes de iniciar otra.",
+            )
             return
+
+        carpeta = QFileDialog.getExistingDirectory(
+            self,
+            tr("msg_carpeta_titulo"),
+            self.ultima_ruta,
+        )
+        if not carpeta:
+            return
+        self.ultima_ruta = carpeta
+        guardar_ultima_carpeta(carpeta)
+
+        web_view = getattr(self, "web_search_view", None)
+        formato = (
+            web_view.selected_format()
+            if web_view is not None and hasattr(web_view, "selected_format")
+            else self.combo_formato.currentText()
+        )
+        if web_view is not None:
+            web_view.lbl_status.setText(f"Descargando '{song.get('name', '')}' ({formato.upper()})...")
+            web_view.set_download_progress(
+                f"{song.get('name', '')} ({formato.upper()})",
+                0,
+                "",
+                "Iniciando descarga...",
+            )
+
         threading.Thread(
-            target=self._resolver_historial_en_hilo,
-            args=(url, list(canciones)),
+            target=self._descargar_individual_en_hilo,
+            args=(dict(song), formato, carpeta, song.get("origin", "web_search")),
+            name="single-download",
             daemon=True,
         ).start()
 
-    def _resolver_historial_en_hilo(self, url, canciones):
-        try:
-            item = self._crear_item_historial(url, canciones)
-        except Exception as error:
-            print(f"No se pudo registrar el historial: {error}")
+    def redescargar_desde_historial(self, entry: DownloadHistoryEntry):
+        if not entry.source_url:
             return
-        self._dispatcher.post(self._agregar_historial, item)
+        if entry.origin == "migrated" or (
+            "playlist" in entry.source_url or "album" in entry.source_url
+        ):
+            self._select_page_widget(getattr(self, "download_page", None))
+            if hasattr(self, "btn_dl_mode_url"):
+                self.btn_dl_mode_url.setChecked(True)
+                self.download_stack.setCurrentIndex(0)
+            self.url_entry.setText(entry.source_url)
+            if self.btn_buscar.isEnabled():
+                self.iniciar_busqueda()
+            return
 
-    def _agregar_historial(self, item):
-        self.historial_store.agregar(item)
-        self._refrescar_historial()
+        self._select_page_widget(getattr(self, "download_page", None))
+        if hasattr(self, "btn_dl_mode_web"):
+            self.btn_dl_mode_web.setChecked(True)
+            self.download_stack.setCurrentIndex(1)
 
-    def _crear_item_historial(self, url, canciones):
-        primera = canciones[0]
-        es_youtube = "youtube.com" in url or "youtu.be" in url
-
-        if es_youtube:
-            tipo = "youtube"
-            if len(canciones) == 1:
-                nombre = primera.get("name")
-            else:
-                nombre = tr("historial_playlist_yt")
-            portada = primera.get("cover_url")
-        else:
-            tipo, nombre, portada = self._info_spotify_historial(
-                url,
-                primera,
-            )
-            portada = portada or primera.get("cover_url")
-
-        return {
-            "tipo": tipo,
-            "url": url,
-            "nombre": nombre or tr("historial_playlist_spotify"),
-            "portada": portada,
-            "n_canciones": len(canciones),
+        song = {
+            "name": entry.title,
+            "artist": entry.artist,
+            "url": entry.source_url,
+            "cover_url": entry.cover_url,
+            "ytmusic_id": entry.ytmusic_id,
+            "origin": entry.origin or "url",
         }
+        self.descargar_resultado_web(song)
 
-    def _info_spotify_historial(self, url, primera):
-        scraper = self.downloader_sp.scraper_sin_api
-        tipo, recurso_id = scraper.spotify_resource_from_url(url)
-        tipo = tipo or "playlist"
-        nombre, portada = None, None
+    def _descargar_individual_en_hilo(self, song, formato, carpeta_destino, origin):
+        title = f"{song.get('name', 'Canción')} ({formato.upper()})"
 
-        # 1) oEmbed público (si tu ScrapingSinApi lo tiene, como en Android)
-        if recurso_id:
-            oembed = getattr(scraper, "_oembed", None)
-            if callable(oembed):
-                try:
-                    datos = oembed(
-                        f"https://open.spotify.com/{tipo}/{recurso_id}"
-                    ) or {}
-                    nombre = datos.get("title")
-                    portada = datos.get("thumbnail_url")
-                except Exception as error:
-                    print(f"oEmbed falló: {error}")
+        def _on_progress(pct: int, speed_str: str, status: str):
+            label = "Convirtiendo audio..." if status == "converting" else "Descargando"
+            self._dispatcher.post(
+                self._actualizar_progreso_descarga_web,
+                title,
+                pct,
+                speed_str,
+                label,
+                False,
+            )
 
-        # 2) API de Spotify (modo API)
-        sp = getattr(self.downloader_sp, "sp", None)
-        if not nombre and sp is not None and recurso_id:
-            try:
-                info = None
-                if tipo == "playlist":
-                    info = sp.playlist(recurso_id, fields="name,images")
-                elif tipo == "album":
-                    info = sp.album(recurso_id)
-                if info:
-                    nombre = info.get("name")
-                    imagenes = info.get("images") or []
-                    if imagenes and not portada:
-                        portada = imagenes[0].get("url")
-            except Exception as error:
-                print(f"No se pudo leer el nombre desde la API: {error}")
-
-        # 3) Respaldo con lo que ya se tiene
-        if not nombre:
-            if tipo == "track":
-                nombre = primera.get("name")
-            elif tipo == "album" and primera.get("album") not in (None, "Desconocido"):
-                nombre = primera["album"]
-            else:
-                nombre = tr(f"historial_{tipo}_spotify")
-        return tipo, nombre, portada
-
-    def abrir_desde_historial(self, url):
-        self._select_page(0)
-        self.url_entry.setText(url)
-        if self.btn_buscar.isEnabled():
-            self.iniciar_busqueda()
-
-    def eliminar_de_historial(self, url):
-        self.historial_store.eliminar(url)
-        self._refrescar_historial()
-
-    def vaciar_historial(self):
-        if not self.historial_store.items:
-            return
-        respuesta = QMessageBox.question(
-            self,
-            tr("historial_borrar_titulo"),
-            tr("historial_borrar_pregunta"),
+        path, error_reason = self._ejecutar_descarga_con_reintento_ytdlp(
+            song, formato, carpeta_destino, progress_callback=_on_progress
         )
-        if respuesta != QMessageBox.StandardButton.Yes:
-            return
-        self.historial_store.vaciar()
-        self._refrescar_historial()
+        if path and os.path.isfile(path):
+            self._descargar_lrc_si_corresponde(song, path)
+        self._dispatcher.post(
+            self._registrar_descarga_en_historial,
+            song,
+            formato,
+            path,
+            error_reason,
+            origin,
+        )
+        self._dispatcher.post(
+            self._notificar_descarga_individual,
+            song,
+            path,
+            error_reason,
+        )
 
-    # ------------------------------------------------------------ descarga
+    @staticmethod
+    def _descargar_lrc_si_corresponde(song: dict, audio_path: str) -> None:
+        """Guarda el archivo .lrc junto a la canción descargada si el check está activo."""
+        from PySide6.QtCore import QSettings
+
+        s = QSettings("MeiPlayer", "MeiPlayer")
+        raw = s.value("download_with_lrc", True)
+        enabled = (
+            raw.strip().lower() in ("1", "true", "yes", "on")
+            if isinstance(raw, str)
+            else bool(raw)
+        )
+        if not enabled:
+            return
+        lrc_path = os.path.splitext(audio_path)[0] + ".lrc"
+        if os.path.isfile(lrc_path):
+            return
+        try:
+            from meisplayer.lyrics import fetch_lrclib_lyrics
+
+            artist = str(song.get("artist") or "")
+            title = str(song.get("name") or "")
+            dur_s = float(song.get("duration_ms") or 0) / 1000.0
+            res = fetch_lrclib_lyrics(artist, title, dur_s)
+            if res is not None and res.doc.is_synced:
+                lines_out = []
+                for ln in res.doc.lines:
+                    ms = max(0, int(ln.time_ms))
+                    mm = ms // 60000
+                    ss = (ms % 60000) / 1000.0
+                    lines_out.append(f"[{mm:02d}:{ss:05.2f}]{ln.text}")
+                if lines_out:
+                    with open(lrc_path, "w", encoding="utf-8") as f:
+                        f.write("\n".join(lines_out) + "\n")
+        except Exception:
+            pass
+
+    def _actualizar_progreso_descarga_web(self, title, pct, speed_str, status_text, is_error):
+        web_view = getattr(self, "web_search_view", None)
+        if web_view is not None and hasattr(web_view, "set_download_progress"):
+            web_view.set_download_progress(title, pct, speed_str, status_text, is_error=is_error)
+
+    def _notificar_descarga_individual(self, song, path, error_reason):
+        title = song.get("name", "Canción")
+        web_view = getattr(self, "web_search_view", None)
+        if path:
+            if web_view is not None:
+                web_view.lbl_status.setText(f"Descargada: '{title}'.")
+                web_view.set_download_progress(title, 100, "", "Completada", is_error=False)
+            self.enviar_notificacion(
+                tr("notif_descarga_titulo"),
+                f"Se descargó '{title}'.",
+            )
+        else:
+            if web_view is not None:
+                web_view.lbl_status.setText(f"Error al descargar '{title}': {error_reason}")
+                web_view.set_download_progress(
+                    title, 0, "", f"Error: {error_reason}", is_error=True
+                )
+            QMessageBox.warning(
+                self,
+                "Error de descarga",
+                f"No se pudo descargar '{title}':\n{error_reason}",
+            )
+
+    def _registrar_descarga_en_historial(
+        self,
+        song: dict,
+        formato: str,
+        path: Optional[str],
+        error_reason: Optional[str],
+        origin: str,
+    ):
+        self.download_history_service.record_download(
+            title=song.get("name") or "Sin título",
+            artist=song.get("artist") or "Desconocido",
+            audio_format=formato,
+            status="completed" if path else "failed",
+            source_url=song.get("url") or "",
+            file_path=path or "",
+            cover_url=song.get("cover_url") or "",
+            error_reason="" if path else (error_reason or tr("estado_error_item")),
+            ytmusic_id=song.get("ytmusic_id") or "",
+            origin=origin,
+        )
+
+    def _ejecutar_descarga_con_reintento_ytdlp(
+        self, cancion, formato, carpeta_destino, progress_callback=None
+    ):
+        downloader = (
+            self.downloader_yt
+            if "youtube.com" in cancion.get("url", "")
+            or "youtu.be" in cancion.get("url", "")
+            else self.downloader_sp
+        )
+
+        def _intentar():
+            try:
+                if downloader is self.downloader_yt and progress_callback is not None:
+                    p = downloader.download_song(
+                        cancion, formato, carpeta_destino, progress_callback=progress_callback
+                    )
+                else:
+                    p = downloader.download_song(cancion, formato, carpeta_destino)
+                err = (
+                    None
+                    if p
+                    else (
+                        getattr(downloader, "last_error", None)
+                        or tr("estado_error_item")
+                    )
+                )
+                return p, err
+            except Exception as exc:
+                return None, str(exc)
+
+        path, error_reason = _intentar()
+        if path:
+            return path, None
+
+        updater = getattr(self, "ytdlp_updater", None)
+        if updater is not None and YtDlpUpdaterService.is_youtube_breakage_error(
+            error_reason
+        ):
+            self._dispatcher.post(
+                self.actualizar_estado,
+                None,
+                "Actualizando yt-dlp y reintentando descarga...",
+            )
+            updated, _ver, _msg = updater.check_and_update_sync(auto_apply=True)
+            if updated:
+                path, error_reason = _intentar()
+        return path, error_reason
+
     def toggle_all(self):
         nuevo_estado = not self.items_ui[0]["selected"] if self.items_ui else False
         for item in self.items_ui:
@@ -1055,26 +1270,17 @@ class MusicApp(QMainWindow):
             )
             self._dispatcher.post(self._centrar_cancion_en_lista, ui_item)
 
-            downloader = (
-                self.downloader_yt
-                if "youtube.com" in cancion["url"] or "youtu.be" in cancion["url"]
-                else self.downloader_sp
+            path, error_reason = self._ejecutar_descarga_con_reintento_ytdlp(
+                cancion, formato, carpeta_destino
             )
-            try:
-                path = downloader.download_song(
-                    cancion,
-                    formato,
-                    carpeta_destino,
-                )
-            except Exception as error:
-                print(f"Error al descargar '{cancion['name']}': {error}")
-                path = None
-                error_reason = str(error)
-            else:
-                error_reason = (
-                    getattr(downloader, "last_error", None)
-                    or tr("estado_error_item")
-                )
+            self._dispatcher.post(
+                self._registrar_descarga_en_historial,
+                cancion,
+                formato,
+                path,
+                error_reason,
+                "url",
+            )
 
             if path:
                 exitos += 1
@@ -1107,7 +1313,7 @@ class MusicApp(QMainWindow):
         self.btn_pausar.setEnabled(False)
         self.btn_pausar.setText(tr("btn_pausar"))
         self.btn_detener.setEnabled(False)
-        self.btn_detener.setText(tr("btn_deteniendo"))
+        self.btn_detener.setText(tr("btn_detener"))
         self.actualizar_estado(
             texto_der=tr("estado_detener_aviso")
         )
@@ -1190,7 +1396,7 @@ class MusicApp(QMainWindow):
         self.scrollbar.setEnabled(True)
         if fallos:
             self._subir_fallidas_al_inicio()
-        self.list_view.scrollToTop()
+            self.list_view.scrollToTop()
         self.guardar_busqueda()
         if getattr(self, "vinyl_ui", None) is not None:
             self.vinyl_ui.refresh()

@@ -28,6 +28,27 @@ class PlayQueue(Generic[T]):
         if self.shuffle:
             self._order.append(idx)
 
+    def insert_next(self, item: T) -> None:
+        """Inserta una pista inmediatamente después de la pista actual."""
+        if not self.items or self.index < 0:
+            self.items.append(item)
+            self.index = 0
+            self._rebuild_order()
+            return
+
+        if self.shuffle:
+            new_idx = len(self.items)
+            self.items.append(item)
+            if not self._order:
+                self._rebuild_order()
+            insert_pos = max(0, self._order_pos + 1)
+            self._order.insert(insert_pos, new_idx)
+            return
+
+        insert_pos = self.index + 1
+        self.items.insert(insert_pos, item)
+        self._rebuild_order()
+
     def remove_at(self, idx: int) -> None:
         if not (0 <= idx < len(self.items)):
             return
@@ -97,15 +118,15 @@ class PlayQueue(Generic[T]):
         return self.items[self.index] if 0 <= self.index < len(self.items) else None
 
     def upcoming(self) -> List[T]:
-        """Devuelve la pista actual seguida de las que vendrán después,
-        respetando el orden aleatorio si shuffle está activo."""
+        """Devuelve la pista actual seguida del resto de la cola en orden real
+        (aleatorio si shuffle está activo, o el orden completo de la lista)."""
         if not self.items:
             return []
         if self.shuffle:
             pos = max(0, self._order_pos)
             return [self.items[i] for i in self._order[pos:]]
         start = max(0, self.index)
-        return list(self.items[start:])
+        return list(self.items[start:]) + list(self.items[:start])
 
     def jump(self, index: int) -> Optional[T]:
         if 0 <= index < len(self.items):

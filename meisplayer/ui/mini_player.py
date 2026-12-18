@@ -1,4 +1,4 @@
-"""Ventana flotante redimensionable del reproductor (Mini-Player) con modo letra sincronizada."""
+"""Ventana flotante redimensionable del reproductor (Mini-Player) con modo letra y menú contextual."""
 
 from typing import Optional
 
@@ -8,7 +8,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QSlider,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -16,18 +15,12 @@ from PySide6.QtWidgets import (
 
 from meisplayer.library.covers import dominant_color_from_bytes
 from meisplayer.lyrics import LrcDocument, find_active_index
+from meisplayer.ui.widgets.safe_controls import SafeSlider as ClickableSlider
 from meisplayer.ui.icons import make_player_icon, theme_color
 from meisplayer.ui.marquee_label import MarqueeLabel
 from meisplayer.ui.strings import t
 
 _EDGE = 7
-
-_SLIDER_CSS = (
-    "QSlider{background:transparent;border:none;}"
-    "QSlider::groove:horizontal{height:3px;background:rgba(255,255,255,0.24);border-radius:1px;}"
-    "QSlider::sub-page:horizontal{height:3px;background:#ffffff;border-radius:1px;}"
-    "QSlider::handle:horizontal{width:10px;height:10px;margin:-4px 0;border-radius:5px;background:#ffffff;border:none;}"
-)
 
 
 def _fmt(ms: int) -> str:
@@ -41,10 +34,12 @@ class MiniPlayerWindow(QWidget):
     next_clicked = Signal()
     shuffle_clicked = Signal()
     repeat_clicked = Signal()
+    favorite_clicked = Signal()
     seek_requested = Signal(int)
     volume_changed = Signal(int)
     restore_requested = Signal()
     geometry_changed = Signal(int, int, int, int)
+    context_menu_requested = Signal(object)  # QPoint global
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -57,24 +52,37 @@ class MiniPlayerWindow(QWidget):
         self.setMinimumSize(280, 165)
         self.resize(350, 195)
         self.setMouseTracking(True)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.customContextMenuRequested.connect(
+            lambda pos: self.context_menu_requested.emit(self.mapToGlobal(pos))
+        )
 
         self._bg_color = QColor(34, 24, 46)
         self._seeking = False
         self._playing = False
         self._shuffle = False
+        self._is_favorite = False
         self._repeat_mode = "off"
         self._lyrics_doc = LrcDocument()
         self._active_lyric_idx = -2
+
+        slider_css = ClickableSlider.build_stylesheet(
+            accent=theme_color("foreground", "#ffffff"),
+            track="rgba(255,255,255,0.24)",
+            handle=theme_color("foreground", "#ffffff"),
+            groove_height=3,
+            handle_size=10,
+        )
 
         root = QVBoxLayout(self)
         root.setContentsMargins(14, 8, 14, 10)
         root.setSpacing(4)
 
-        # Barra superior: handle de arrastre + letra + restaurar + cerrar
+        # Barra superior: letra + handle de arrastre + más opciones (...) + restaurar + cerrar
         top = QHBoxLayout()
         top.setSpacing(4)
         top_btn_css = (
-            "QPushButton{background:transparent;border:none;border-radius:12px;}"
+            "QPushButton{background:transparent;border:none;border-radius:12px;color:#ffffff;}"
             "QPushButton:hover{background:rgba(255,255,255,0.14);}"
             "QPushButton:disabled{opacity:0.35;}"
         )
@@ -84,6 +92,19 @@ class MiniPlayerWindow(QWidget):
         self.btn_lyrics.setEnabled(False)
         self.btn_lyrics.setToolTip(t("lyrics_btn"))
 
+        self.btn_favorite = QPushButton()
+        self.btn_favorite.setFixedSize(24, 24)
+        self.btn_favorite.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_favorite.setStyleSheet(top_btn_css)
+        self.btn_favorite.setToolTip("Añadir a Favoritos")
+
+        self.btn_more = QPushButton()
+        self.btn_more.setIcon(make_player_icon("more", "#ffffff", 15))
+        self.btn_more.setFixedSize(24, 24)
+        self.btn_more.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_more.setStyleSheet(top_btn_css)
+        self.btn_more.setToolTip("Más opciones")
+
         self.btn_restore = QPushButton()
         self.btn_restore.setIcon(make_player_icon("fullscreen", "#ffffff", 16))
         self.btn_restore.setFixedSize(24, 24)
@@ -92,15 +113,20 @@ class MiniPlayerWindow(QWidget):
         self.btn_close = QPushButton()
         self.btn_close.setIcon(make_player_icon("close", "#ffffff", 15))
         self.btn_close.setFixedSize(24, 24)
-        self.btn_close.setStyleSheet("QPushButton{background:transparent;border:none;border-radius:12px;}QPushButton:hover{background:rgba(255,255,255,0.18);}")
+        self.btn_close.setStyleSheet(
+            "QPushButton{background:transparent;border:none;border-radius:12px;}"
+            "QPushButton:hover{background:rgba(255,255,255,0.18);}"
+        )
 
         grip_hint = QLabel("⋮⋮")
         grip_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         grip_hint.setStyleSheet("color: rgba(255,255,255,0.45); font-size: 11px; background: transparent;")
         top.addWidget(self.btn_lyrics)
+        top.addWidget(self.btn_favorite)
         top.addStretch(1)
         top.addWidget(grip_hint)
         top.addStretch(1)
+        top.addWidget(self.btn_more)
         top.addWidget(self.btn_restore)
         top.addWidget(self.btn_close)
         root.addLayout(top)
@@ -139,10 +165,10 @@ class MiniPlayerWindow(QWidget):
         self.lbl_pos.setStyleSheet("color: rgba(255,255,255,0.78); font-size: 10px; background: transparent;")
         self.lbl_dur = QLabel("0:00")
         self.lbl_dur.setStyleSheet("color: rgba(255,255,255,0.78); font-size: 10px; background: transparent;")
-        self.seek = QSlider(Qt.Orientation.Horizontal)
+        self.seek = ClickableSlider(Qt.Orientation.Horizontal)
         self.seek.setRange(0, 0)
         self.seek.setFixedHeight(16)
-        self.seek.setStyleSheet(_SLIDER_CSS)
+        self.seek.setStyleSheet(slider_css)
         seek_row.addWidget(self.lbl_pos)
         seek_row.addWidget(self.seek, 1)
         seek_row.addWidget(self.lbl_dur)
@@ -165,11 +191,11 @@ class MiniPlayerWindow(QWidget):
             "QPushButton:hover{background:#e8e8e8;}"
         )
 
-        self.volume = QSlider(Qt.Orientation.Horizontal)
+        self.volume = ClickableSlider(Qt.Orientation.Horizontal)
         self.volume.setRange(0, 100)
         self.volume.setFixedWidth(58)
         self.volume.setFixedHeight(16)
-        self.volume.setStyleSheet(_SLIDER_CSS)
+        self.volume.setStyleSheet(slider_css)
 
         ctrl.addWidget(self.volume)
         ctrl.addStretch(1)
@@ -212,6 +238,12 @@ class MiniPlayerWindow(QWidget):
         root.addWidget(self._stack, 1)
 
         self.btn_lyrics.clicked.connect(self._toggle_lyrics_mode)
+        self.btn_favorite.clicked.connect(self.favorite_clicked)
+        self.btn_more.clicked.connect(
+            lambda: self.context_menu_requested.emit(
+                self.btn_more.mapToGlobal(self.btn_more.rect().bottomLeft())
+            )
+        )
         self.btn_play.clicked.connect(self.play_pause_clicked)
         self.btn_prev.clicked.connect(self.prev_clicked)
         self.btn_next.clicked.connect(self.next_clicked)
@@ -234,7 +266,8 @@ class MiniPlayerWindow(QWidget):
 
     def _on_seek_released(self):
         self._seeking = False
-        self.seek_requested.emit(self.seek.value())
+        pos = max(self.seek.minimum(), min(self.seek.maximum(), self.seek.value()))
+        self.seek_requested.emit(pos)
 
     def set_track(self, title: str, artist: str, cover_bytes: Optional[bytes]) -> None:
         self.lbl_title.setText(title or t("nothing"))
@@ -290,26 +323,30 @@ class MiniPlayerWindow(QWidget):
         self.lbl_lyr_next.setText(lines[idx + 1].text if 0 <= idx + 1 < n else "")
         self.lbl_lyr_next2.setText(lines[idx + 2].text if 0 <= idx + 2 < n else "")
 
+    def set_favorite(self, is_favorite: bool) -> None:
+        self._is_favorite = bool(is_favorite)
+        self._refresh_icons()
+
     def set_state(self, playing: bool, shuffle: bool, repeat_mode: str, volume_pct: int) -> None:
         self._playing = playing
         self._shuffle = shuffle
         self._repeat_mode = repeat_mode
-        self.volume.blockSignals(True)
-        self.volume.setValue(volume_pct)
-        self.volume.blockSignals(False)
+        if not self.volume.is_dragging:
+            self.volume.blockSignals(True)
+            self.volume.setValue(max(0, min(100, int(volume_pct))))
+            self.volume.blockSignals(False)
         self._refresh_icons()
 
     def set_position(self, pos_ms: int, dur_ms: int) -> None:
         if self.seek.maximum() != dur_ms:
             self.seek.setRange(0, max(0, dur_ms))
             self.lbl_dur.setText(_fmt(dur_ms))
-        if not self._seeking:
+        if not self._seeking and not self.seek.is_dragging:
             self.seek.setValue(max(0, pos_ms))
             self.lbl_pos.setText(_fmt(pos_ms))
 
     def _refresh_icons(self) -> None:
         accent = theme_color("accent", "#e879b9")
-        off_col = "rgba(255,255,255,0.45)"
         self.btn_play.setIcon(make_player_icon("pause" if self._playing else "play", "#141414", 18))
         self.btn_prev.setIcon(make_player_icon("prev", "#ffffff", 16))
         self.btn_next.setIcon(make_player_icon("next", "#ffffff", 16))
@@ -324,6 +361,16 @@ class MiniPlayerWindow(QWidget):
         lyr_active = self._stack.currentIndex() == 1
         lyr_col = accent if lyr_active else ("#ffffff" if self._lyrics_doc.is_synced else "#666666")
         self.btn_lyrics.setIcon(make_player_icon("lyrics", lyr_col, 15, active=lyr_active))
+        self.btn_favorite.setIcon(
+            make_player_icon(
+                "heart_filled" if self._is_favorite else "heart",
+                accent if self._is_favorite else "#ffffff",
+                15,
+            )
+        )
+        self.btn_favorite.setToolTip(
+            "Quitar de Favoritos" if self._is_favorite else "Añadir a Favoritos"
+        )
 
     def paintEvent(self, event) -> None:
         p = QPainter(self)

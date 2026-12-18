@@ -1,4 +1,4 @@
-#Downloader.py
+# Downloader.py
 import spotipy
 import os
 import re
@@ -16,10 +16,10 @@ import difflib
 import threading
 from PIL import Image
 from spotipy.oauth2 import SpotifyOAuth
-from ytmusicapi import YTMusic
 from lyrics_utils import buscar_y_guardar_letra, guardar_letra
 from ScrapingSinApi import ScrapingSinApi
 from Conf_idioma.idioma_manager import tr
+from meisplayer.integrations.youtube_auth import youtube_auth_service
 
 REDIRECT_URI = "http://127.0.0.1:8080/callback"
 MODO_API = "api"
@@ -76,8 +76,8 @@ def obtener_ultima_carpeta():
         try:
             with open(config_path, 'r', encoding='utf-8') as f:
                 config = json.load(f)
-                return config.get("ULTIMA_CARPETA", os.path.expanduser("~"))
-        except:
+            return config.get("ULTIMA_CARPETA", os.path.expanduser("~"))
+        except Exception:
             pass
     return os.path.expanduser("~")
 
@@ -89,7 +89,7 @@ def guardar_ultima_carpeta(ruta):
         try:
             with open(config_path, 'r', encoding='utf-8') as f:
                 config = json.load(f)
-        except:
+        except Exception:
             pass
 
     config["ULTIMA_CARPETA"] = ruta
@@ -107,9 +107,9 @@ def obtener_ultimo_formato():
         try:
             with open(config_path, 'r', encoding='utf-8') as f:
                 config = json.load(f)
-                formato = config.get("ULTIMO_FORMATO", "mp3")
-                return formato if formato in FORMATOS_SOPORTADOS else "mp3"
-        except:
+            formato = config.get("ULTIMO_FORMATO", "mp3")
+            return formato if formato in FORMATOS_SOPORTADOS else "mp3"
+        except Exception:
             pass
     return "mp3"
 
@@ -124,7 +124,7 @@ def guardar_ultimo_formato(formato):
         try:
             with open(config_path, 'r', encoding='utf-8') as f:
                 config = json.load(f)
-        except:
+        except Exception:
             pass
 
     config["ULTIMO_FORMATO"] = formato
@@ -165,16 +165,17 @@ class MusicDownloader:
                 scope="playlist-read-private"
             ))
         self.scraper_sin_api = ScrapingSinApi()
-        self.ytmusic = YTMusic()
+        self.ytmusic = youtube_auth_service.create_ytmusic_client()
         self._ytmusic_album_cache = {}
         self._ytmusic_result_cache = {}
         self._ytmusic_lock = threading.Lock()
+        self.last_error = None
+
+    def refresh_youtube_client(self):
+        with self._ytmusic_lock:
+            self.ytmusic = youtube_auth_service.create_ytmusic_client()
 
     def _verificar_audio(self, ruta_audio, artista_esperado, titulo_esperado):
-        """
-        Devuelve (ok, query, artista): query = "artista titulo" según Shazam
-        y artista = solo el artista según Shazam.
-        """
         try:
             if getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS'):
                 directorio_ffmpeg = sys._MEIPASS
@@ -206,8 +207,10 @@ class MusicDownloader:
             resultado = asyncio.run(_identificar())
 
             if os.path.exists(temp_fragmento):
-                try: os.remove(temp_fragmento)
-                except: pass
+                try:
+                    os.remove(temp_fragmento)
+                except Exception:
+                    pass
 
             if not resultado.matched:
                 return False, None, None
@@ -218,8 +221,10 @@ class MusicDownloader:
         except Exception as e:
             print(f"Aviso: Error en la verificacion con Shazam: {e}")
             if 'temp_fragmento' in locals() and os.path.exists(temp_fragmento):
-                try: os.remove(temp_fragmento)
-                except: pass
+                try:
+                    os.remove(temp_fragmento)
+                except Exception:
+                    pass
             return False, None, None
 
     def search_songs(self, url):
@@ -320,7 +325,6 @@ class MusicDownloader:
 
     @staticmethod
     def _mejorar_url_yt(url, lado=544):
-        """Las miniaturas de YT Music vienen en 60/120 px; permite pedir otro tamaño."""
         if not url:
             return url
         return re.sub(r"=w\d+-h\d+", f"=w{lado}-h{lado}", url, count=1)
@@ -351,7 +355,6 @@ class MusicDownloader:
 
     @staticmethod
     def _artista_desde_resultado(resultado):
-        """Devuelve el nombre del primer artista de un resultado de YT Music."""
         if not resultado:
             return None
         artistas = resultado.get("artists") or []
@@ -362,7 +365,6 @@ class MusicDownloader:
 
     @staticmethod
     def _normalizar_titulo(texto):
-        """Quita (feat. X), [Live], '- Remastered 2011', etc. para comparar títulos."""
         texto = (texto or "").casefold()
         texto = re.sub(r"\(.*?\)|\[.*?\]", " ", texto)
         texto = re.sub(r"\s-\s.*$", " ", texto)
@@ -371,10 +373,6 @@ class MusicDownloader:
         return " ".join(texto.split())
 
     def _resultado_es_confiable(self, song_dict, resultado):
-        """
-        Decide si un resultado de YouTube Music corresponde a la canción.
-        Es más tolerante que una comparación literal de títulos.
-        """
         if not resultado:
             return False
 
@@ -387,7 +385,6 @@ class MusicDownloader:
         if len(a) >= 4 and len(b) >= 4 and (a in b or b in a):
             return True
 
-        # Duración casi idéntica + títulos medianamente parecidos
         duracion = resultado.get("duration_seconds")
         objetivo = (song_dict.get("duration_ms") or 0) / 1000
         return bool(
@@ -398,7 +395,6 @@ class MusicDownloader:
         )
 
     def _completar_portada(self, song_dict):
-        """Respaldo: portada oficial de Spotify (oEmbed) si aún no hay ninguna."""
         if song_dict.get("cover_url"):
             return
         track_url = song_dict.get("track_url")
@@ -409,11 +405,6 @@ class MusicDownloader:
             song_dict["cover_url"] = cover
 
     def _resolver_artista_desconocido(self, song_dict):
-        """
-        Si el artista es desconocido (modo sin API, canciones individuales),
-        lo completa con el que devuelve YouTube Music. Solo se acepta si el
-        título del resultado se parece lo suficiente al de la canción.
-        """
         if not self._es_metadatos_publicos_sin_api(song_dict):
             return
         if not self._artista_desconocido(song_dict):
@@ -431,13 +422,10 @@ class MusicDownloader:
             return
 
         song_dict["artist"] = artista
-        # Reutiliza el resultado ya encontrado con la nueva clave (con artista)
-        # para no repetir la búsqueda en YouTube Music.
         with self._ytmusic_lock:
             self._ytmusic_result_cache[self._ytmusic_cache_key(song_dict)] = resultado
 
     def _detalles_album(self, album_id):
-        """Detalles del álbum en YT Music, con caché. La red va fuera del lock."""
         with self._ytmusic_lock:
             detalles = self._ytmusic_album_cache.get(album_id, _SIN_CACHE)
         if detalles is not _SIN_CACHE:
@@ -455,11 +443,6 @@ class MusicDownloader:
         return detalles
 
     def _actualizar_metadatos_desde_ytmusic(self, song_dict, resultado, completo=True):
-        """
-        completo=False (vista previa): no consulta el álbum, solo toma artista,
-        álbum y una portada mediana del resultado. Es mucho más rápido.
-        completo=True (al descargar): consulta el álbum para año y portada grande.
-        """
         if not self._es_metadatos_publicos_sin_api(song_dict):
             return
 
@@ -491,7 +474,6 @@ class MusicDownloader:
                         or cover_url
                     )
 
-        # Si el scraping no pudo obtener el artista, se toma el de YouTube Music.
         if self._artista_desconocido(song_dict):
             artista = self._artista_desde_resultado(resultado)
             if artista:
@@ -501,7 +483,6 @@ class MusicDownloader:
             song_dict["album"] = album
         if year:
             song_dict["year"] = str(year)
-        # No se pisa una portada existente con un valor vacío.
         if cover_url:
             song_dict["cover_url"] = cover_url
 
@@ -518,9 +499,6 @@ class MusicDownloader:
             if cache_key in self._ytmusic_result_cache:
                 return self._ytmusic_result_cache[cache_key]
 
-        # La búsqueda de red va FUERA del lock para poder hacer varias a la vez.
-        # Si no se conoce el artista, se busca solo por el título
-        # para no contaminar la consulta con la palabra "Desconocido".
         if self._artista_desconocido(song_dict):
             query = song_dict['name']
         else:
@@ -557,13 +535,11 @@ class MusicDownloader:
     def obtener_metadatos_preview(self, song_dict):
         if not self._es_metadatos_publicos_sin_api(song_dict):
             return None
-        # Solo se consulta si falta la portada o si el artista es desconocido.
         if song_dict.get("cover_url") and not self._artista_desconocido(song_dict):
             return None
 
         metadatos = dict(song_dict)
 
-        # Paso 1: YouTube Music (con comparación de títulos tolerante).
         try:
             resultado = self._buscar_resultado_ytmusic(song_dict)
         except Exception as error:
@@ -577,7 +553,6 @@ class MusicDownloader:
                 completo=False,
             )
 
-        # Paso 2: si sigue sin portada, la portada oficial de Spotify.
         if not metadatos.get("cover_url"):
             self._completar_portada(metadatos)
 
@@ -594,8 +569,6 @@ class MusicDownloader:
                 "El formato de descarga seleccionado no está disponible."
             )
 
-        # Antes de nada, intenta resolver el artista si el scraping no lo dio.
-        # Así el nombre de archivo, la búsqueda, los tags y la letra usan el artista real.
         try:
             self._resolver_artista_desconocido(song_dict)
         except Exception as e:
@@ -644,8 +617,10 @@ class MusicDownloader:
 
             for f in [f"{temp_download_path}.{formato}", temp_output, temp_cover]:
                 if os.path.exists(f):
-                    try: os.remove(f)
-                    except: pass
+                    try:
+                        os.remove(f)
+                    except Exception:
+                        pass
 
             if getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS'):
                 directorio_ffmpeg = sys._MEIPASS
@@ -654,103 +629,107 @@ class MusicDownloader:
 
             ffmpeg_exe = os.path.join(directorio_ffmpeg, "ffmpeg.exe" if os.name == 'nt' else "ffmpeg")
 
-            ydl_opts = {
-                'format': 'bestaudio/best',
-                'outtmpl': temp_download_path,
-                'quiet': True,
-                'no_warnings': True,
-                'noplaylist': True,
-                'ffmpeg_location': directorio_ffmpeg,
-                'retries': 3,
-                'fragment_retries': 3,
-                'postprocessors': [{'key': 'FFmpegExtractAudio', 'preferredcodec': formato, 'preferredquality': '192'}]
-            }
-            descarga_correcta = False
-            nombre_para_rescate = None
+            with youtube_auth_service.ytdlp_cookiefile() as cookiefile:
+                ydl_opts = {
+                    'format': 'bestaudio/best',
+                    'outtmpl': temp_download_path,
+                    'quiet': True,
+                    'no_warnings': True,
+                    'noplaylist': True,
+                    'ffmpeg_location': directorio_ffmpeg,
+                    'retries': 3,
+                    'fragment_retries': 3,
+                    'postprocessors': [{'key': 'FFmpegExtractAudio', 'preferredcodec': formato, 'preferredquality': '192'}]
+                }
+                if cookiefile:
+                    ydl_opts['cookiefile'] = cookiefile
 
-            try:
-                selected_result = self._buscar_resultado_ytmusic(song_dict)
-                if selected_result:
-                    video_id = selected_result["videoId"]
-                    video_title = selected_result.get('title', '')
+                descarga_correcta = False
+                nombre_para_rescate = None
 
-                    url_youtube = f"https://www.youtube.com/watch?v={video_id}"
+                try:
+                    selected_result = self._buscar_resultado_ytmusic(song_dict)
+                    if selected_result:
+                        video_id = selected_result["videoId"]
+                        song_dict["ytmusic_id"] = video_id
+                        video_title = selected_result.get('title', '')
 
-                    similitud = difflib.SequenceMatcher(None, song_dict['name'].lower(), video_title.lower()).ratio()
+                        url_youtube = f"https://www.youtube.com/watch?v={video_id}"
 
-                    if similitud >= 0.80:
-                        print(f"Coincidencia de metadatos alta ({similitud*100:.1f}%). Saltando verificacion de Shazam.")
-                        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                            ydl.download([url_youtube])
-                        self._actualizar_metadatos_desde_ytmusic(
-                            song_dict,
-                            selected_result,
-                        )
-                        descarga_correcta = True
-                    else:
-                        print(f"Coincidencia de metadatos baja ({similitud*100:.1f}%). Verificando con Shazam...")
+                        similitud = difflib.SequenceMatcher(None, song_dict['name'].lower(), video_title.lower()).ratio()
 
-                        # Si el resultado es confiable por otros criterios (título
-                        # normalizado, duración), se aprovechan sus metadatos y portada.
-                        if self._resultado_es_confiable(song_dict, selected_result):
+                        if similitud >= 0.80:
+                            print(f"Coincidencia de metadatos alta ({similitud*100:.1f}%). Saltando verificacion de Shazam.")
+                            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                                ydl.download([url_youtube])
                             self._actualizar_metadatos_desde_ytmusic(
                                 song_dict,
                                 selected_result,
                             )
+                            descarga_correcta = True
+                        else:
+                            print(f"Coincidencia de metadatos baja ({similitud*100:.1f}%). Verificando con Shazam...")
 
-                        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                            ydl.download([url_youtube])
+                            if self._resultado_es_confiable(song_dict, selected_result):
+                                self._actualizar_metadatos_desde_ytmusic(
+                                    song_dict,
+                                    selected_result,
+                                )
 
-                        downloaded_file = f"{temp_download_path}.{formato}"
-                        if os.path.exists(downloaded_file):
-                            shazam_ok, shazam_query, shazam_artista = self._verificar_audio(downloaded_file, song_dict['artist'], song_dict['name'])
+                            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                                ydl.download([url_youtube])
 
-                            if shazam_ok and shazam_query:
-                                shazam_query_lower = shazam_query.lower()
-                                titulo_spotify = song_dict['name'].lower()
-                                sim_titulo = difflib.SequenceMatcher(None, titulo_spotify, shazam_query_lower).ratio()
+                            downloaded_file = f"{temp_download_path}.{formato}"
+                            if os.path.exists(downloaded_file):
+                                shazam_ok, shazam_query, shazam_artista = self._verificar_audio(downloaded_file, song_dict['artist'], song_dict['name'])
 
-                                if sim_titulo >= 0.70:
-                                    nombre_para_rescate = shazam_query
-                                    print(f"Shazam confirmado por similitud de titulo. Preparando rescate usando: {nombre_para_rescate}")
-                                    # Si aún no se conoce el artista, se usa el que identificó Shazam.
-                                    if self._artista_desconocido(song_dict) and shazam_artista:
-                                        song_dict["artist"] = shazam_artista
-                                else:
-                                    print(f"Shazam se equivoco (dijo: '{shazam_query}' con {sim_titulo*100:.1f}% de similitud). Ignorando y usando metadatos de Spotify.")
-                                    nombre_para_rescate = None
+                                if shazam_ok and shazam_query:
+                                    shazam_query_lower = shazam_query.lower()
+                                    titulo_spotify = song_dict['name'].lower()
+                                    sim_titulo = difflib.SequenceMatcher(None, titulo_spotify, shazam_query_lower).ratio()
+
+                                    if sim_titulo >= 0.70:
+                                        nombre_para_rescate = shazam_query
+                                        print(f"Shazam confirmado por similitud de titulo. Preparando rescate usando: {nombre_para_rescate}")
+                                        if self._artista_desconocido(song_dict) and shazam_artista:
+                                            song_dict["artist"] = shazam_artista
+                                    else:
+                                        print(f"Shazam se equivoco (dijo: '{shazam_query}' con {sim_titulo*100:.1f}% de similitud). Ignorando y usando metadatos de Spotify.")
+                                        nombre_para_rescate = None
 
                                 os.remove(downloaded_file)
                             else:
                                 print("Shazam no pudo identificar. Pasando al rescate normal...")
                                 os.remove(downloaded_file)
-            except Exception as e:
-                print(f"Aviso: Fallo en YouTube Music para '{song_dict['name']}. INTENTANDO DESCARGA DE FUENTE ALTERNATIVA")
-
-            if not descarga_correcta:
-                try:
-                    if nombre_para_rescate:
-                        query_rescate = nombre_para_rescate
-                        print(f"Usando query de Shazam: {query_rescate}")
-                    else:
-                        clean_name = song_dict['name'].replace('-', ' ').replace('_', ' ')
-                        if self._artista_desconocido(song_dict):
-                            query_rescate = clean_name
-                        else:
-                            clean_artist = song_dict['artist'].replace('-', ' ').replace('_', ' ')
-                            query_rescate = f"{clean_artist} {clean_name}"
-                        print(f"Usando query de Spotify: {query_rescate}")
-
-                    url_rescate = f"ytsearch1:{query_rescate}"
-
-                    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                        ydl.download([url_rescate])
-
-                    descarga_correcta = True
-                    print(f"Rescate exitoso para '{song_dict['name']}'. Se acepta el audio.")
-
                 except Exception as e:
-                    raise Exception(f"Falló la descarga en ambas fuentes: {e}")
+                    youtube_auth_service.notify_possible_expiration(str(e))
+                    print(f"Aviso: Fallo en YouTube Music para '{song_dict['name']}'. INTENTANDO DESCARGA DE FUENTE ALTERNATIVA")
+
+                if not descarga_correcta:
+                    try:
+                        if nombre_para_rescate:
+                            query_rescate = nombre_para_rescate
+                            print(f"Usando query de Shazam: {query_rescate}")
+                        else:
+                            clean_name = song_dict['name'].replace('-', ' ').replace('_', ' ')
+                            if self._artista_desconocido(song_dict):
+                                query_rescate = clean_name
+                            else:
+                                clean_artist = song_dict['artist'].replace('-', ' ').replace('_', ' ')
+                                query_rescate = f"{clean_artist} {clean_name}"
+                            print(f"Usando query de Spotify: {query_rescate}")
+
+                        url_rescate = f"ytsearch1:{query_rescate}"
+
+                        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                            ydl.download([url_rescate])
+
+                        descarga_correcta = True
+                        print(f"Rescate exitoso para '{song_dict['name']}'. Se acepta el audio.")
+
+                    except Exception as e:
+                        youtube_auth_service.notify_possible_expiration(str(e))
+                        raise Exception(f"Falló la descarga en ambas fuentes: {e}")
 
             if not descarga_correcta:
                 raise Exception("No se pudo descargar el audio correcto.")
@@ -760,7 +739,6 @@ class MusicDownloader:
             if not os.path.exists(downloaded_file):
                 raise Exception("El archivo no se descargó correctamente.")
 
-            # Respaldo: si ninguna fuente dio portada, se usa la oficial de Spotify.
             if not song_dict.get("cover_url"):
                 self._completar_portada(song_dict)
 
@@ -815,26 +793,29 @@ class MusicDownloader:
                 os.remove(downloaded_file)
                 os.replace(temp_output, output_path)
 
-            if letra:
-                try:
-                    guardar_letra(output_path, formato, letra)
-                except Exception as e:
-                    print(f"No se pudo incrustar la letra en {song_dict['name']}: {e}")
+                if letra:
+                    try:
+                        guardar_letra(output_path, formato, letra)
+                    except Exception as e:
+                        print(f"No se pudo incrustar la letra en {song_dict['name']}: {e}")
 
-            if temp_cover_file and os.path.exists(temp_cover_file):
-                os.remove(temp_cover_file)
+                if temp_cover_file and os.path.exists(temp_cover_file):
+                    os.remove(temp_cover_file)
 
-            return output_path
+                return output_path
         except Exception as e:
             self.last_error = str(e)
+            youtube_auth_service.notify_possible_expiration(str(e))
             try:
                 with open("error_debug.txt", "a", encoding="utf-8") as f:
                     f.write(f"Error al descargar '{song_dict['name']}':\n{str(e)}\n{'-'*40}\n")
-            except: pass
+            except Exception:
+                pass
             print(f"Error al descargar {song_dict['name']}: {e}")
 
             if 'temp_download_path' in locals():
-                if os.path.exists(f"{temp_download_path}.{formato}"): os.remove(f"{temp_download_path}.{formato}")
+                if os.path.exists(f"{temp_download_path}.{formato}"):
+                    os.remove(f"{temp_download_path}.{formato}")
             return None
 
     @staticmethod

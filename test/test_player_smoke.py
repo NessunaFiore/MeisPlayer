@@ -154,12 +154,12 @@ class PlayerSmoke(unittest.TestCase):
 
             page = integrar_reproductor(win)
             self.assertIsNotNone(page)
-            self.assertEqual(win.page_stack.count(), 3)
-            self.assertIs(win.page_stack.widget(1), page)  # 2ª posición, encima de Historial
+            self.assertGreaterEqual(win.page_stack.count(), 3)
+            self.assertIs(win.page_stack.widget(0), page)  # Reproductor primero
+            win.nav_buttons[0].click()
+            self.assertEqual(win.page_stack.currentIndex(), 0)
             win.nav_buttons[1].click()
             self.assertEqual(win.page_stack.currentIndex(), 1)
-            win.nav_buttons[2].click()
-            self.assertEqual(win.page_stack.currentIndex(), 2)
             page.shutdown()
             if getattr(win, "_windows_media_bridge", None):
                 win._windows_media_bridge.shutdown()

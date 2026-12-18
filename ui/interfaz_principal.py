@@ -1,4 +1,4 @@
-#interfaz_principal.py
+# interfaz_principal.py
 
 import os
 
@@ -8,6 +8,7 @@ from PySide6.QtCore import (
     QModelIndex,
     QRect,
     QRectF,
+    QSettings,
     QSize,
     Qt,
 )
@@ -24,6 +25,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
+    QCheckBox,
     QComboBox,
     QFrame,
     QHBoxLayout,
@@ -39,26 +41,38 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from Conf_idioma.idioma_manager import tr
-from ui.acerca import AcercaPage
+from Conf_idioma.idioma_manager import obtener_idioma, tr
+from Downloader import obtener_ultimo_formato
+from meisplayer.ui.download_history_view import DownloadHistoryView
+from meisplayer.ui.theme.palette import live_theme_bus
+from meisplayer.ui.web_search_view import WebSearchView
 from ui.apoyar import ApoyarPage
 from ui.configuracion import ConfiguracionPage
-from ui.historial import HistorialPage
-from ui.temas import TemasPage
-from ui.reportes import ReportesPage
 from ui.progress_bar import draw_progress_bar
+from ui.reportes import ReportesPage
 from ui.styles import (
     THEME_DARK,
     cargar_fuente_custom,
     obtener_familia_fuente_actual,
     resource_path,
 )
+from ui.temas import TemasPage
 from ui.theme_manager import theme_manager
-from Downloader import obtener_ultimo_formato
 
 
 ROW_HEIGHT = 64
-NAV_BUTTON_SIZE = (100, 70)
+NAV_BUTTON_SIZE = (174, 40)
+
+_NAV_DESCARGA_LABELS = {
+    "esp": "Descarga",
+    "eng": "Download",
+    "prt": "Download",
+    "itl": "Download",
+}
+
+
+def _texto_nav_descarga() -> str:
+    return _NAV_DESCARGA_LABELS.get(obtener_idioma(), "Descarga")
 
 
 class SongListModel(QAbstractListModel):
@@ -309,34 +323,45 @@ class UiVentanaPrincipal:
 
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(116)
+        sidebar.setFixedWidth(198)
         sidebar_layout = QVBoxLayout(sidebar)
-        sidebar_layout.setContentsMargins(8, 14, 8, 14)
+        sidebar_layout.setContentsMargins(12, 20, 12, 16)
         sidebar_layout.setSpacing(4)
+
+        brand_label = QLabel("Mei's Player", sidebar)
+        brand_label.setObjectName("sidebarBrand")
+        brand_label.setFont(QFont("Segoe UI", 14, QFont.Weight.ExtraBold))
+        brand_label.setStyleSheet(
+            f"color: {THEME_DARK['foreground']}; background: transparent; padding: 2px 10px 14px 10px;"
+        )
+        sidebar_layout.addWidget(brand_label)
+        window._sidebar_brand_label = brand_label
 
         window.page_stack = QStackedWidget()
         window.nav_group = QButtonGroup(window)
         window.nav_group.setExclusive(True)
         window.nav_buttons = []
-        # El orden debe coincidir con el orden de addWidget en page_stack.
+        window._nav_icon_names = []
+
+        # Tras insertar 'Reproductor' (0) y 'Explorar' (2) por integration.py:
+        # 1. Reproductor | 2. Descarga | 3. Explorar | 4. Reportes | 5. Temas | 6. Configuración | 7. Apoyar
         navigation = [
-            (tr("nav_inicio"), 0, "home"),
-            (tr("nav_historial"), 1, "history"),
-            (tr("nav_reportes"), 2, "report"),
-            (tr("nav_apoyar"), 3, "kofi"),
-            (tr("nav_temas"), 4, "palette"),
-            (tr("nav_configuracion"), 5, "settings"),
-            (tr("nav_acerca"), 6, "info"),
+            (_texto_nav_descarga(), 0, "download"),
+            (tr("nav_reportes"), 1, "report"),
+            (tr("nav_temas"), 2, "palette"),
+            (tr("nav_configuracion"), 3, "settings"),
+            (tr("nav_apoyar"), 4, "kofi"),
         ]
         for label, page_index, icon_name in navigation:
             button = QToolButton()
-            button.setText(label)
+            button.setText(f"  {label}")
             button.setIcon(make_icon(icon_name))
-            button.setIconSize(QSize(22, 22))
-            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+            button.setIconSize(QSize(18, 18))
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             button.setObjectName("navButton")
             button.setFixedSize(*NAV_BUTTON_SIZE)
             button.setCheckable(True)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.clicked.connect(
                 lambda checked=False, index=page_index: window._select_page(index)
             )
@@ -346,70 +371,82 @@ class UiVentanaPrincipal:
                 alignment=Qt.AlignmentFlag.AlignHCenter,
             )
             window.nav_buttons.append(button)
+            window._nav_icon_names.append((button, icon_name))
         sidebar_layout.addStretch(1)
 
         exit_button = QToolButton()
-        exit_button.setText(tr("nav_cerrar"))
+        exit_button.setText(f"  {tr('nav_cerrar')}")
         exit_button.setToolTip(tr("nav_cerrar_tooltip"))
         exit_button.setIcon(make_icon("exit"))
-        exit_button.setIconSize(QSize(22, 22))
-        exit_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        exit_button.setIconSize(QSize(18, 18))
+        exit_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         exit_button.setObjectName("navButton")
         exit_button.setFixedSize(*NAV_BUTTON_SIZE)
+        exit_button.setCursor(Qt.CursorShape.PointingHandCursor)
         exit_button.clicked.connect(window.salir_programa)
         sidebar_layout.addWidget(
             exit_button,
             alignment=Qt.AlignmentFlag.AlignHCenter,
         )
+        window._exit_button = exit_button
         root_layout.addWidget(sidebar)
 
-        home_page = QWidget()
-        layout = QVBoxLayout(home_page)
-        layout.setContentsMargins(24, 18, 24, 18)
+        # ---- Pestaña "Descarga" con 3 opciones: Por URL | Búsqueda web | Historial ----
+        download_page = QWidget()
+        window.download_page = download_page
+        dl_root = QVBoxLayout(download_page)
+        dl_root.setContentsMargins(24, 18, 24, 18)
+        dl_root.setSpacing(12)
+
+        switcher_row = QHBoxLayout()
+        switcher_row.setSpacing(8)
+        window.download_mode_group = QButtonGroup(window)
+        window.download_mode_group.setExclusive(True)
+        window.btn_dl_mode_url = QPushButton("Por URL")
+        window.btn_dl_mode_web = QPushButton("Búsqueda web")
+        window.btn_dl_mode_history = QPushButton("Historial")
+        for idx, btn in enumerate(
+            (window.btn_dl_mode_url, window.btn_dl_mode_web, window.btn_dl_mode_history)
+        ):
+            btn.setCheckable(True)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            window.download_mode_group.addButton(btn, idx)
+            switcher_row.addWidget(btn)
+        switcher_row.addStretch(1)
+        dl_root.addLayout(switcher_row)
+
+        window.download_stack = QStackedWidget()
+
+        # [0] Sub-vista: Por URL
+        url_page = QWidget()
+        layout = QVBoxLayout(url_page)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
 
         heading_layout = QVBoxLayout()
         heading_layout.setSpacing(0)
         logo_layout = QHBoxLayout()
         logo_layout.setSpacing(12)
-        logo_icon = theme_manager.current_theme.logo_decoration
-        logo_color = (
-            THEME_DARK["foreground"]
-            if logo_icon == "flower"
-            else THEME_DARK["accent"]
-        )
-        ornament_before = QLabel()
-        ornament_before.setPixmap(
-            make_icon(logo_icon, THEME_DARK["accent"]).pixmap(QSize(62, 62))
-        )
+        window._ornament_before = QLabel()
         logo_layout.addWidget(
-            ornament_before,
+            window._ornament_before,
             alignment=Qt.AlignmentFlag.AlignVCenter,
         )
         logo = QLabel("Mei's Player")
         logo_font = cargar_fuente_custom()
         logo.setFont(logo_font)
-        logo.setStyleSheet(
-            f"color: {logo_color}; "
-            f"font-family: '{logo_font.family()}';"
-            f"font-size: {min(logo_font.pointSize(), 34)}pt; font-weight: bold;"
-        )
+        window._logo_label = logo
+        window._logo_font = logo_font
         logo_layout.addWidget(logo)
-        ornament_after = QLabel()
-        ornament_after.setPixmap(
-            make_icon(logo_icon, THEME_DARK["accent"]).pixmap(QSize(62, 62))
-        )
+        window._ornament_after = QLabel()
         logo_layout.addWidget(
-            ornament_after,
+            window._ornament_after,
             alignment=Qt.AlignmentFlag.AlignVCenter,
         )
         logo_layout.addStretch()
         heading_layout.addLayout(logo_layout)
-        subtitle = QLabel(tr("home_subtitulo"))
-        subtitle.setStyleSheet(
-            f"color: {THEME_DARK['subtitle']}; font-size: 11pt;"
-        )
-        heading_layout.addWidget(subtitle)
+        window._subtitle_label = QLabel(tr("home_subtitulo"))
+        heading_layout.addWidget(window._subtitle_label)
         layout.addLayout(heading_layout)
 
         search_layout = QHBoxLayout()
@@ -418,14 +455,10 @@ class UiVentanaPrincipal:
         window.url_entry.returnPressed.connect(window.iniciar_busqueda)
         search_layout.addWidget(window.url_entry, 1)
         window.btn_buscar = QPushButton(tr("btn_buscar"))
-        window.btn_buscar.setIcon(
-            make_icon("search", THEME_DARK["accent_foreground"])
-        )
         window.btn_buscar.setObjectName("primaryButton")
         window.btn_buscar.clicked.connect(window.iniciar_busqueda)
         search_layout.addWidget(window.btn_buscar)
         window.btn_limpiar = QPushButton(tr("btn_limpiar"))
-        window.btn_limpiar.setIcon(make_icon("trash"))
         window.btn_limpiar.clicked.connect(window.limpiar_busqueda)
         layout.addLayout(search_layout)
 
@@ -435,7 +468,6 @@ class UiVentanaPrincipal:
         actions_layout.setContentsMargins(10, 5, 10, 5)
         actions_layout.setSpacing(8)
         window.btn_marcar = QPushButton(tr("home_marcar_todo"))
-        window.btn_marcar.setIcon(make_icon("check"))
         window.btn_marcar.setFlat(True)
         window.btn_marcar.clicked.connect(window.toggle_all)
         actions_layout.addWidget(window.btn_marcar)
@@ -450,20 +482,37 @@ class UiVentanaPrincipal:
         window.combo_formato.setFixedWidth(92)
         actions_layout.addWidget(window.combo_formato)
         actions_layout.addWidget(_separator())
+        window.chk_descargar_lrc = QCheckBox("Descargar .LRC")
+        window.chk_descargar_lrc.setCursor(Qt.CursorShape.PointingHandCursor)
+        _lrc_settings = QSettings("MeiPlayer", "MeiPlayer")
+        _lrc_raw = _lrc_settings.value("download_with_lrc", True)
+        _lrc_enabled = (
+            _lrc_raw.strip().lower() in ("1", "true", "yes", "on")
+            if isinstance(_lrc_raw, str)
+            else bool(_lrc_raw)
+        )
+        window.chk_descargar_lrc.setChecked(_lrc_enabled)
+        window.chk_descargar_lrc.setStyleSheet("QCheckBox{background:transparent;padding:0 4px;}")
+
+        def _save_lrc_pref(checked: bool) -> None:
+            s = QSettings("MeiPlayer", "MeiPlayer")
+            s.setValue("download_with_lrc", bool(checked))
+            s.sync()
+
+        window.chk_descargar_lrc.toggled.connect(_save_lrc_pref)
+        actions_layout.addWidget(window.chk_descargar_lrc)
+        actions_layout.addWidget(_separator())
         window.btn_descargar = QPushButton(tr("home_descargar_sel"))
-        window.btn_descargar.setIcon(make_icon("download"))
         window.btn_descargar.setFlat(True)
         window.btn_descargar.clicked.connect(window.iniciar_descarga)
         actions_layout.addWidget(window.btn_descargar)
         actions_layout.addWidget(_separator())
         window.btn_pausar = QPushButton(tr("btn_pausar"))
-        window.btn_pausar.setIcon(make_icon("pause"))
         window.btn_pausar.setFlat(True)
         window.btn_pausar.setEnabled(False)
         window.btn_pausar.clicked.connect(window.toggle_pausa)
         actions_layout.addWidget(window.btn_pausar)
         window.btn_detener = QPushButton(tr("btn_detener"))
-        window.btn_detener.setIcon(make_icon("stop"))
         window.btn_detener.setFlat(True)
         window.btn_detener.setEnabled(False)
         window.btn_detener.clicked.connect(window.detener_descarga)
@@ -472,18 +521,12 @@ class UiVentanaPrincipal:
         actions_layout.addWidget(window.btn_limpiar)
         actions_layout.addStretch()
         window.lbl_estado_der = QLabel("")
-        window.lbl_estado_der.setStyleSheet(
-            f"color: {THEME_DARK['secondary']};"
-        )
         window.lbl_estado_der.setAlignment(
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         )
 
         status_layout = QHBoxLayout()
         window.lbl_estado_izq = QLabel(tr("home_estado_listo"))
-        window.lbl_estado_izq.setStyleSheet(
-            f"color: {THEME_DARK['secondary']};"
-        )
         status_layout.addWidget(window.lbl_estado_izq)
         status_layout.addStretch()
         status_layout.addWidget(window.lbl_estado_der)
@@ -499,12 +542,9 @@ class UiVentanaPrincipal:
         list_header.setContentsMargins(14, 8, 14, 6)
         window.lbl_lista_header = QLabel(tr("home_lista_header"))
         window.lbl_lista_header.setStyleSheet(
-            "font-weight: 700; font-size: 11pt;"
+            "font-weight: 700; font-size: 11pt; background: transparent;"
         )
         window.lbl_lista_count = QLabel("")
-        window.lbl_lista_count.setStyleSheet(
-            f"color: {THEME_DARK['secondary']};"
-        )
         list_header.addWidget(window.lbl_lista_header)
         list_header.addStretch()
         list_header.addWidget(window.lbl_lista_count)
@@ -517,6 +557,9 @@ class UiVentanaPrincipal:
         window.list_view.setVerticalScrollMode(
             QAbstractItemView.ScrollMode.ScrollPerPixel
         )
+        window.list_view.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
         window.list_view.setHorizontalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
@@ -528,27 +571,50 @@ class UiVentanaPrincipal:
         song_panel_layout.addWidget(window.list_view, 1)
         layout.addWidget(song_panel, 1)
         window.scrollbar = window.list_view.verticalScrollBar()
-        window.page_stack.addWidget(home_page)
+        window.download_stack.addWidget(url_page)
 
-        window.historial_page = HistorialPage()
-        window.historial_page.abrir_solicitado.connect(
-            window.abrir_desde_historial
+        # [1] Sub-vista: Búsqueda web
+        window.web_search_view = WebSearchView(download_page)
+        window.web_search_view.download_song_requested.connect(
+            window.descargar_resultado_web
         )
-        window.historial_page.eliminar_solicitado.connect(
-            window.eliminar_de_historial
+        window.download_stack.addWidget(window.web_search_view)
+
+        # [2] Sub-vista: Historial integrado
+        window.download_history_view = DownloadHistoryView(
+            window.download_history_service,
+            download_page,
         )
-        window.historial_page.vaciar_solicitado.connect(
-            window.vaciar_historial
+        window.download_history_view.redownload_requested.connect(
+            window.redescargar_desde_historial
         )
-        window.page_stack.addWidget(window.historial_page)
+        window.download_stack.addWidget(window.download_history_view)
+
+        def _switch_download_mode(idx: int):
+            if idx != 1:
+                window.web_search_view.stop_preview()
+            window.download_stack.setCurrentIndex(idx)
+            if idx == 2:
+                window.download_history_view.refresh()
+
+        window.download_mode_group.idClicked.connect(_switch_download_mode)
+        window.btn_dl_mode_url.setChecked(True)
+        window.download_stack.setCurrentIndex(0)
+
+        dl_root.addWidget(window.download_stack, 1)
+        window.page_stack.addWidget(download_page)
 
         window.reportes_page = ReportesPage()
         window.page_stack.addWidget(window.reportes_page)
-        window.apoyar_page = ApoyarPage()
-        window.page_stack.addWidget(window.apoyar_page)
         window.temas_page = TemasPage()
         window.temas_page.aplicar_tema_solicitado.connect(
             window.seleccionar_tema
+        )
+        window.temas_page.rgb_personalizado_solicitado.connect(
+            window.aplicar_rgb_personalizado
+        )
+        window.temas_page.rgb_restablecer_solicitado.connect(
+            window.restablecer_rgb_personalizado
         )
         window.page_stack.addWidget(window.temas_page)
         window.configuracion_page = ConfiguracionPage(
@@ -565,13 +631,77 @@ class UiVentanaPrincipal:
             window.cambiar_idioma
         )
         window.page_stack.addWidget(window.configuracion_page)
-        window.acerca_page = AcercaPage()
-        window.page_stack.addWidget(window.acerca_page)
+        window.apoyar_page = ApoyarPage()
+        window.page_stack.addWidget(window.apoyar_page)
 
-        root_layout.addWidget(window.page_stack, 1)
+        content_container = QWidget()
+        content_layout = QVBoxLayout(content_container)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(0)
+        content_layout.addWidget(window.page_stack, 1)
+        window.content_layout = content_layout
+        window.root_layout = root_layout
+
+        root_layout.addWidget(content_container, 1)
         window.nav_buttons[0].setChecked(True)
         window._actualizar_reportes()
-        window._refrescar_historial()
+
+        self._refresh_theme_styles()
+        live_theme_bus.theme_changed.connect(self._refresh_theme_styles)
+
+    def _refresh_theme_styles(self, _theme_id: str = "") -> None:
+        window = self.window
+        switcher_css = (
+            f"QPushButton {{ background: {THEME_DARK['field']}; color: {THEME_DARK['foreground']}; "
+            f"border: 1px solid {THEME_DARK['outline']}; border-radius: 8px; padding: 7px 16px; font-weight: 600; }}"
+            f"QPushButton:hover {{ background: {THEME_DARK['hover']}; }}"
+            f"QPushButton:checked {{ background: {THEME_DARK['accent']}; color: {THEME_DARK['accent_foreground']}; "
+            f"border-color: {THEME_DARK['accent']}; }}"
+        )
+        for btn in (window.btn_dl_mode_url, window.btn_dl_mode_web, window.btn_dl_mode_history):
+            btn.setStyleSheet(switcher_css)
+
+        logo_icon = theme_manager.current_theme.logo_decoration
+        logo_color = (
+            THEME_DARK["foreground"]
+            if logo_icon == "flower"
+            else THEME_DARK["accent"]
+        )
+        ornament_pm = make_icon(logo_icon, THEME_DARK["accent"]).pixmap(QSize(62, 62))
+        window._ornament_before.setPixmap(ornament_pm)
+        window._ornament_after.setPixmap(ornament_pm)
+        window._logo_label.setStyleSheet(
+            f"color: {logo_color}; "
+            f"font-family: '{window._logo_font.family()}';"
+            f"font-size: {min(window._logo_font.pointSize(), 34)}pt; font-weight: bold; background: transparent;"
+        )
+        window._subtitle_label.setStyleSheet(
+            f"color: {THEME_DARK['subtitle']}; font-size: 11pt; background: transparent;"
+        )
+        window.lbl_estado_izq.setStyleSheet(
+            f"color: {THEME_DARK['secondary']}; background: transparent;"
+        )
+        window.lbl_estado_der.setStyleSheet(
+            f"color: {THEME_DARK['secondary']}; background: transparent;"
+        )
+        window.lbl_lista_count.setStyleSheet(
+            f"color: {THEME_DARK['secondary']}; background: transparent;"
+        )
+
+        window.btn_buscar.setIcon(make_icon("search", THEME_DARK["accent_foreground"]))
+        window.btn_limpiar.setIcon(make_icon("trash"))
+        window.btn_marcar.setIcon(make_icon("check"))
+        window.btn_descargar.setIcon(make_icon("download"))
+        window.btn_pausar.setIcon(make_icon("pause"))
+        window.btn_detener.setIcon(make_icon("stop"))
+        window._exit_button.setIcon(make_icon("exit"))
+        if hasattr(window, "_sidebar_brand_label"):
+            window._sidebar_brand_label.setStyleSheet(
+                f"color: {THEME_DARK['foreground']}; background: transparent; padding: 2px 10px 14px 10px;"
+            )
+        for btn, icon_name in window._nav_icon_names:
+            btn.setIcon(make_icon(icon_name))
+        window.list_view.viewport().update()
 
 
 def _separator():
@@ -579,6 +709,7 @@ def _separator():
     separator.setFrameShape(QFrame.Shape.VLine)
     separator.setStyleSheet(f"color: {THEME_DARK['outline']};")
     return separator
+
 
 def make_icon(name, color=None):
     if name == "kofi":
@@ -607,7 +738,16 @@ def make_icon(name, color=None):
     )
     painter.setBrush(Qt.BrushStyle.NoBrush)
 
-    if name == "home":
+    if name == "explore":
+        painter.drawEllipse(QRectF(3, 3, 18, 18))
+        needle = QPainterPath()
+        needle.moveTo(15.5, 8.5)
+        needle.lineTo(13.5, 13.5)
+        needle.lineTo(8.5, 15.5)
+        needle.lineTo(10.5, 10.5)
+        needle.closeSubpath()
+        painter.drawPath(needle)
+    elif name == "home":
         path = QPainterPath()
         path.moveTo(3, 11)
         path.lineTo(12, 4)
@@ -711,6 +851,6 @@ def make_icon(name, color=None):
             painter.drawEllipse(QRectF(x - 3, y - 3, 6, 6))
         painter.setBrush(QColor(THEME_DARK["foreground"]))
         painter.drawEllipse(QRectF(10.5, 10.5, 3, 3))
-    
+
     painter.end()
     return QIcon(pixmap)

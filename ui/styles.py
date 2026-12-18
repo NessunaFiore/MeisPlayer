@@ -1,18 +1,20 @@
-#styles.py 
+# styles.py
+import ctypes
 import hashlib
 import os
 import sys
 import urllib.request
-import ctypes
 from concurrent.futures import ThreadPoolExecutor
 
-from PySide6.QtCore import QEvent, QObject, QSettings, Qt, QTimer
-from PySide6.QtGui import QFont, QFontDatabase, QPixmap
+from PySide6.QtCore import QEasingCurve, QEvent, QObject, QSettings, Qt, QTimer, QVariantAnimation
+from PySide6.QtGui import QFont, QFontDatabase, QPainter, QPixmap
 from PySide6.QtWidgets import QWidget
 
+from meisplayer.ui.theme.glass_engine import liquid_glass_engine
+from meisplayer.ui.theme.palette import is_light_color, live_theme_bus
 from ui.theme_manager import theme_manager
 
-THEME_DARK = dict(theme_manager.get_theme("tema1").colors)
+THEME_DARK = dict(theme_manager.current_theme.colors)
 
 _cover_download_executor = ThreadPoolExecutor(
     max_workers=4,
@@ -89,12 +91,169 @@ def _color_to_colorref(color):
     return int(rgb[4:6] + rgb[2:4] + rgb[0:2], 16)
 
 
-def apply_dark_theme(app, theme_id="tema1"):
+def build_app_stylesheet(colors: dict, font_family: str) -> str:
+    base_qss = f"""
+        QWidget {{
+            background-color: {colors["background"]};
+            color: {colors["foreground"]};
+            font-family: "{font_family}";
+            font-size: 9.5pt;
+        }}
+        QFrame#sidebar {{
+            background-color: {colors["sidebar"]};
+            border-right: 1px solid {colors["outline"]};
+        }}
+        QFrame#songPanel {{
+            background-color: {colors["song_panel"]};
+            border: 1px solid {colors["outline"]};
+            border-radius: 14px;
+        }}
+        QFrame#actionBar {{
+            background-color: {colors["action_bar"]};
+            border: 1px solid {colors["outline"]};
+            border-radius: 12px;
+        }}
+        QLineEdit, QComboBox {{
+            background-color: {colors["field"]};
+            color: {colors["foreground"]};
+            border: 1px solid {colors["input_border"]};
+            border-radius: 10px;
+            padding: 8px 14px;
+            selection-background-color: {colors["accent"]};
+            selection-color: {colors["accent_foreground"]};
+        }}
+        QLineEdit:focus, QComboBox:focus {{
+            border-color: {colors["accent"]};
+        }}
+        QComboBox::drop-down {{ border: 0; padding-right: 8px; }}
+        QComboBox QAbstractItemView {{
+            background-color: {colors["field"]};
+            color: {colors["foreground"]};
+            selection-background-color: {colors["hover"]};
+            border: 1px solid {colors["outline"]};
+            border-radius: 8px;
+            padding: 4px;
+        }}
+        QPushButton {{
+            background-color: {colors["button"]};
+            color: {colors["foreground"]};
+            border: 1px solid {colors["button_border"]};
+            border-radius: 10px;
+            padding: 8px 15px;
+            font-weight: 600;
+        }}
+        QPushButton:hover {{
+            background-color: {colors["hover"]};
+            border-color: {colors["outline"]};
+        }}
+        QPushButton:disabled {{ color: {colors["secondary"]}; }}
+        QPushButton#primaryButton {{
+            background-color: {colors["accent"]};
+            color: {colors["accent_foreground"]};
+            border: 1px solid {colors["accent"]};
+            border-radius: 10px;
+            font-weight: 700;
+        }}
+        QPushButton#primaryButton:hover {{
+            background-color: {colors["accent_hover"]};
+        }}
+        QToolButton#navButton {{
+            background-color: transparent;
+            color: {colors["secondary"]};
+            border: none;
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-size: 9.5pt;
+            font-weight: 600;
+            text-align: left;
+        }}
+        QToolButton#navButton:hover {{
+            background-color: {colors["hover"]};
+            color: {colors["foreground"]};
+        }}
+        QToolButton#navButton:checked {{
+            background-color: {colors["nav_selected"]};
+            color: {colors["nav_selected_foreground"]};
+            font-weight: 700;
+        }}
+        QListView {{
+            font-family: "{font_family}";
+            background-color: transparent;
+            border: none;
+            outline: 0;
+            padding: 2px 6px;
+        }}
+        QTableWidget {{
+            background-color: {colors["table_background"]};
+            alternate-background-color: {colors["table_alternate"]};
+            border: 1px solid {colors["outline"]};
+            border-radius: 12px;
+            gridline-color: {colors["table_grid"]};
+            selection-background-color: {colors["table_selection"]};
+        }}
+        QHeaderView::section {{
+            background-color: {colors["table_header"]};
+            color: {colors["secondary"]};
+            border: none;
+            border-bottom: 1px solid {colors["outline"]};
+            padding: 8px 10px;
+            font-size: 8.5pt;
+            font-weight: 700;
+        }}
+        QScrollBar:vertical {{
+            background: transparent;
+            width: 5px;
+            margin: 2px 0;
+        }}
+        QScrollBar::handle:vertical {{
+            background: rgba(255, 255, 255, 0.16);
+            min-height: 28px;
+            border-radius: 2px;
+        }}
+        QScrollBar::handle:vertical:hover {{
+            background: rgba(255, 255, 255, 0.30);
+        }}
+        QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
+        QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
+            height: 0;
+            background: transparent;
+        }}
+        QScrollBar:horizontal {{
+            background: transparent;
+            height: 5px;
+            margin: 0 2px;
+        }}
+        QScrollBar::handle:horizontal {{
+            background: rgba(255, 255, 255, 0.16);
+            min-width: 28px;
+            border-radius: 2px;
+        }}
+        QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal,
+        QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
+            width: 0;
+            background: transparent;
+        }}
+        QToolTip {{
+            background-color: {colors["field"]};
+            color: {colors["foreground"]};
+            border: 1px solid {colors["outline"]};
+            border-radius: 8px;
+            padding: 6px 10px;
+        }}
+    """
+    glass_qss = liquid_glass_engine.build_qss_overlay(colors, font_family)
+    return base_qss + "\n" + glass_qss
+
+
+def apply_dark_theme(app, theme_id=None):
+    """Aplica el tema, paleta y estilo Liquid Glass al instante."""
     global _fuente_interfaz_actual
-    theme = theme_manager.activate_theme(theme_id)
+    target_id = theme_id or theme_manager.current_theme_id
+    theme = theme_manager.activate_theme(target_id)
     THEME_DARK.clear()
     THEME_DARK.update(theme.colors)
-    if theme_id in ("tema1", "tema2"):
+
+    if theme.layout != "vinyl":
         font_family = (
             cargar_fuente_minecraft()
             if obtener_fuente_seleccionada() == FUENTE_MINECRAFT
@@ -103,122 +262,74 @@ def apply_dark_theme(app, theme_id="tema1"):
     else:
         font_family = "Segoe UI"
     _fuente_interfaz_actual = font_family
+
     app.setStyle("Fusion")
-    app.setStyleSheet(
-        f"""
-        QWidget {{
-            background-color: {THEME_DARK["background"]};
-            color: {THEME_DARK["foreground"]};
-            font-family: "{font_family}";
-            font-size: 10pt;
-        }}
-        QFrame#sidebar {{
-            background-color: {THEME_DARK["sidebar"]};
-            border-right: 1px solid {THEME_DARK["outline"]};
-        }}
-        QFrame#songPanel {{
-            background-color: {THEME_DARK["song_panel"]};
-            border: 1px solid {THEME_DARK["outline"]};
-            border-radius: 14px;
-        }}
-        QFrame#actionBar {{
-            background-color: {THEME_DARK["action_bar"]};
-            border: 1px solid {THEME_DARK["accent"]};
-            border-radius: 12px;
-        }}
-        QLineEdit, QComboBox {{
-            background-color: {THEME_DARK["field"]};
-            border: 1px solid {THEME_DARK["input_border"]};
-            border-radius: 10px;
-            padding: 9px 12px;
-            selection-background-color: {THEME_DARK["accent"]};
-        }}
-        QComboBox::drop-down {{ border: 0; padding-right: 7px; }}
-        QComboBox QAbstractItemView {{
-            background-color: {THEME_DARK["field"]};
-            selection-background-color: {THEME_DARK["button_active"]};
-            border: 1px solid {THEME_DARK["outline"]};
-        }}
-        QPushButton {{
-            background-color: {THEME_DARK["button"]};
-            border: 1px solid {THEME_DARK["button_border"]};
-            border-radius: 10px;
-            padding: 9px 13px;
-        }}
-        QPushButton:hover {{ background-color: {THEME_DARK["button_active"]}; }}
-        QPushButton:disabled {{ color: {THEME_DARK["secondary"]}; }}
-        QPushButton#primaryButton {{
-            background-color: {THEME_DARK["accent"]};
-            color: {THEME_DARK["accent_foreground"]};
-            border: 1px solid {THEME_DARK["accent"]};
-            font-weight: 700;
-        }}
-        QPushButton#primaryButton:hover {{
-            background-color: {THEME_DARK["accent_hover"]};
-        }}
-        QToolButton#navButton {{
-            background-color: transparent;
-            border: 1px solid transparent;
-            border-radius: 12px;
-            padding: 4px 2px;
-            font-size: 9pt;
-        }}
-        QToolButton#navButton:hover {{
-            background-color: {THEME_DARK["hover"]};
-            border-color: {THEME_DARK["input_border"]};
-        }}
-        QToolButton#navButton:checked {{
-            background-color: {THEME_DARK["nav_selected"]};
-            border-color: {THEME_DARK["accent"]};
-            color: {THEME_DARK["nav_selected_foreground"]};
-        }}
-        QListView {{
-            font-family: "{font_family}";
-            background-color: transparent;
-            border: none;
-            outline: 0;
-            padding: 3px 8px;
-        }}
-        QTableWidget {{
-            background-color: {THEME_DARK["table_background"]};
-            alternate-background-color: {THEME_DARK["table_alternate"]};
-            border: 1px solid {THEME_DARK["outline"]};
-            border-radius: 10px;
-            gridline-color: {THEME_DARK["table_grid"]};
-            selection-background-color: {THEME_DARK["table_selection"]};
-        }}
-        QHeaderView::section {{
-            background-color: {THEME_DARK["table_header"]};
-            color: {THEME_DARK["foreground"]};
-            border: none;
-            border-bottom: 1px solid {THEME_DARK["outline"]};
-            padding: 8px;
-            font-weight: 700;
-        }}
-        QScrollBar:vertical {{
-            background-color: {THEME_DARK["track"]};
-            width: 12px;
-            margin: 2px;
-            border-radius: 5px;
-        }}
-        QScrollBar::handle:vertical {{
-            background-color: {THEME_DARK["accent"]};
-            min-height: 28px;
-            border-radius: 5px;
-        }}
-        QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
-            height: 0;
-        }}
-        QToolTip {{
-            background-color: {THEME_DARK["field"]};
-            color: {THEME_DARK["foreground"]};
-            border: 1px solid {THEME_DARK["outline"]};
-        }}
-        """
-    )
+    app.setStyleSheet(build_app_stylesheet(THEME_DARK, font_family))
+
+    for top_win in app.topLevelWidgets():
+        if top_win.isWindow() and top_win.isVisible():
+            aplicar_barra_titulo_oscura(top_win)
+            liquid_glass_engine.apply_to_window(top_win, THEME_DARK)
+
+    live_theme_bus.theme_changed.emit(theme.theme_id)
+
+
+class _ThemeCrossfadeOverlay(QWidget):
+    """Superposición ligera de 1 fotograma para transicionar colores sin congelar Qt."""
+
+    def __init__(self, parent: QWidget, snapshot: QPixmap, duration_ms: int = 210) -> None:
+        super().__init__(parent)
+        self._snapshot = snapshot
+        self._opacity = 1.0
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+        self.setGeometry(parent.rect())
+        self.show()
+        self.raise_()
+
+        self._anim = QVariantAnimation(self)
+        self._anim.setDuration(max(80, int(duration_ms)))
+        self._anim.setStartValue(1.0)
+        self._anim.setEndValue(0.0)
+        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._anim.valueChanged.connect(self._on_step)
+        self._anim.finished.connect(self.deleteLater)
+        self._anim.start()
+
+    def _on_step(self, value) -> None:
+        self._opacity = float(value)
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        p = QPainter(self)
+        p.setOpacity(max(0.0, min(1.0, self._opacity)))
+        p.drawPixmap(0, 0, self._snapshot)
+        p.end()
+
+
+def animate_dark_theme(app, theme_id: str, duration_ms: int = 210) -> None:
+    """Aplica el tema nuevo una sola vez y realiza un crossfade fluido a 60 FPS."""
+    visible_wins = [
+        w for w in app.topLevelWidgets()
+        if w.isWindow() and w.isVisible() and w.width() > 100 and w.height() > 100
+    ]
+    snapshots = []
+    for win in visible_wins:
+        try:
+            snapshots.append((win, win.grab()))
+        except Exception:
+            pass
+
+    apply_dark_theme(app, theme_id)
+
+    for win, snap in snapshots:
+        if not snap.isNull():
+            overlay = _ThemeCrossfadeOverlay(win, snap, duration_ms=duration_ms)
+            win._mei_theme_crossfade = overlay
 
 
 def aplicar_barra_titulo_oscura(ventana):
+    """Adapta la barra de título nativa de Windows al tema activo."""
     if (
         sys.platform != "win32"
         or ventana.windowFlags() & Qt.WindowType.FramelessWindowHint
@@ -237,56 +348,41 @@ def aplicar_barra_titulo_oscura(ventana):
         set_window_attribute.restype = ctypes.c_long
         hwnd = ctypes.c_void_p(int(ventana.winId()))
 
-        dark_mode = ctypes.c_int(1)
-        dark_mode_result = None
+        use_dark = 0 if is_light_color(THEME_DARK["background"]) else 1
+        dark_mode = ctypes.c_int(use_dark)
         for attribute in (20, 19):
-            dark_mode_result = set_window_attribute(
+            result = set_window_attribute(
                 hwnd,
                 attribute,
                 ctypes.byref(dark_mode),
                 ctypes.sizeof(dark_mode),
             )
-            if dark_mode_result == 0:
+            if result == 0:
                 break
-        if dark_mode_result != 0:
-            print(
-                "No se pudo activar el modo oscuro de la barra de título: "
-                f"HRESULT 0x{dark_mode_result & 0xFFFFFFFF:08X}"
-            )
 
         caption_color = ctypes.c_uint(
             _color_to_colorref(THEME_DARK["background"])
         )
-        caption_result = set_window_attribute(
+        set_window_attribute(
             hwnd,
             35,
             ctypes.byref(caption_color),
             ctypes.sizeof(caption_color),
         )
-        if caption_result != 0:
-            print(
-                "Windows rechazó el color de la barra de título: "
-                f"HRESULT 0x{caption_result & 0xFFFFFFFF:08X}"
-            )
 
         text_color = ctypes.c_uint(
             _color_to_colorref(THEME_DARK["titlebar_foreground"])
         )
-        text_result = set_window_attribute(
+        set_window_attribute(
             hwnd,
             36,
             ctypes.byref(text_color),
             ctypes.sizeof(text_color),
         )
-        if text_result != 0:
-            print(
-                "Windows rechazó el color del texto de la barra de título: "
-                f"HRESULT 0x{text_result & 0xFFFFFFFF:08X}"
-            )
 
         dwmapi.DwmFlush()
     except (AttributeError, OSError) as error:
-        print(f"No se pudo aplicar la barra de título oscura: {error}")
+        print(f"No se pudo aplicar el color de la barra de título: {error}")
 
 
 class DarkTitleBarEventFilter(QObject):

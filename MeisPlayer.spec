@@ -36,6 +36,10 @@ if os.path.isdir('recursos/NO TOCAR'):
     datas.append(('recursos/NO TOCAR', 'recursos/NO TOCAR'))
 if os.path.isdir('recursos/Discord'):
     datas.append(('recursos/Discord', 'recursos/Discord'))
+if os.path.isfile('recursos/windows-platform-logo.png'):
+    datas.append(('recursos/windows-platform-logo.png', 'recursos'))
+if os.path.isdir('recursos/YouTube_Icon'):
+    datas.append(('recursos/YouTube_Icon', 'recursos/YouTube_Icon'))
 
 binaries = []
 hiddenimports = []
@@ -44,6 +48,7 @@ hiddenimports = []
 # Recopila todos los submódulos de Conf_idioma para que PyInstaller
 # empaquete idioma_manager, seleccion_idioma y los diccionarios esp/eng/prt/itl.
 hiddenimports += collect_submodules('Conf_idioma')
+hiddenimports += collect_submodules('meisplayer')
 # También los añadimos como datos por si acaso (por si el usuario edita los .py
 # después de compilar y quiere mantener la carpeta visible).
 datas.append(('Conf_idioma', 'Conf_idioma'))
