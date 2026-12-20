@@ -1,0 +1,4 @@
+.heart { align-self: flex-start; padding: var(--space-2); }
+.heart img { width: var(--space-6); image-rendering: pixelated; }
+.scare { position: fixed; inset: 0; z-index: var(--z-egg); background: var(--color-record); }
+.scare img { width: 100%; height: 100%; object-fit: cover; }

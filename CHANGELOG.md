@@ -1,0 +1,71 @@
+# Cambios
+
+## 6.0.0
+
+### Actualizador y últimos detalles
+- Actualización firmada desde GitHub Releases ("Acerca de"), con aviso al abrir.
+- La barra inferior empieza tras el menú lateral y es más baja.
+- La foto de perfil abre "Renovar sesión" y "Cerrar sesión"; portada en el panel de letra.
+- Karaoke sin barra de reproducción, buscador ni iconos (solo el perfil).
+- Aviso al cerrar la ventana: sigue en segundo plano, como en la versión 5.
+
+### Ajustes tras la prueba
+- Ventana flotante translúcida; volumen en barra vertical al pasar por el icono; en modo letra muestra solo la letra.
+- "Reproduciendo ahora" pasa a ser "Karaoke": portada grande y letra.
+- Vuelve el corazón de Configuración (easter egg de Foxy, a pantalla completa y al ritmo del audio).
+- Un solo tocadiscos en el selector; letra sin numeración.
+- Corregido: los temas Claro, Negro Noche, SweetCoffee, Blancos y Vinilo no se cargaban.
+
+### Fase 8: cierre
+- Se traen de la versión 5 el idioma, la carpeta, el formato y las claves de Spotify (cifradas), y se ofrece desinstalarla.
+- "Cerrar" del menú sale del todo. Aviso de licencias de terceros y `scripts/release.ps1`.
+
+### Fase 7: Windows y Discord
+- Teclas multimedia y panel de Windows, botones en la barra de tareas, bandeja, avisos, inicio con Windows.
+- Presencia "Escuchando" en Discord (desactivada de serie) y transparencia con intensidad.
+
+### Fase 6: letras y ventana flotante
+- Letra sincronizada (.lrc, incrustada o de LRCLIB), ajuste de sincronía con copia .bak, pantalla completa.
+- Ventana flotante siempre encima, que recuerda posición y tamaño.
+- El reproductor va arriba en Biblioteca y toma el color de la portada; portadas en alta resolución; foto de perfil de YouTube; el vinilo gira al sonar.
+
+### Fase 5: descargas
+- Enlaces y URI de Spotify (canción, álbum, lista), sin claves o con la API oficial; enlaces de YouTube (vídeo o lista).
+- La portada de cada canción se ve antes de descargar.
+- MP3 o M4A con título, artista, álbum, año y portada; letra incrustada y archivo .lrc opcionales.
+- Pausar, reanudar, parar tras la canción actual y continuar al reabrir; no se repiten archivos existentes.
+- Búsqueda web, historial con filtros (incluye el de la versión 5), reportes de fallos y actualización de yt-dlp.
+- Vinilo: un álbum completo o una lista con foto muestra una sola carátula, con animación al pasar a la pila; pestaña Listas en la hoja interior.
+
+### Fase 4: biblioteca
+- Añadir carpetas completas, con subcarpetas; canciones, álbumes, artistas y búsqueda.
+- Listas propias y Favoritos: crear, renombrar, portada, reordenar y exportar con portadas.
+- Importación automática de la biblioteca, las listas y la cola de la versión 5.
+- Apariencia Vinilo (Temas personalizados): el tocadiscos de v5 como ventana propia, con catálogo y sonido de aguja.
+- Elegir el perfil de YouTube y saludo con su nombre.
+- El audio remoto se prepara al pasar el ratón por una canción.
+- Temas: "Negro Noche" sustituye a Oscuro, AMOLED y Escala de negros; "Pink Tulip" y "SweetCoffee".
+
+### Fase 3: cuenta y Explorar
+- Inicio de sesión en ventana propia; alternativas: cookies del navegador, archivo cookies.txt o la sesión de la versión 5. Las cookies se guardan cifradas con DPAPI.
+- Explorar con el Inicio de tu cuenta; sin cuenta, "Escuchar de nuevo", mezclas y artistas a partir del historial local, más novedades, tendencias y estados de ánimo.
+- Álbumes, artistas, listas y estados de ánimo navegables; radio desde cualquier canción.
+- Listas de la cuenta importables, visibles en Biblioteca.
+- Historial de escucha desactivable y borrable.
+- Canciones con restricción de edad: se reintentan con la sesión.
+
+### Fase 2: reproductor, cola y proxy
+- Cola en Rust: reproducir ahora o a continuación, añadir, quitar, reordenar, saltar, vaciar, aleatorio sin repeticiones y repetir todo o una. Se restaura al reabrir.
+- Controles: reproducir y pausar, anterior (reinicia pasados 3 s), siguiente, salto, volumen y silencio; avance automático y siguiente pista adelantada.
+- Búsqueda real de canciones en YouTube Music, con duración antes de reproducir y menú contextual.
+- Archivos locales MP3, FLAC, WAV, OGG, Opus y M4A (ALAC, WMA y AIFF se convierten a FLAC).
+- Proxy local con Range, renovación de enlaces caducados, reintentos y caché LRU configurable de 100 MB a 2 GB.
+- Fuentes de respaldo: YouTube Music y YouTube, emparejadas por título y duración.
+- yt-dlp 2026.12.12 y Deno 2.9.9 incluidos como sidecars.
+
+### Fase 1: esqueleto, diseño y layout
+- Aplicación Tauri 2 con React y TypeScript estricto.
+- Temas: Rosa tulipán, claro, oscuro, AMOLED, Café dulce, escalas de blancos y negros y personalizado; se aplican en caliente. Fuente Segoe UI o Minecraft.
+- Barra lateral, barra superior, panel de cola y letra, barra de reproducción y vistas principales con datos de ejemplo y estados de carga, vacío y error.
+- Ajustes persistentes en SQLite, registro rotativo con redacción, instancia única, idioma en el primer arranque (ES, EN, PT, IT) y Acerca de.
+- FFmpeg 9.1 LGPL shared empaquetado como sidecar, con diagnóstico en Configuración.

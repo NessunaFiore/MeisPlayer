@@ -1,0 +1,7 @@
+[data-theme='light'] {
+  color-scheme: light;
+  --color-bg: #fbf6f9; --color-surface: #ffffff; --color-surface-raised: #f4e7ef; --color-sidebar: #f5e9f1;
+  --color-text: #2a1426; --color-text-muted: #6d5468; --color-accent: #b8226f; --color-accent-hover: #971a5a;
+  --color-on-accent: #ffffff; --color-border: #e8d5e1; --color-hover: #f2e1ec; --color-selected: #efd0e2;
+  --color-on-selected: #2a1426; --color-track: #e4cfdc; --color-danger: #c93b4b; --color-success: #2d7a4d;
+}

@@ -1,0 +1,14 @@
+.card { display: grid; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-lg); text-align: left; min-width: 0; }
+.card:hover { background: var(--color-surface-raised); }
+.art { position: relative; margin-bottom: var(--space-2); }
+.play {
+  position: absolute; right: var(--space-2); bottom: var(--space-2); display: grid; place-items: center;
+  width: var(--size-control-lg); height: var(--size-control-lg); border-radius: var(--radius-full);
+  background: var(--color-accent); color: var(--color-on-accent); box-shadow: var(--shadow-2);
+  opacity: 0; transform: translateY(var(--space-2));
+  transition: opacity var(--motion-base) var(--ease), transform var(--motion-base) var(--ease);
+}
+.card:hover .play, .card:focus-visible .play { opacity: 1; transform: none; }
+.title, .subtitle { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.title { font-weight: var(--weight-medium); }
+.subtitle { color: var(--color-text-muted); font-size: var(--text-sm); }

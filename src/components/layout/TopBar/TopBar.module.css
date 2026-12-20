@@ -1,0 +1,3 @@
+.bar { display: flex; align-items: center; gap: var(--space-2); height: var(--size-topbar); flex: none; padding: 0 var(--space-6); }
+.search { display: flex; align-items: center; gap: var(--space-2); flex: 1; max-width: 420px; margin-right: auto; color: var(--color-text-muted); }
+.input { flex: 1; }

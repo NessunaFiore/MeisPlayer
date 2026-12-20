@@ -1,0 +1,87 @@
+//! Una respuesta cualquiera de `browse` a secciones.
+
+use serde_json::Value;
+
+use super::items::{entry, ITEM_RENDERERS};
+use super::{collect, cover, text};
+use crate::model::{Entry, Page, Section, TrackRef};
+
+const SHELVES: [&str; 4] = [
+    "musicCarouselShelfRenderer",
+    "musicShelfRenderer",
+    "musicPlaylistShelfRenderer",
+    "gridRenderer",
+];
+
+const HEADERS: [&str; 4] = [
+    "musicResponsiveHeaderRenderer",
+    "musicDetailHeaderRenderer",
+    "musicImmersiveHeaderRenderer",
+    "musicVisualHeaderRenderer",
+];
+
+pub fn entries(node: &Value) -> Vec<Entry> {
+    let mut rows = Vec::new();
+    collect(node, &ITEM_RENDERERS, &mut rows);
+    rows.into_iter()
+        .filter_map(|(renderer, value)| entry(renderer, value))
+        .collect()
+}
+
+fn shelf_title(shelf: &Value) -> String {
+    let carousel = &shelf["header"]["musicCarouselShelfBasicHeaderRenderer"]["title"];
+    let grid = &shelf["header"]["gridHeaderRenderer"]["title"];
+    [carousel, grid, &shelf["title"]]
+        .into_iter()
+        .map(text)
+        .find(|title| !title.is_empty())
+        .unwrap_or_default()
+}
+
+pub fn page(response: &Value) -> Page {
+    let mut headers = Vec::new();
+    collect(response, &HEADERS, &mut headers);
+    let header = headers.first().map(|(_, value)| *value);
+    let mut shelves = Vec::new();
+    collect(response, &SHELVES, &mut shelves);
+    let mut page = Page {
+        title: header.map(|h| text(&h["title"])).filter(|t| !t.is_empty()),
+        subtitle: header
+            .map(|h| text(&h["straplineTextOne"]))
+            .filter(|t| !t.is_empty()),
+        cover_url: header.and_then(cover),
+        sections: shelves
+            .into_iter()
+            .map(|(_, shelf)| Section {
+                title: shelf_title(shelf),
+                title_key: None,
+                items: entries(shelf),
+            })
+            .filter(|section| !section.items.is_empty())
+            .collect(),
+    };
+    fill_from_header(&mut page);
+    page
+}
+
+/// Las filas de un álbum no repiten portada, artista ni nombre del disco.
+fn fill_from_header(page: &mut Page) {
+    let (Some(title), Some(artist)) = (page.title.clone(), page.subtitle.clone()) else {
+        return;
+    };
+    for item in page.sections.iter_mut().flat_map(|s| s.items.iter_mut()) {
+        let Entry::Track { track } = item else {
+            continue;
+        };
+        if matches!(track.source, TrackRef::Stream { .. }) && track.cover_url.is_none() {
+            track.cover_url.clone_from(&page.cover_url);
+            track.album.get_or_insert_with(|| title.clone());
+            if track.artists.is_empty() {
+                track.artists.push(artist.clone());
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

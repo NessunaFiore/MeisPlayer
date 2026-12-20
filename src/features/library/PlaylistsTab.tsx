@@ -1,0 +1,78 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Card } from '../../components/ui/Card/Card';
+import { CardGrid } from '../../components/ui/CardGrid/CardGrid';
+import { useReport } from '../../hooks/useReport';
+import { toneOf } from '../../hooks/tone';
+import { useT } from '../../i18n';
+import { playlists } from '../../services/ipc/explore';
+import { useSession } from '../../services/queries/session';
+import { useUi } from '../../stores/ui';
+import own from '../explore/explore.module.css';
+import styles from '../view.module.css';
+import { NameForm } from './NameForm';
+import { PlaylistDetail } from './PlaylistDetail';
+
+/** Listas guardadas y, con sesión, las de la cuenta para abrirlas e importarlas. */
+export function PlaylistsTab() {
+  const t = useT();
+  const report = useReport();
+  const client = useQueryClient();
+  const { open, navigate, group, showLibrary } = useUi();
+  const connected = useSession().data?.connected ?? false;
+  const saved = useQuery({ queryKey: ['playlists'], queryFn: playlists.list });
+  const account = useQuery({
+    queryKey: ['accountPlaylists'],
+    queryFn: playlists.account,
+    enabled: connected,
+    retry: 1,
+  });
+  const current = saved.data?.find((list) => String(list.id) === group);
+  if (current) return <PlaylistDetail list={current} onBack={() => showLibrary('playlists')} />;
+
+  const create = async (name: string) => {
+    await report(playlists.create(name));
+    await client.invalidateQueries({ queryKey: ['playlists'] });
+  };
+
+  return (
+    <div className={own.scroll}>
+      <NameForm label={t('playlists.create')} onSave={(name) => void create(name)} />
+      <section>
+        <h2 className={own.heading}>{t('playlists.saved')}</h2>
+        <CardGrid>
+          {saved.data?.map((list) => (
+            <Card
+              key={list.id}
+              title={list.favorites ? t('playlists.favorites') : list.name}
+              subtitle={t('playlists.count', { count: String(list.tracks) })}
+              tone={toneOf(list.name)}
+              src={list.coverUrl ?? undefined}
+              onClick={() => showLibrary('playlists', String(list.id))}
+            />
+          ))}
+        </CardGrid>
+      </section>
+      {connected && (
+        <section>
+          <h2 className={own.heading}>{t('playlists.account')}</h2>
+          {account.isError && <span className={styles.danger}>{t('error.network')}</span>}
+          <CardGrid>
+            {account.data?.map((collection) => (
+              <Card
+                key={collection.id}
+                title={collection.title}
+                subtitle={collection.subtitle}
+                tone={toneOf(collection.id)}
+                src={collection.coverUrl ?? undefined}
+                onClick={() => {
+                  navigate('explore');
+                  open(collection);
+                }}
+              />
+            ))}
+          </CardGrid>
+        </section>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,65 @@
+import { ListMusic, MicVocal, PictureInPicture2, Volume2, VolumeX, X } from 'lucide-react';
+import { CoverImage } from '../../components/ui/CoverImage/CoverImage';
+import { IconButton } from '../../components/ui/IconButton/IconButton';
+import { Marquee } from '../../components/ui/Marquee/Marquee';
+import { Slider } from '../../components/ui/Slider/Slider';
+import { toneOf } from '../../hooks/tone';
+import { useTint } from '../../hooks/useTint';
+import { useT } from '../../i18n';
+import { mini } from '../../services/ipc/mini';
+import { player, queue } from '../../services/ipc/player';
+import { usePlayer } from '../../stores/player';
+import { useUi } from '../../stores/ui';
+import { errorKey } from './errorKey';
+import styles from './PlayerBar.module.css';
+import { SeekBar } from './SeekBar';
+import { TransportControls } from './TransportControls';
+
+/** En Biblioteca va arriba, como en v5; en el resto de pestañas, abajo. */
+export function PlayerBar({ top = false }: { top?: boolean }) {
+  const t = useT();
+  const item = usePlayer((s) => s.player.item);
+  const error = usePlayer((s) => (s.player.status === 'error' ? s.player.error : null));
+  const volume = usePlayer((s) => (s.player.muted ? 0 : s.player.volume));
+  const muted = usePlayer((s) => s.player.muted);
+  const { panel, togglePanel, navigate } = useUi();
+  const silent = volume === 0;
+  const tint = useTint(item?.track.coverUrl, top ? 'top' : 'bar');
+  return (
+    <footer className={styles.bar} {...tint}>
+      <div className={styles.now}>
+        {item && (
+          <>
+            <button type="button" className={styles.open} aria-label={t('nav.lyrics')} onClick={() => navigate('lyrics')}>
+              <CoverImage key={item.itemId} src={item.track.coverUrl ?? undefined} tone={toneOf(item.track.id)} />
+            </button>
+            <span className={styles.text}>
+              <span className={styles.title}>
+                <Marquee text={item.track.title} />
+              </span>
+              {error ? (
+                <span className={styles.error} role="alert">{t(errorKey(error))}</span>
+              ) : (
+                <span className={styles.artist}>{item.track.artists.join(', ')}</span>
+              )}
+            </span>
+            <IconButton icon={X} label={t('queue.clear')} onClick={() => void queue.clear()} />
+          </>
+        )}
+      </div>
+      <div className={styles.center}>
+        <TransportControls />
+        <SeekBar />
+      </div>
+      <div className={styles.side}>
+        <IconButton icon={PictureInPicture2} label={t('mini.open')} onClick={() => void mini.open()} />
+        <IconButton icon={MicVocal} label={t('player.lyrics')} active={panel === 'lyrics'} onClick={() => togglePanel('lyrics')} />
+        <IconButton icon={ListMusic} label={t('player.queue')} active={panel === 'queue'} onClick={() => togglePanel('queue')} />
+        <IconButton icon={silent ? VolumeX : Volume2} label={t('player.volume')} onClick={() => void player.setMuted(!muted)} />
+        <div className={styles.volume}>
+          <Slider min={0} max={1} step={0.05} value={volume} label={t('player.volume')} onChange={(v) => void player.setVolume(v)} />
+        </div>
+      </div>
+    </footer>
+  );
+}

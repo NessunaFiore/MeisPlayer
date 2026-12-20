@@ -1,0 +1,7 @@
+/* Cuelga del borde inferior de la carátula y se despliega hacia abajo. */
+.insert { --insert-bg: var(--color-record-label); --insert-fg: var(--color-record); display: flex; flex-direction: column; gap: var(--space-2); width: 320px; height: 320px; padding: var(--space-3); border-radius: 0 0 var(--radius-sm) var(--radius-sm); color: var(--insert-fg); background: repeating-radial-gradient(circle at 62% 55%, transparent 0 17px, color-mix(in srgb, var(--insert-fg) 9%, transparent) 18px 20px), var(--insert-bg); box-shadow: var(--shadow-2); transform-origin: top center; animation: unfold 0.45s ease-out; transition: background-color 0.4s, color 0.4s; }
+.insert [role='tablist'] { flex-wrap: nowrap; justify-content: space-between; gap: 0; }
+.insert [role='tab'] { padding: var(--space-1); font-size: var(--text-xs); color: inherit; }
+.insert [role='tab'][aria-selected='true'] { background: color-mix(in srgb, var(--insert-fg) 20%, transparent); }
+.credits { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--text-xs); opacity: 0.75; }
+@keyframes unfold { from { transform: perspective(700px) rotateX(-90deg); opacity: 0; } }

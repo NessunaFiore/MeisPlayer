@@ -1,0 +1,21 @@
+/* Superficies teñidas con el color mayoritario de la portada. */
+:root { --color-on-tint: #ffffff; --color-tint-base: var(--color-bg); }
+[data-theme='light'], [data-theme='blancos'], [data-theme='custom'] { --color-tint-base: #1c1c20; }
+
+[data-tinted] {
+  --color-text: var(--color-on-tint);
+  --color-text-muted: color-mix(in srgb, var(--color-on-tint) 74%, transparent);
+  --color-hover: color-mix(in srgb, var(--color-on-tint) 14%, transparent);
+  --color-track: color-mix(in srgb, var(--color-on-tint) 28%, transparent);
+  color: var(--color-text);
+  transition: background-color var(--motion-base) var(--ease);
+}
+[data-tinted='bar'] {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 92%, var(--color-on-tint)) 0, var(--tint) 55%, var(--color-tint-base) 100%);
+}
+[data-tinted='top'] {
+  background: linear-gradient(180deg, var(--tint) 0, color-mix(in srgb, var(--tint) 80%, var(--color-tint-base)) 60%, var(--color-tint-base) 100%);
+}
+[data-tinted='panel'] {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 90%, var(--color-on-tint)) 0, color-mix(in srgb, var(--tint) 74%, var(--color-record)) 100%);
+}

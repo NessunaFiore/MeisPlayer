@@ -1,0 +1,5 @@
+[build]
+target-dir = "C:/dev/meisplayer-target"
+
+[env]
+TS_RS_EXPORT_DIR = { value = "src/types/generated", relative = true }

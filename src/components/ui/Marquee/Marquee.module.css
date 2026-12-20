@@ -1,0 +1,4 @@
+.outer { display: block; overflow: hidden; white-space: nowrap; }
+.inner, .moving { display: inline-block; }
+.moving { animation: slide 8s linear infinite alternate; }
+@keyframes slide { 0%, 20% { transform: translateX(0); } 80%, 100% { transform: translateX(var(--shift)); } }

@@ -1,0 +1,57 @@
+import type { MouseEvent } from 'react';
+import { Card } from '../../components/ui/Card/Card';
+import { toneOf } from '../../hooks/tone';
+import { warmOnHover } from '../../hooks/warm';
+import { useT } from '../../i18n';
+import { queue } from '../../services/ipc/player';
+import { useMenu } from '../../stores/menu';
+import { useUi } from '../../stores/ui';
+import type { Entry } from '../../types/generated/Entry';
+import type { Track } from '../../types/generated/Track';
+import { trackActions } from '../player/trackActions';
+
+/** Una canción suena con el resto de su sección; una colección se abre. */
+export function EntryCard({ entry, siblings }: { entry: Entry; siblings: Track[] }) {
+  const t = useT();
+  const openMenu = useMenu((s) => s.open);
+  const { open, navigate, setQuery } = useUi();
+
+  if (entry.type === 'track') {
+    const { track } = entry;
+    const menu = (event: MouseEvent) => {
+      event.preventDefault();
+      openMenu(event.clientX, event.clientY, trackActions(track, t));
+    };
+    return (
+      <Card
+        title={track.title}
+        subtitle={track.artists.join(', ')}
+        tone={toneOf(track.id)}
+        src={track.coverUrl ?? undefined}
+        onClick={() => void queue.replace(siblings, siblings.findIndex((s) => s.id === track.id))}
+        onContextMenu={menu}
+        {...warmOnHover(track)}
+      />
+    );
+  }
+
+  const { collection } = entry;
+  const choose = () => {
+    if (collection.kind === 'search') {
+      setQuery(collection.title);
+      navigate('search');
+    } else {
+      open(collection);
+    }
+  };
+  return (
+    <Card
+      title={collection.title}
+      subtitle={collection.subtitle}
+      tone={toneOf(collection.id)}
+      round={collection.kind === 'artist' || collection.kind === 'search'}
+      src={collection.coverUrl ?? undefined}
+      onClick={choose}
+    />
+  );
+}

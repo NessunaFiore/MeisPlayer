@@ -1,0 +1,6 @@
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.folders { display: flex; flex-direction: column; gap: var(--space-2); list-style: none; }
+.folders li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.properties { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
+.properties dt { color: var(--color-text-muted); }
+.properties dd { overflow-wrap: anywhere; }

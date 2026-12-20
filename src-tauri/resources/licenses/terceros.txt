@@ -1,0 +1,18 @@
+MeisPlayer 6.0.0 - componentes de terceros
+
+Programas incluidos (se ejecutan aparte):
+- FFmpeg y ffprobe, compilacion LGPL compartida. LGPL v2.1 o posterior.
+  Licencia en ffmpeg-LICENSE.txt. Codigo fuente: https://ffmpeg.org/download.html
+  y https://github.com/BtbN/FFmpeg-Builds
+- yt-dlp. The Unlicense. https://github.com/yt-dlp/yt-dlp
+- Deno. MIT. https://github.com/denoland/deno
+
+Bibliotecas enlazadas en la aplicacion:
+- Tauri y sus complementos. MIT o Apache 2.0. https://tauri.app
+- React, TanStack Query, Zustand. MIT.
+- Lucide (iconos). ISC. https://lucide.dev
+- SQLite (dominio publico) y rusqlite (MIT).
+- tokio, axum, reqwest, serde y el resto de crates de Rust: MIT o Apache 2.0.
+
+Fuentes:
+- Minecraft.ttf: licencia sin verificar (pendiente de confirmar o sustituir).

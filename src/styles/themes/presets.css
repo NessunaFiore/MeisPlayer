@@ -1,0 +1,13 @@
+[data-theme='cafe'] {
+  --color-bg: #472d23; --color-surface: #52352a; --color-surface-raised: #6b433b; --color-sidebar: #492c22;
+  --color-text: #f4cbbb; --color-text-muted: #d89591; --color-accent: #e19094; --color-accent-hover: #eeaeb1;
+  --color-on-accent: #4a2a22; --color-border: #765044; --color-hover: #754c40; --color-selected: #9d6161;
+  --color-on-selected: #fff4eb; --color-track: #5d392e; --color-danger: #ff9a94;
+}
+[data-theme='blancos'] {
+  color-scheme: light;
+  --color-bg: #f4f5f7; --color-surface: #ffffff; --color-surface-raised: #e9ecf2; --color-sidebar: #eaedf2;
+  --color-text: #18191d; --color-text-muted: #5b606b; --color-accent: #2e333d; --color-accent-hover: #434a57;
+  --color-on-accent: #ffffff; --color-border: #dfe3eb; --color-hover: #e6e8ee; --color-selected: #d7dce6;
+  --color-on-selected: #18191d; --color-track: #d8dce4; --color-danger: #c93b4b; --color-success: #2d7a4d;
+}

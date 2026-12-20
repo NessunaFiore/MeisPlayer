@@ -1,0 +1,34 @@
+@import './reset.css';
+@import './tokens/color.css';
+@import './tokens/typography.css';
+@import './tokens/space.css';
+@import './tokens/radius.css';
+@import './tokens/shadow.css';
+@import './tokens/motion.css';
+@import './tokens/z.css';
+@import './tint.css';
+@import './themes/presets.css';
+@import './themes/light.css';
+@import './themes/amoled.css';
+@import './themes/vinyl.css';
+
+/* Con cristal, solo una capa pinta el fondo de la ventana. */
+[data-glass] { background: transparent; }
+
+@font-face {
+  font-family: 'Minecraft';
+  src: url('../assets/fonts/Minecraft.ttf') format('truetype');
+  font-display: swap;
+}
+
+[data-font='minecraft'] {
+  --font-ui: 'Minecraft', var(--font-system);
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+}

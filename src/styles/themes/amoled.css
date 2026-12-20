@@ -1,0 +1,4 @@
+[data-theme='amoled'] {
+  --color-bg: #000000; --color-surface: #0a070a; --color-surface-raised: #150e14; --color-sidebar: #000000;
+  --color-border: #241a22; --color-hover: #170f16; --color-selected: #33122a; --color-track: #2a1d27;
+}

@@ -1,0 +1,2 @@
+.state { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-8); text-align: center; color: var(--color-text-muted); }
+.state h3 { color: var(--color-text); font-size: var(--text-lg); }

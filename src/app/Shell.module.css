@@ -1,0 +1,22 @@
+.shell {
+  display: grid; height: 100%;
+  grid-template-columns: var(--size-sidebar) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) var(--size-playerbar);
+  grid-template-areas: 'side work' 'side player';
+}
+.shell[data-player='top'] {
+  grid-template-rows: var(--size-playerbar) minmax(0, 1fr);
+  grid-template-areas: 'side player' 'side work';
+}
+.shell[data-player='none'] {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'side work';
+}
+.shell > :first-child { grid-area: side; }
+.shell > footer { grid-area: player; }
+.workspace { grid-area: work; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.content { position: relative; display: flex; flex: 1; min-height: 0; }
+.main { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding: var(--space-5) var(--space-6); }
+@media (max-width: 1100px) {
+  .shell { grid-template-columns: var(--size-sidebar-compact) minmax(0, 1fr); }
+}

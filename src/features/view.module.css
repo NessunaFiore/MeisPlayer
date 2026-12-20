@@ -1,0 +1,9 @@
+.view { display: flex; flex-direction: column; gap: var(--space-5); flex: 1; min-height: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.title { font-size: var(--text-2xl); font-weight: var(--weight-bold); }
+.notice { color: var(--color-text-muted); font-size: var(--text-xs); }
+.section { display: grid; gap: var(--space-3); justify-items: start; padding: var(--space-5); background: var(--color-surface); border-radius: var(--radius-lg); }
+.row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.muted { color: var(--color-text-muted); }
+.slider { display: flex; width: min(360px, 100%); }
+.danger { color: var(--color-danger); }

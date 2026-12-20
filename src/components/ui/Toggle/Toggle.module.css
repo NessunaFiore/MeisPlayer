@@ -1,0 +1,5 @@
+.toggle { display: inline-flex; align-items: center; gap: var(--space-3); }
+.track { width: 36px; height: 20px; padding: 2px; border-radius: var(--radius-full); background: var(--color-track); }
+.knob { display: block; width: 16px; height: 16px; border-radius: var(--radius-full); background: var(--color-text); transition: transform var(--motion-fast) var(--ease); }
+.toggle[aria-checked='true'] .track { background: var(--color-accent); }
+.toggle[aria-checked='true'] .knob { transform: translateX(16px); background: var(--color-on-accent); }

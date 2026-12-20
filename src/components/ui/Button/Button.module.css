@@ -1,0 +1,10 @@
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  height: var(--size-control); padding: 0 var(--space-4); border-radius: var(--radius-full);
+  font-weight: var(--weight-medium); transition: transform var(--motion-fast) var(--ease);
+}
+.button:active:not(:disabled) { transform: scale(0.97); }
+.primary { background: var(--color-accent); color: var(--color-on-accent); }
+.primary:hover { background: var(--color-accent-hover); }
+.secondary { background: var(--color-surface-raised); }
+.secondary:hover { background: var(--color-hover); }

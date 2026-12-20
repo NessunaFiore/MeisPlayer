@@ -1,0 +1,4 @@
+.view { display: flex; flex: 1; flex-direction: column; min-height: 0; border-radius: var(--radius-lg); background: var(--color-surface); }
+.hero { display: grid; flex: none; justify-items: center; gap: var(--space-1); padding-top: var(--space-4); text-align: center; }
+.hero p { color: var(--color-text-muted); }
+.cover { width: min(var(--size-cover-lg), 28vh); margin-bottom: var(--space-2); box-shadow: var(--shadow-3); }

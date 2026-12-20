@@ -1,0 +1,15 @@
+/* Sin caja ni borde: solo se ven las carátulas y lo que cuelga de ellas. */
+.catalog { display: flex; flex-direction: column; align-items: flex-start; width: 360px; height: 100%; padding: var(--space-5) var(--space-3) 0; }
+.caption { display: flex; flex-direction: column; max-width: 320px; margin-top: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); font-size: var(--text-xs); }
+.caption > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.caption small { color: var(--color-text-muted); }
+/* Lista numerada de la hoja; hereda los colores de la portada. */
+.scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.scroll ul { position: relative; }
+.scroll li { position: absolute; top: 0; left: 0; width: 100%; }
+.row { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-content: center; width: 100%; height: 100%; padding: 0 var(--space-1); border-radius: var(--radius-sm); text-align: left; font-weight: 700; }
+.row > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.number { grid-row: span 2; align-self: start; }
+.row small { font-weight: 400; opacity: 0.75; }
+.row:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.row[aria-current='true'] { background: color-mix(in srgb, currentColor 22%, transparent); }

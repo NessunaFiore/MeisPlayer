@@ -1,0 +1,13 @@
+.bar { --size-control: 30px; --size-control-lg: 36px; --space-2: 4px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr); align-items: center; gap: var(--space-4); padding: 0 var(--space-4); background: var(--color-surface); border-top: 1px solid var(--color-border); }
+.now { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.open { width: 48px; flex: none; }
+.text { display: grid; min-width: 0; }
+.title, .artist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.title { font-weight: var(--weight-medium); }
+.artist { color: var(--color-text-muted); font-size: var(--text-sm); }
+.center { display: grid; justify-items: center; }
+.side { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); }
+.volume { display: flex; width: 96px; }
+@media (max-width: 1100px) { .volume { width: 64px; } }
+.text { flex: 1; }
+.error { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--color-danger); font-size: var(--text-sm); }

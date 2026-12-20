@@ -1,0 +1,139 @@
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::time::Duration;
+
+use crate::cache::AudioCache;
+use crate::db::{legacy, Db};
+use crate::downloader::{Downloads, Tools};
+use crate::error::AppResult;
+use crate::events::EventSink;
+use crate::innertube::Client;
+use crate::library::Scanner;
+use crate::model::{Language, Settings};
+use crate::paths::DataDir;
+use crate::player::{Controller, PlayQueue, PlayerService};
+use crate::session::SessionManager;
+use crate::streaming::proxy::Media;
+use crate::streaming::Resolver;
+use crate::ytdlp::YtDlp;
+
+/// Estado compartido por los comandos.
+pub struct AppState {
+    pub db: Db,
+    pub cache: Arc<AudioCache>,
+    pub media: Arc<Media>,
+    pub player: Arc<PlayerService>,
+    pub innertube: Arc<Client>,
+    pub session: Arc<SessionManager>,
+    pub resolver: Arc<Resolver>,
+    pub scanner: Scanner,
+    pub downloads: Arc<Downloads>,
+    pub spotify: crate::spotify::Account,
+    pub lyrics: crate::lyrics::Store,
+    pub covers: PathBuf,
+    pub playlist_covers: PathBuf,
+}
+
+impl AppState {
+    pub async fn open(data: &DataDir, sink: Arc<dyn EventSink>) -> AppResult<Self> {
+        let db = Db::open(&data.database())?;
+        let covers = data.covers();
+        std::fs::create_dir_all(&covers)?;
+        // Antes de restaurar la cola: puede venir de la versión 5.
+        let (root, scratch) = (data.root(), data.session_temp().join("migration"));
+        let migrated = db.call(move |c| legacy::run(c, &root, &scratch)).await;
+        if let Err(error) = migrated {
+            tracing::warn!(
+                code = error.code(),
+                "no se pudieron importar los datos de v5"
+            );
+        }
+        let settings = db.call(crate::settings::load).await?;
+        let http = reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(10))
+            .read_timeout(Duration::from_secs(30))
+            .build()?;
+        let session = Arc::new(SessionManager::open(data, sink.clone()));
+        let innertube = Arc::new(Client::new(
+            http.clone(),
+            session.clone(),
+            language_code(settings.language),
+        ));
+        let ytdlp = Arc::new(YtDlp::new(data.tool_cache()));
+        let tools = Tools {
+            ytdlp: ytdlp.clone(),
+            innertube: innertube.clone(),
+            session: session.clone(),
+            http: http.clone(),
+            scratch: data.downloads_temp(),
+        };
+        let batch = db.call(crate::downloader::batch::load).await?;
+        let downloads = Arc::new(Downloads::new(tools, db.clone(), sink.clone(), batch));
+        let spotify = crate::spotify::Account::open(&data.spotify());
+        let resolver = Arc::new(Resolver::new(
+            ytdlp,
+            innertube.clone(),
+            session.clone(),
+            db.clone(),
+            settings.youtube_music_enabled,
+        ));
+        let cache = Arc::new(AudioCache::new(
+            db.clone(),
+            data.audio_cache(),
+            settings.cache_limit_mb,
+        )?);
+        let media = Media::start(cache.clone(), resolver.clone(), http).await?;
+
+        let mut controller = Controller::new(PlayQueue::new(fastrand::Rng::new()));
+        if let Some(saved) = db.call(crate::player::load).await? {
+            saved.apply(&mut controller);
+        }
+        let player = Arc::new(PlayerService::new(
+            controller,
+            media.clone(),
+            sink.clone(),
+            db.clone(),
+            settings.history_enabled,
+        ));
+        let scanner = Scanner::new(db.clone(), covers.clone(), sink);
+        Ok(Self {
+            downloads,
+            spotify,
+            lyrics: crate::lyrics::Store::new(data.lyrics()),
+            scanner,
+            playlist_covers: data.playlist_covers(),
+            covers,
+            db,
+            cache,
+            media,
+            player,
+            innertube,
+            session,
+            resolver,
+        })
+    }
+
+    /// Aplica en caliente los ajustes que afectan al audio.
+    pub async fn settings_changed(&self, settings: &Settings) -> AppResult<()> {
+        self.resolver
+            .music_enabled
+            .store(settings.youtube_music_enabled, Ordering::Relaxed);
+        self.player
+            .history_enabled
+            .store(settings.history_enabled, Ordering::Relaxed);
+        self.innertube
+            .set_language(language_code(settings.language));
+        self.cache.set_limit(settings.cache_limit_mb);
+        self.cache.trim(self.media.pinned()).await
+    }
+}
+
+fn language_code(language: Option<Language>) -> &'static str {
+    match language {
+        Some(Language::En) => "en",
+        Some(Language::Pt) => "pt",
+        Some(Language::It) => "it",
+        _ => "es",
+    }
+}

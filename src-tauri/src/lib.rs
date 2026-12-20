@@ -1,0 +1,25 @@
+mod app;
+mod cache;
+mod commands;
+mod db;
+mod downloader;
+mod error;
+mod events;
+mod ffmpeg;
+mod history;
+mod innertube;
+mod integrations;
+mod library;
+mod logging;
+mod lyrics;
+mod model;
+mod paths;
+mod player;
+mod process;
+mod session;
+mod settings;
+mod spotify;
+mod streaming;
+mod ytdlp;
+
+pub use app::run;

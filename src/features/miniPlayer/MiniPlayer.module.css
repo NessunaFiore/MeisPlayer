@@ -1,0 +1,15 @@
+/* Translúcida como en v5: se adivina lo que hay detrás. */
+.mini, .mini[data-tinted] { display: flex; flex-direction: column; gap: var(--space-1); height: 100%; overflow: hidden; padding: var(--space-1) var(--space-3) var(--space-2); border: 1px solid color-mix(in srgb, var(--color-text) 18%, transparent); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--tint, var(--color-surface)) 86%, transparent); }
+.bar { display: flex; align-items: center; }
+.space { flex: 1; align-self: stretch; }
+.now { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.cover { width: 52px; flex: none; }
+.text { display: grid; min-width: 0; }
+.title { font-weight: var(--weight-bold); }
+.artist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--text-xs); color: var(--color-text-muted); }
+.lyrics, .lyrics li { list-style: none; padding-inline: 0; }
+.lyrics { display: flex; flex: 1; flex-direction: column; justify-content: center; min-height: 0; overflow: hidden; text-align: center; font-size: var(--text-md); line-height: 1.6; }
+.lyrics li { flex: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: 0.55; }
+.lyrics li[aria-current='true'] { opacity: 1; font-weight: var(--weight-bold); }
+.noLyrics { display: flex; flex: 1; align-items: center; justify-content: center; text-align: center; font-size: var(--text-xs); color: var(--color-text-muted); }
+.controls { position: relative; display: flex; justify-content: center; margin-top: auto; }

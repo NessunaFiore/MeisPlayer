@@ -1,0 +1,12 @@
+/* Paleta del vinilo de v5. Se importa al final para ganar al tema elegido. */
+[data-skin='vinyl'] {
+  color-scheme: dark;
+  --color-bg: #181918; --color-surface: #202220; --color-surface-raised: #30322f;
+  --color-text: #f1efe8; --color-text-muted: #c0beb6;
+  --color-accent: #d2c38f; --color-accent-hover: #e4d6a6; --color-on-accent: #24231d;
+  --color-border: #666a63; --color-hover: #333532; --color-selected: #494a40;
+  --color-on-selected: #ffffff; --color-track: #343733;
+}
+/* La ventana es transparente: solo se ven el tocadiscos y el catálogo. */
+[data-frameless],
+[data-frameless] body { background: transparent; }

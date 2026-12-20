@@ -1,38 +1,23 @@
-.venv/
-venv/
-env/
-
-**/__pycache__/
-__pycache__/
-*.py[cod]
-*$py.class
-
-.cache/
-.covers_cache/
-.pytest_cache/
-.mypy_cache/
-.DS_Store
-
-build/
+# Dependencias y compilación
+node_modules/
 dist/
-Output/
+src-tauri/binaries/
+src-tauri/gen/
+src-tauri/target/
+/release/
 
-config.json
-error_debug.txt
-ultima_busqueda.json
-cache/
-historial.json
+# Notas de trabajo y asistentes (no forman parte del código)
+AGENT.md
+PLAN.md
+CONTEXTO.md
+CLAUDE.md
+.claude/
 
-instalador.iss
+# Secretos
+*.key
+*.key.pub
+.env*
+/config.json
 
-# Archivos temporales, auditoria, tests y repositorio de referencia
-build_log.txt
-*.log
-*.tmp
-*.bak
-*.swp
-docs/
-test/
-riff-main/
-Aideo-Music-Player-*/
-recursos/NO TOCAR/google_oauth.json
+# Basura de macOS
+.DS_Store

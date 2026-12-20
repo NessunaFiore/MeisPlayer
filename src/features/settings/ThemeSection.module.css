@@ -1,0 +1,3 @@
+.swatch { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-bg); color: var(--color-text); border: 1px solid var(--color-border); }
+.swatch[aria-checked='true'] { border-color: var(--color-accent); }
+.dot { display: grid; place-items: center; width: var(--space-5); height: var(--space-5); border-radius: var(--radius-full); background: var(--color-accent); color: var(--color-on-accent); }

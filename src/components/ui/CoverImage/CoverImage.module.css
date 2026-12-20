@@ -1,0 +1,10 @@
+.cover {
+  display: grid; place-items: center; flex: none; overflow: hidden; aspect-ratio: 1;
+  border-radius: var(--radius-md); background: var(--color-art-1); color: var(--color-on-selected);
+}
+.cover[data-tone='2'] { background: var(--color-art-2); }
+.cover[data-tone='3'] { background: var(--color-art-3); }
+.cover[data-tone='4'] { background: var(--color-art-4); }
+.cover img { width: 100%; height: 100%; object-fit: cover; }
+.cover svg { width: 40%; height: 40%; opacity: 0.6; }
+.round { border-radius: var(--radius-full); }

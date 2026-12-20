@@ -1,0 +1,32 @@
+/* Valores base: tema Rosa tulipán. Los temas redefinen estas variables.
+   Los oscuros parten de esta base también en las muestras de Configuración. */
+:root,
+[data-theme='rosa'],
+[data-theme='amoled'] {
+  color-scheme: dark;
+  --color-bg: #120913;
+  --color-surface: #1b0d1d;
+  --color-surface-raised: #2a1027;
+  --color-sidebar: #1b0b1c;
+  --color-text: #f8eaf4;
+  --color-text-muted: #bda9bb;
+  --color-accent: #f044a8;
+  --color-accent-hover: #ff68bc;
+  --color-on-accent: #21091b;
+  --color-border: #3b1a34;
+  --color-hover: #35172f;
+  --color-selected: #571445;
+  --color-on-selected: #ffffff;
+  --color-track: #4a1c40;
+  --color-danger: #f06483;
+  --color-success: #4caf78;
+  --color-overlay: rgba(0, 0, 0, 0.6);
+  --color-art-1: #7a2f63;
+  --color-art-2: #3f2d6e;
+  --color-art-3: #1f5563;
+  --color-art-4: #6e3a2a;
+  --color-record: #0c0c0e;
+  --color-record-label: #f2f2f2;
+  --color-record-info: rgba(18, 19, 19, 0.82);
+  --color-record-text: #ffffff;
+}

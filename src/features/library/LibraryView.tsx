@@ -1,0 +1,64 @@
+import { FileAudio } from 'lucide-react';
+import { useState } from 'react';
+import { Button } from '../../components/ui/Button/Button';
+import { Input } from '../../components/ui/Input/Input';
+import { QueryView } from '../../components/ui/StateView/QueryView';
+import { Tabs } from '../../components/ui/Tabs/Tabs';
+import { useT } from '../../i18n';
+import { pickAudioFiles } from '../../services/ipc/files';
+import { queue } from '../../services/ipc/player';
+import { useSongs } from '../../services/queries/library';
+import { useToasts } from '../../stores/toast';
+import { useUi } from '../../stores/ui';
+import styles from '../view.module.css';
+import { ViewHeader } from '../ViewHeader';
+import { Folders } from './Folders';
+import { filterTracks } from './groups';
+import { GroupsTab } from './GroupsTab';
+import own from './library.module.css';
+import { PlaylistsTab } from './PlaylistsTab';
+import { SongList } from './SongList';
+
+export function LibraryView() {
+  const t = useT();
+  const { libraryTab: tab, showLibrary } = useUi();
+  const push = useToasts((s) => s.push);
+  const [search, setSearch] = useState('');
+  const songs = useSongs();
+  const openFiles = async () => {
+    const paths = await pickAudioFiles();
+    if (paths.length) await queue.openFiles(paths).catch(() => push('error', 'toast.openFailed'));
+  };
+  const tabs = (['songs', 'albums', 'artists', 'playlists'] as const).map((id) => ({ id, label: t(`library.${id}`) }));
+  return (
+    <div className={styles.view}>
+      <ViewHeader title="nav.library" />
+      <Folders />
+      <div className={styles.head}>
+        <Tabs value={tab} tabs={tabs} onChange={(id) => showLibrary(id)} />
+        <div className={own.toolbar}>
+          {tab !== 'playlists' && (
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('library.search')} aria-label={t('library.search')} />
+          )}
+          <Button onClick={() => void openFiles()}>
+            <FileAudio size={16} aria-hidden />
+            {t('library.openFiles')}
+          </Button>
+        </div>
+      </div>
+      {tab === 'playlists' ? (
+        <PlaylistsTab />
+      ) : (
+        <QueryView query={songs} shape={tab === 'songs' ? 'row' : 'card'}>
+          {(all) =>
+            tab === 'songs' ? (
+              <SongList tracks={filterTracks(all, search)} />
+            ) : (
+              <GroupsTab kind={tab} songs={filterTracks(all, search)} />
+            )
+          }
+        </QueryView>
+      )}
+    </div>
+  );
+}

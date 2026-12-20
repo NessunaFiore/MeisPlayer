@@ -1,0 +1,137 @@
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Language {
+    Es,
+    En,
+    Pt,
+    It,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum ThemeId {
+    Rosa,
+    Light,
+    /// "Negro Noche". Absorbe los antiguos "oscuro" y "escala de negros".
+    #[serde(alias = "dark", alias = "negros")]
+    Amoled,
+    Cafe,
+    Blancos,
+    Custom,
+}
+
+/// Apariencia completa de la app. Cambiarla exige reabrir la ventana.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Skin {
+    Standard,
+    Vinyl,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum FontChoice {
+    System,
+    Minecraft,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Settings {
+    /// `None` hasta que se elige en el primer arranque.
+    pub language: Option<Language>,
+    pub theme: ThemeId,
+    pub skin: Skin,
+    pub custom_primary: String,
+    pub custom_secondary: String,
+    pub font: FontChoice,
+    /// Límite de la caché de audio en MB (tope 2048).
+    pub cache_limit_mb: u32,
+    pub youtube_music_enabled: bool,
+    /// Guardar lo escuchado para las recomendaciones locales.
+    pub history_enabled: bool,
+    /// Buscar en internet las letras que no estén en el equipo.
+    pub lyrics_online: bool,
+    /// Cerrar la ventana la deja junto al reloj.
+    pub close_to_tray: bool,
+    pub notifications: bool,
+    pub discord: bool,
+    pub discord_hide_title: bool,
+    pub discord_lyrics: bool,
+    /// Transparencia de la ventana, de 0 (opaca) a 100.
+    pub glass: u8,
+    /// Buscar una versión nueva al abrir.
+    pub auto_update_check: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            language: None,
+            theme: ThemeId::Rosa,
+            skin: Skin::Standard,
+            custom_primary: "#F044A8".to_owned(),
+            custom_secondary: "#16111B".to_owned(),
+            font: FontChoice::System,
+            cache_limit_mb: crate::cache::DEFAULT_LIMIT_MB,
+            youtube_music_enabled: true,
+            history_enabled: true,
+            lyrics_online: false,
+            close_to_tray: true,
+            notifications: true,
+            discord: false,
+            discord_hide_title: false,
+            discord_lyrics: false,
+            glass: 0,
+            auto_update_check: true,
+        }
+    }
+}
+
+#[derive(Debug, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SettingsPatch {
+    #[ts(optional)]
+    pub language: Option<Language>,
+    #[ts(optional)]
+    pub theme: Option<ThemeId>,
+    #[ts(optional)]
+    pub skin: Option<Skin>,
+    #[ts(optional)]
+    pub custom_primary: Option<String>,
+    #[ts(optional)]
+    pub custom_secondary: Option<String>,
+    #[ts(optional)]
+    pub font: Option<FontChoice>,
+    #[ts(optional)]
+    pub cache_limit_mb: Option<u32>,
+    #[ts(optional)]
+    pub youtube_music_enabled: Option<bool>,
+    #[ts(optional)]
+    pub history_enabled: Option<bool>,
+    #[ts(optional)]
+    pub lyrics_online: Option<bool>,
+    #[ts(optional)]
+    pub close_to_tray: Option<bool>,
+    #[ts(optional)]
+    pub notifications: Option<bool>,
+    #[ts(optional)]
+    pub discord: Option<bool>,
+    #[ts(optional)]
+    pub discord_hide_title: Option<bool>,
+    #[ts(optional)]
+    pub discord_lyrics: Option<bool>,
+    #[ts(optional)]
+    pub glass: Option<u8>,
+    #[ts(optional)]
+    pub auto_update_check: Option<bool>,
+}
