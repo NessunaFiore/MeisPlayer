@@ -7,7 +7,6 @@ import { useReport } from '../../hooks/useReport';
 import { useT } from '../../i18n';
 import { library } from '../../services/ipc/library';
 import { useScanProgress } from '../../services/queries/library';
-import styles from '../view.module.css';
 import own from './library.module.css';
 
 /** Carpetas vigiladas: añadir una carga todas sus canciones, subcarpetas incluidas. */
@@ -39,12 +38,13 @@ export function Folders() {
             {t('library.folders', { count: String(folders.data.length) })}
           </Button>
         )}
-        {progress && (
-          <span className={styles.muted} role="status">
-            {t('library.scanning', { done: String(progress.scanned), total: String(progress.total) })}
-          </span>
-        )}
       </div>
+      {progress && progress.total > 0 && (
+        <div className={own.scan} role="status">
+          <span>{t('library.scanning', { done: String(progress.scanned), total: String(progress.total) })}</span>
+          <progress value={progress.scanned} max={progress.total} />
+        </div>
+      )}
       {managing && (
         <ul className={own.folders}>
           {folders.data?.map((path) => (

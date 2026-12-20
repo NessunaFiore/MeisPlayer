@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { ViewId } from '../app/navigation';
+import type { Sort } from '../features/library/sort';
 import type { Collection } from '../types/generated/Collection';
 
 export type Preview = 'data' | 'loading' | 'empty' | 'error';
@@ -12,6 +13,8 @@ type UiState = {
   /** Álbum o artista abierto en la biblioteca. */
   group: string | null;
   showLibrary: (tab: LibraryTab, group?: string | null) => void;
+  sort: Sort;
+  setSort: (sort: Sort) => void;
   view: ViewId;
   panel: PanelTab | null;
   query: string;
@@ -31,6 +34,8 @@ export const useUi = create<UiState>((set) => ({
   libraryTab: 'songs',
   group: null,
   showLibrary: (libraryTab, group = null) => set({ view: 'library', opened: [], libraryTab, group }),
+  sort: 'titleAsc',
+  setSort: (sort) => set({ sort }),
   view: 'explore',
   panel: null,
   query: '',

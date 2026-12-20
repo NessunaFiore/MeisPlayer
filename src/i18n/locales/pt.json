@@ -162,7 +162,7 @@
   "library.rescan": "Procurar alterações",
   "library.folders": "Pastas ({count})",
   "library.removeFolder": "Remover pasta",
-  "library.scanning": "Lendo músicas: {done} de {total}",
+  "library.scanning": "Adicionando {total} arquivos de áudio ({done} de {total})",
   "library.search": "Buscar na biblioteca",
   "playlists.favorites": "Favoritas",
   "playlists.none": "Não há listas",
@@ -272,5 +272,18 @@
   "update.downloading": "Baixando: {percent}%",
   "update.failed": "Não foi possível verificar. Tente mais tarde.",
   "update.auto": "Procurar ao abrir o app",
-  "update.notice": "Há uma nova versão. Instale em \"Sobre\"."
+  "update.notice": "Há uma nova versão. Instale em \"Sobre\".",
+  "library.count": "{count} músicas salvas",
+  "library.playAll": "Reproduzir",
+  "library.shuffleAll": "Reproduzir tudo",
+  "library.sort": "Ordenar por",
+  "library.sort.titleAsc": "Nome A-Z",
+  "library.sort.titleDesc": "Nome Z-A",
+  "library.sort.artist": "Artista",
+  "library.sort.album": "Álbum",
+  "library.sort.longest": "Maior duração",
+  "library.sort.shortest": "Menor duração",
+  "settings.toolHint": "Atualize se algo do YouTube parar de tocar ou baixar.",
+  "library.unreadable": "{count} arquivos de áudio não puderam ser lidos",
+  "library.shuffle": "Aleatório"
 }

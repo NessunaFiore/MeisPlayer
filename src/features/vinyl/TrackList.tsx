@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { EmptyState } from '../../components/ui/StateView/StateView';
 import styles from './catalog.module.css';
 
@@ -17,7 +17,7 @@ export function TrackList({ rows, current }: { rows: Row[]; current: number }) {
   if (rows.length === 0) return <EmptyState />;
   return (
     <div ref={box} className={styles.scroll}>
-      <ul style={{ height: virtual.getTotalSize() }}>
+      <ul style={{ height: virtual.getTotalSize(), '--number-width': `${String(rows.length).length + 1.5}ch` } as CSSProperties}>
         {virtual.getVirtualItems().map((item) => {
           const row = rows[item.index];
           if (!row) return null;

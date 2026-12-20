@@ -21,6 +21,8 @@ use crate::ytdlp::YtDlp;
 /// Estado compartido por los comandos.
 pub struct AppState {
     pub db: Db,
+    /// Cliente HTTP del actualizador.
+    pub updates: reqwest::Client,
     pub cache: Arc<AudioCache>,
     pub media: Arc<Media>,
     pub player: Arc<PlayerService>,
@@ -54,6 +56,7 @@ impl AppState {
             .connect_timeout(Duration::from_secs(10))
             .read_timeout(Duration::from_secs(30))
             .build()?;
+        let updates = http.clone();
         let session = Arc::new(SessionManager::open(data, sink.clone()));
         let innertube = Arc::new(Client::new(
             http.clone(),
@@ -98,6 +101,7 @@ impl AppState {
         ));
         let scanner = Scanner::new(db.clone(), covers.clone(), sink);
         Ok(Self {
+            updates,
             downloads,
             spotify,
             lyrics: crate::lyrics::Store::new(data.lyrics()),

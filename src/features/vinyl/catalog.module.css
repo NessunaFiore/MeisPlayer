@@ -7,7 +7,7 @@
 .scroll { flex: 1; min-height: 0; overflow-y: auto; }
 .scroll ul { position: relative; }
 .scroll li { position: absolute; top: 0; left: 0; width: 100%; }
-.row { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-content: center; width: 100%; height: 100%; padding: 0 var(--space-1); border-radius: var(--radius-sm); text-align: left; font-weight: 700; }
+.row { display: grid; grid-template-columns: var(--number-width, 34px) minmax(0, 1fr); align-content: center; width: 100%; height: 100%; padding: 0 var(--space-1); border-radius: var(--radius-sm); text-align: left; font-weight: 700; }
 .row > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .number { grid-row: span 2; align-self: start; }
 .row small { font-weight: 400; opacity: 0.75; }

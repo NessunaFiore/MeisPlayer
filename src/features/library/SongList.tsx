@@ -7,10 +7,10 @@ import { usePlayer } from '../../stores/player';
 import type { Track } from '../../types/generated/Track';
 import { trackActions } from '../player/trackActions';
 
-type Props = { tracks: Track[]; extra?: (track: Track, index: number) => MenuEntry[] };
+type Props = { tracks: Track[]; extra?: (track: Track, index: number) => MenuEntry[]; numbered?: boolean };
 
 /** Tabla virtualizada: reproducir toca la lista entera desde la canción elegida. */
-export function SongList({ tracks, extra }: Props) {
+export function SongList({ tracks, extra, numbered }: Props) {
   const t = useT();
   const openMenu = useMenu((s) => s.open);
   const activeId = usePlayer((s) => s.player.item?.track.id);
@@ -20,6 +20,6 @@ export function SongList({ tracks, extra }: Props) {
     openMenu(event.clientX, event.clientY, [...trackActions(track, t), ...(extra?.(track, index) ?? [])]);
   };
   return (
-    <TrackTable rows={tracks} activeId={activeId} onPlay={(_, index) => void queue.replace(tracks, index)} onMenu={menu} />
+    <TrackTable numbered={numbered} rows={tracks} activeId={activeId} onPlay={(_, index) => void queue.replace(tracks, index)} onMenu={menu} />
   );
 }

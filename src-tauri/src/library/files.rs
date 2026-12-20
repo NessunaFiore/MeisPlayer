@@ -4,8 +4,10 @@ use std::path::Path;
 
 use crate::model::{Track, TrackRef};
 
-const AUDIO: [&str; 10] = [
-    "mp3", "flac", "wav", "ogg", "opus", "m4a", "aac", "mp4", "wma", "aiff",
+/// Lo que el motor no reproduce se convierte al vuelo (ver `streaming::proxy::local`).
+const AUDIO: [&str; 26] = [
+    "mp3", "flac", "wav", "ogg", "oga", "opus", "m4a", "m4b", "aac", "mp4", "webm", "mka", "wma",
+    "aif", "aiff", "alac", "caf", "ape", "wv", "tta", "mpc", "mp2", "ac3", "amr", "dsf", "dff",
 ];
 
 pub fn is_audio(path: &Path) -> bool {

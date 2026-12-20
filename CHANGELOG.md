@@ -1,5 +1,15 @@
 # Cambios
 
+## 6.1.0
+- Biblioteca: número de canciones, filas numeradas, orden y botones de reproducir y aleatorio.
+- Barra de progreso al añadir carpetas y botón de reproducción animado mientras carga.
+- Vinilo: la hoja de la cola se guarda con animación y la numeración ya no se corta.
+- Configuración: actualizar MeisPlayer y yt-dlp.
+- Con una carpeta añadida dentro de otra, ya no se releen todas las canciones en cada revisión.
+- Sin apartado "Buscar": el buscador de arriba está solo en Explorar y busca en streaming.
+- Carpetas: más formatos (m4b, oga, webm, mka, ape, wv, alac y otros), una portada dañada ya no descarta la canción y se avisa de los archivos ilegibles.
+- El actualizador solo necesita el .exe en la publicación (sin `latest.json` ni firma).
+
 ## 6.0.0
 
 ### Actualizador y últimos detalles

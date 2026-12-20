@@ -22,7 +22,7 @@ export function Shell() {
   return (
     <div className={styles.shell} data-player={karaoke ? 'none' : top ? 'top' : 'bottom'}>
       <Sidebar />
-      <div className={styles.workspace}>
+      <div className={styles.workspace} data-panel={panel ?? undefined}>
         <TopBar minimal={karaoke} />
         <div className={styles.content}>
           <main className={styles.main}>

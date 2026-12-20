@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useRef, type MouseEvent } from 'react';
+import { useRef, type CSSProperties, type MouseEvent } from 'react';
 import { formatTime } from '../../../hooks/format';
 import { toneOf } from '../../../hooks/tone';
 import { warmOnHover } from '../../../hooks/warm';
@@ -15,10 +15,11 @@ type Props = {
   activeId?: string;
   onPlay: (row: Track, index: number) => void;
   onMenu?: (event: MouseEvent, row: Track) => void;
+  numbered?: boolean;
 };
 
 /** Lista virtualizada: solo existen en el DOM las filas visibles. */
-export function TrackTable({ rows, activeId, onPlay, onMenu }: Props) {
+export function TrackTable({ rows, activeId, onPlay, onMenu, numbered }: Props) {
   const t = useT();
   const scroller = useRef<HTMLDivElement>(null);
   const virtual = useVirtualizer({
@@ -29,8 +30,9 @@ export function TrackTable({ rows, activeId, onPlay, onMenu }: Props) {
   });
 
   return (
-    <div className={styles.table}>
+    <div className={`${styles.table} ${numbered ? styles.numbered : ''}`} style={{ '--number-width': `${String(rows.length).length + 0.5}ch` } as CSSProperties}>
       <div className={`${styles.row} ${styles.head}`}>
+        {numbered && <span>#</span>}
         <span />
         <span>{t('table.title')}</span>
         <span>{t('table.artist')}</span>
@@ -54,6 +56,7 @@ export function TrackTable({ rows, activeId, onPlay, onMenu }: Props) {
                 onContextMenu={(e) => onMenu?.(e, row)}
                 {...warmOnHover(row)}
               >
+                {numbered && <span className={styles.number}>{item.index + 1}</span>}
                 <CoverImage src={row.coverUrl ?? undefined} tone={toneOf(row.id)} className={styles.cover} />
                 <span>{row.title}</span>
                 <span>{row.artists.join(', ')}</span>

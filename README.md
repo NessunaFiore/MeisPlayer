@@ -47,7 +47,7 @@ Open source Windows app that combines a music player for your local library, You
 - **Lyrics and Karaoke:** synced LRC and embedded lyrics, optional LRCLIB search, offset adjustment.
 - **Look:** several themes, a turntable "vinyl" mode, translucent floating mini player, player tinted with the cover colour.
 - **Windows:** tray icon, taskbar buttons, media keys, notifications, Discord Rich Presence.
-- **Signed updates** from GitHub Releases.
+- **Updates** from GitHub Releases, inside the app.
 - **Languages:** Spanish, English, Portuguese and Italian.
 
 ### Install
@@ -62,7 +62,7 @@ powershell -ExecutionPolicy Bypass -File scripts/fetch-binaries.ps1
 npm run tauri dev
 ```
 
-Run all checks with `npm run check`. A full installer build (`scripts/release.ps1`) needs the maintainer's private signing key; forks must generate their own with `npm run tauri signer generate` and replace the public key in `src-tauri/tauri.conf.json`. Without signing: `npm run tauri build -- --config "{\"bundle\":{\"createUpdaterArtifacts\":false}}"`.
+Run all checks with `npm run check` and build the installer with `scripts/release.ps1`. Forks should change the repository address in `src-tauri/src/update.rs`.
 
 ## Español
 
@@ -77,7 +77,7 @@ Aplicación de código abierto para Windows que une un reproductor de tu bibliot
 - **Letra y Karaoke:** LRC sincronizado y letras incrustadas, búsqueda opcional en LRCLIB, ajuste de sincronía.
 - **Apariencia:** varios temas, modo vinilo con tocadiscos, ventana flotante translúcida y reproductor teñido con el color de la portada.
 - **Windows:** icono de bandeja, botones en la barra de tareas, teclas multimedia, avisos y Discord Rich Presence.
-- **Actualizaciones firmadas** desde GitHub Releases.
+- **Actualizaciones** desde GitHub Releases, dentro de la app.
 - **Idiomas:** español, inglés, portugués e italiano.
 
 ### Instalación

@@ -8,10 +8,11 @@ type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
   active?: boolean;
   large?: boolean;
   filled?: boolean;
+  spin?: boolean;
 };
 
-export function IconButton({ icon: Icon, label, active, large, filled, ...rest }: Props) {
-  const classes = [styles.button, active && styles.active, large && styles.large]
+export function IconButton({ icon: Icon, label, active, large, filled, spin, ...rest }: Props) {
+  const classes = [styles.button, active && styles.active, large && styles.large, spin && styles.spin]
     .filter(Boolean)
     .join(' ');
   return (

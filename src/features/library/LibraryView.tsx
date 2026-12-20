@@ -17,7 +17,7 @@ import { filterTracks } from './groups';
 import { GroupsTab } from './GroupsTab';
 import own from './library.module.css';
 import { PlaylistsTab } from './PlaylistsTab';
-import { SongList } from './SongList';
+import { SongsTab } from './SongsTab';
 
 export function LibraryView() {
   const t = useT();
@@ -52,7 +52,7 @@ export function LibraryView() {
         <QueryView query={songs} shape={tab === 'songs' ? 'row' : 'card'}>
           {(all) =>
             tab === 'songs' ? (
-              <SongList tracks={filterTracks(all, search)} />
+              <SongsTab tracks={filterTracks(all, search)} all={all} />
             ) : (
               <GroupsTab kind={tab} songs={filterTracks(all, search)} />
             )

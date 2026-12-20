@@ -1,6 +1,8 @@
 import { Select } from '../../components/ui/Select/Select';
 import { ErrorState } from '../../components/ui/StateView/StateView';
 import { useT } from '../../i18n';
+import { UpdateSection } from '../about/UpdateSection';
+import { ToolSection } from './ToolSection';
 import { useSettings } from '../../services/queries/settings';
 import styles from '../view.module.css';
 import { ViewHeader } from '../ViewHeader';
@@ -38,6 +40,8 @@ export function SettingsView() {
           <StreamingSection settings={settings.data} />
           <IntegrationsSection settings={settings.data} />
           <PrivacySection settings={settings.data} />
+          <UpdateSection />
+          <ToolSection />
           <DiagnosticsSection />
           <EasterEgg />
         </>

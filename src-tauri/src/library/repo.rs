@@ -109,16 +109,17 @@ pub fn exclude(connection: &mut Connection, path: &str) -> AppResult<()> {
     Ok(())
 }
 
-pub fn excluded(connection: &mut Connection, folder: &str) -> AppResult<HashSet<String>> {
-    let mut statement = connection.prepare("SELECT path FROM excluded WHERE folder = ?1")?;
-    let rows = statement.query_map([folder], |r| r.get(0))?;
+pub fn excluded(connection: &mut Connection) -> AppResult<HashSet<String>> {
+    let mut statement = connection.prepare("SELECT path FROM excluded")?;
+    let rows = statement.query_map([], |r| r.get(0))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Fecha de cada archivo ya indexado de una carpeta, para releer solo lo cambiado.
-pub fn known(connection: &mut Connection, folder: &str) -> AppResult<HashMap<String, i64>> {
-    let mut statement = connection.prepare("SELECT path, mtime FROM tracks WHERE folder = ?1")?;
-    let rows = statement.query_map([folder], |r| Ok((r.get(0)?, r.get(1)?)))?;
+/// Carpeta dueña y fecha de cada archivo indexado. Se miran todas las carpetas:
+/// con una dentro de otra, mirar solo la propia obligaba a releerlo todo.
+pub fn known(connection: &mut Connection) -> AppResult<HashMap<String, (String, i64)>> {
+    let mut statement = connection.prepare("SELECT path, folder, mtime FROM tracks")?;
+    let rows = statement.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 

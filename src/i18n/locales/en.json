@@ -162,7 +162,7 @@
   "library.rescan": "Check for changes",
   "library.folders": "Folders ({count})",
   "library.removeFolder": "Remove folder",
-  "library.scanning": "Reading songs: {done} of {total}",
+  "library.scanning": "Adding {total} audio files ({done} of {total})",
   "library.search": "Search your library",
   "playlists.favorites": "Favorites",
   "playlists.none": "There are no playlists",
@@ -272,5 +272,18 @@
   "update.downloading": "Downloading: {percent}%",
   "update.failed": "Could not check. Try again later.",
   "update.auto": "Check when the app opens",
-  "update.notice": "A new version is available. Install it from \"About\"."
+  "update.notice": "A new version is available. Install it from \"About\".",
+  "library.count": "{count} saved songs",
+  "library.playAll": "Play",
+  "library.shuffleAll": "Play all",
+  "library.sort": "Sort by",
+  "library.sort.titleAsc": "Name A-Z",
+  "library.sort.titleDesc": "Name Z-A",
+  "library.sort.artist": "Artist",
+  "library.sort.album": "Album",
+  "library.sort.longest": "Longest",
+  "library.sort.shortest": "Shortest",
+  "settings.toolHint": "Update it if something from YouTube stops playing or downloading.",
+  "library.unreadable": "{count} audio files could not be read",
+  "library.shuffle": "Shuffle"
 }

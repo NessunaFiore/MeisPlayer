@@ -8,7 +8,8 @@ import styles from './Sidebar.module.css';
 
 function Item({ item }: { item: NavItem }) {
   const t = useT();
-  const view = useUi((s) => s.view);
+  // Los resultados de streaming son parte de Explorar.
+  const view = useUi((s) => (s.view === 'search' ? 'explore' : s.view));
   const navigate = useUi((s) => s.navigate);
   const Icon = item.icon;
   return (

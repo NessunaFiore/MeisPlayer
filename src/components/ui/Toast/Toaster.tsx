@@ -10,7 +10,7 @@ export function Toaster() {
     <div className={styles.stack} aria-live="polite">
       {toasts.map((toast) => (
         <button key={toast.id} type="button" className={styles.toast} data-kind={toast.kind} onClick={() => dismiss(toast.id)}>
-          {t(toast.key)}
+          {t(toast.key, toast.params)}
         </button>
       ))}
     </div>

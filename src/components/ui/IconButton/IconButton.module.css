@@ -8,3 +8,5 @@
 .active { color: var(--color-accent); }
 .large { width: var(--size-control-lg); height: var(--size-control-lg); background: var(--color-accent); color: var(--color-on-accent); }
 .large:hover { background: var(--color-accent-hover); color: var(--color-on-accent); }
+.spin svg { animation: turn 0.9s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }

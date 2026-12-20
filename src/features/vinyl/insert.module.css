@@ -5,3 +5,6 @@
 .insert [role='tab'][aria-selected='true'] { background: color-mix(in srgb, var(--insert-fg) 20%, transparent); }
 .credits { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--text-xs); opacity: 0.75; }
 @keyframes unfold { from { transform: perspective(700px) rotateX(-90deg); opacity: 0; } }
+/* La misma entrada al revés: parece que se guarda. */
+.closing { animation: fold 0.45s ease-in forwards; pointer-events: none; }
+@keyframes fold { to { transform: perspective(700px) rotateX(-90deg); opacity: 0; } }

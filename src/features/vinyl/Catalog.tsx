@@ -11,7 +11,9 @@ import { useSource } from './useSource';
 import { useBrowse } from './useBrowse';
 
 /** Carátulas flotando junto al tocadiscos: se hojean con la rueda o las flechas. */
-export function Catalog({ songs, current, insert }: { songs: Track[]; current: Track | undefined; insert: boolean }) {
+type Props = { songs: Track[]; current: Track | undefined; insert: boolean; closing: boolean; onClosed: () => void };
+
+export function Catalog({ songs, current, insert, closing, onClosed }: Props) {
   const t = useT();
   const items = usePlayer((s) => s.queue.items);
   const upcomingIds = usePlayer((s) => s.queue.upcomingIds);
@@ -31,7 +33,7 @@ export function Catalog({ songs, current, insert }: { songs: Track[]; current: T
   return (
     <aside className={styles.catalog} aria-label={t('vinyl.catalog')} onWheel={(e) => !(e.target as Element).closest('section') && step(Math.sign(e.deltaY))} onKeyDown={keys} data-tauri-drag-region>
       <SleeveStack stack={pickStack(songs, front, upcoming)} selected={selected} single={single} onPick={pick} />
-      {insert && <Insert songs={songs} front={front} current={current} />}
+      {insert && <Insert songs={songs} front={front} current={current} closing={closing} onClosed={onClosed} />}
       {!insert && front && (
         <p className={styles.caption}>
           <strong>{front.title}</strong>

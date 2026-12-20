@@ -25,7 +25,9 @@ function toRows(songs: Track[]): Row[] {
 }
 
 /** La hoja que viene dentro de la funda: lista numerada con el color de la portada. */
-export function Insert({ songs, front, current }: { songs: Track[]; front: Track | undefined; current: Track | undefined }) {
+type Props = { songs: Track[]; front: Track | undefined; current: Track | undefined; closing: boolean; onClosed: () => void };
+
+export function Insert({ songs, front, current, closing, onClosed }: Props) {
   const t = useT();
   const [tab, setTab] = useState<Tab>('queue');
   const items = usePlayer((s) => s.queue.items);
@@ -45,7 +47,12 @@ export function Insert({ songs, front, current }: { songs: Track[]; front: Track
   const at = tab === 'queue' ? items.findIndex((i) => i.itemId === queued) : shown.findIndex((s) => s.id === current?.id);
   const tint = color ? ({ '--insert-bg': color, '--insert-fg': luminance(color) > 0.4 ? 'var(--color-record)' : 'var(--color-record-text)' } as CSSProperties) : undefined;
   return (
-    <section className={styles.insert} style={tint} aria-label={t('player.queue')}>
+    <section
+      className={closing ? `${styles.insert} ${styles.closing}` : styles.insert}
+      style={tint}
+      aria-label={t('player.queue')}
+      onAnimationEnd={(e) => closing && e.target === e.currentTarget && onClosed()}
+    >
       <Tabs
         value={tab}
         onChange={setTab}

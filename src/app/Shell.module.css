@@ -15,6 +15,11 @@
 .shell > :first-child { grid-area: side; }
 .shell > footer { grid-area: player; }
 .workspace { grid-area: work; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* Con el reproductor arriba (Biblioteca), los iconos van a la altura del título y no gastan una fila. */
+.shell[data-player='top'] .workspace { position: relative; }
+.shell[data-player='top'] .workspace > header { position: absolute; top: var(--space-2); right: 0; z-index: 1; }
+.shell[data-player='top'] .workspace[data-panel] > header { right: var(--size-panel); }
+.shell[data-player='top'] .main { padding-top: var(--space-4); }
 .content { position: relative; display: flex; flex: 1; min-height: 0; }
 .main { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding: var(--space-5) var(--space-6); }
 @media (max-width: 1100px) {

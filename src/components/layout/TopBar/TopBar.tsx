@@ -9,10 +9,12 @@ import styles from './TopBar.module.css';
 /** `minimal`: en Karaoke solo queda el perfil. */
 export function TopBar({ minimal = false }: { minimal?: boolean }) {
   const t = useT();
-  const { query, panel, setQuery, navigate, togglePanel } = useUi();
+  const { view, query, panel, setQuery, navigate, togglePanel } = useUi();
+  // Solo busca en streaming: la biblioteca y las descargas tienen sus propios campos.
+  const searchable = view === 'explore' || view === 'search';
   return (
     <header className={styles.bar}>
-      {!minimal && (
+      {searchable && (
         <label className={styles.search}>
           <Search size={16} aria-hidden />
           <Input

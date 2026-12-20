@@ -4,3 +4,6 @@
 .properties { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
 .properties dt { color: var(--color-text-muted); }
 .properties dd { overflow-wrap: anywhere; }
+.songsBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.scan { display: grid; gap: var(--space-1); max-width: 420px; }
+.scan progress { width: 100%; height: var(--space-2); accent-color: var(--color-accent); }

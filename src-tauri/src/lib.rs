@@ -20,6 +20,7 @@ mod session;
 mod settings;
 mod spotify;
 mod streaming;
+mod update;
 mod ytdlp;
 
 pub use app::run;

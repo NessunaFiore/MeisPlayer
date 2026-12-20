@@ -162,7 +162,7 @@
   "library.rescan": "Cerca modifiche",
   "library.folders": "Cartelle ({count})",
   "library.removeFolder": "Rimuovi cartella",
-  "library.scanning": "Lettura brani: {done} di {total}",
+  "library.scanning": "Aggiunta di {total} file audio ({done} di {total})",
   "library.search": "Cerca nella libreria",
   "playlists.favorites": "Preferiti",
   "playlists.none": "Non ci sono playlist",
@@ -272,5 +272,18 @@
   "update.downloading": "Download in corso: {percent}%",
   "update.failed": "Controllo non riuscito. Riprova più tardi.",
   "update.auto": "Controlla all’avvio",
-  "update.notice": "C’è una nuova versione. Installala da \"Info\"."
+  "update.notice": "C’è una nuova versione. Installala da \"Info\".",
+  "library.count": "{count} brani salvati",
+  "library.playAll": "Riproduci",
+  "library.shuffleAll": "Riproduci tutto",
+  "library.sort": "Ordina per",
+  "library.sort.titleAsc": "Nome A-Z",
+  "library.sort.titleDesc": "Nome Z-A",
+  "library.sort.artist": "Artista",
+  "library.sort.album": "Album",
+  "library.sort.longest": "Durata maggiore",
+  "library.sort.shortest": "Durata minore",
+  "settings.toolHint": "Aggiornalo se qualcosa di YouTube smette di suonare o scaricare.",
+  "library.unreadable": "{count} file audio non sono stati letti",
+  "library.shuffle": "Casuale"
 }

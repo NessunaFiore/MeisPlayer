@@ -19,7 +19,7 @@ export function TransportControls() {
     <div className={styles.controls}>
       <IconButton icon={Shuffle} label={t('player.shuffle')} active={shuffle} onClick={() => void queue.setShuffle(!shuffle)} />
       <IconButton icon={SkipBack} label={t('player.previous')} filled onClick={() => void player.previous()} />
-      <IconButton icon={icon} label={t(playing ? 'player.pause' : 'player.play')} large onClick={() => void player.toggle()} />
+      <IconButton icon={icon} label={t(playing ? 'player.pause' : 'player.play')} large spin={status === 'loading'} onClick={() => void player.toggle()} />
       <IconButton icon={SkipForward} label={t('player.next')} filled onClick={() => void player.next()} />
       <IconButton
         icon={repeat === 'one' ? Repeat1 : Repeat}

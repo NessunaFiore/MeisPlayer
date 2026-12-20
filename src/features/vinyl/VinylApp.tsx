@@ -19,6 +19,10 @@ export function VinylApp() {
   const songs = useSongs().data;
   const [panel, setPanel] = useState({ catalog: false, insert: false });
   const { catalog, insert } = panel;
+  /** La hoja sigue montada hasta que termina de guardarse. */
+  const [kept, setKept] = useState(false);
+  if (insert && !kept) setKept(true);
+  const shelf = catalog || kept;
   const state = usePlayer((s) => s.player);
   const list = useMemo(() => songs ?? [], [songs]);
   const index = useMemo(() => list.findIndex((s) => s.id === state.item?.track.id), [list, state.item?.track.id]);
@@ -33,11 +37,11 @@ export function VinylApp() {
   }, []);
 
   useEffect(() => {
-    void resizeWindow(STAGE_PX.width + (catalog ? CATALOG_WIDTH : 0), insert ? INSERT_HEIGHT : STAGE_PX.height);
-  }, [catalog, insert]);
+    void resizeWindow(STAGE_PX.width + (shelf ? CATALOG_WIDTH : 0), kept ? INSERT_HEIGHT : STAGE_PX.height);
+  }, [shelf, kept]);
 
   return (
-    <div className={deck.app} style={{ height: insert ? INSERT_HEIGHT : STAGE_PX.height }}>
+    <div className={deck.app} style={{ height: kept ? INSERT_HEIGHT : STAGE_PX.height }}>
       <main className={deck.stage} style={STAGE_PX}>
         <Record index={Math.max(index, 0)} cover={current?.coverUrl ?? null} title={current?.title ?? ''} artist={current?.artists.join(', ') ?? ''} playing={playing} />
         <DeckControls
@@ -52,7 +56,7 @@ export function VinylApp() {
         />
         <VolumeKnob />
       </main>
-      {catalog && <Catalog songs={list} current={current} insert={insert} />}
+      {shelf && <Catalog songs={list} current={current} insert={kept} closing={!insert} onClosed={() => setKept(false)} />}
       <Toaster />
     </div>
   );

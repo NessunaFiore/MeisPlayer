@@ -66,7 +66,10 @@ pub async fn read(path: &str, folder: &str, mtime: i64, covers_dir: &Path) -> Ap
         covers::key(&album, owner)
     };
     covers::forget(covers_dir, &cover_key);
-    covers::ensure(covers_dir, &cover_key, &file).await?;
+    // Una portada que falla no puede dejar la canción fuera de la biblioteca.
+    if let Err(error) = covers::ensure(covers_dir, &cover_key, &file).await {
+        tracing::warn!(code = error.code(), "portada no extraída");
+    }
     Ok(Entry {
         path: path.to_owned(),
         folder: folder.to_owned(),
@@ -99,8 +102,13 @@ impl Scanner {
         }
     }
 
-    fn progress(&self, folder: &str, scanned: usize, total: usize, done: bool) {
-        let payload = json!({ "folder": folder, "scanned": scanned, "total": total, "done": done });
+    fn progress(&self, folder: &str, scanned: usize, total: usize) {
+        let payload = json!({ "folder": folder, "scanned": scanned, "total": total, "done": false, "failed": 0 });
+        self.sink.emit("library://scan", payload);
+    }
+
+    fn finished(&self, folder: &str, total: usize, failed: usize) {
+        let payload = json!({ "folder": folder, "scanned": total, "total": total, "done": true, "failed": failed });
         self.sink.emit("library://scan", payload);
     }
 
@@ -121,28 +129,32 @@ impl Scanner {
         let found = tokio::task::spawn_blocking(move || walk(&root))
             .await
             .map_err(|e| AppError::Internal(e.to_string()))?;
-        let key = folder.clone();
-        let known = self.db.call(move |c| repo::known(c, &key)).await?;
-        let key = folder.clone();
-        let excluded = self.db.call(move |c| repo::excluded(c, &key)).await?;
+        let known = self.db.call(repo::known).await?;
+        let excluded = self.db.call(repo::excluded).await?;
 
         let present: HashSet<&str> = found.iter().map(|(p, _)| p.as_str()).collect();
         let gone: Vec<String> = known
-            .keys()
-            .filter(|path| !present.contains(path.as_str()))
-            .cloned()
+            .iter()
+            .filter(|(path, (owner, _))| *owner == folder && !present.contains(path.as_str()))
+            .map(|(path, _)| path.clone())
             .collect();
         self.db.call(move |c| repo::remove(c, &gone)).await?;
 
         let changed: Vec<(String, i64)> = found
             .into_iter()
-            .filter(|(path, mtime)| !excluded.contains(path) && known.get(path) != Some(mtime))
+            .filter(|(path, mtime)| {
+                !excluded.contains(path) && known.get(path).map(|(_, m)| m) != Some(mtime)
+            })
             .collect();
         let total = changed.len();
         let mut waiting = changed.into_iter();
         let mut running = JoinSet::new();
         let mut batch = Vec::new();
         let mut scanned = 0;
+        let mut failed = 0;
+        if total > 0 {
+            self.progress(&folder, 0, total);
+        }
         loop {
             while running.len() < WORKERS {
                 let Some((path, mtime)) = waiting.next() else {
@@ -157,17 +169,26 @@ impl Scanner {
             scanned += 1;
             match result {
                 Ok(Ok(entry)) => batch.push(entry),
-                Ok(Err(error)) => tracing::warn!(code = error.code(), "archivo de audio ilegible"),
-                Err(error) => tracing::warn!(%error, "lectura interrumpida"),
+                Ok(Err(error)) => {
+                    failed += 1;
+                    tracing::warn!(code = error.code(), "archivo de audio ilegible");
+                }
+                Err(error) => {
+                    failed += 1;
+                    tracing::warn!(%error, "lectura interrumpida");
+                }
             }
             if batch.len() >= BATCH || scanned == total {
                 let ready = std::mem::take(&mut batch);
                 self.db.call(move |c| repo::upsert(c, &ready)).await?;
-                self.progress(&folder, scanned, total, false);
+            }
+            // Cada pocas canciones, para que la barra avance a la vista.
+            if scanned % 5 == 0 && scanned < total {
+                self.progress(&folder, scanned, total);
             }
         }
         self.backfill(&folder).await?;
-        self.progress(&folder, total, total, true);
+        self.finished(&folder, total, failed);
         Ok(())
     }
 
@@ -199,7 +220,7 @@ impl Scanner {
             }
             done += 1;
             if done % BATCH == 0 {
-                self.progress(folder, done, total, false);
+                self.progress(folder, done, total);
             }
         }
     }
