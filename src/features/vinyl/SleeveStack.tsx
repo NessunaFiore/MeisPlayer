@@ -1,17 +1,19 @@
 import type { CSSProperties } from 'react';
 import discUrl from '../../assets/vinyl/disc.webp';
 import type { Track } from '../../types/generated/Track';
+import { DiscTint } from './DiscTint';
 import type { Source } from './source';
 import styles from './stack.module.css';
 import { useLeaving } from './useLeaving';
 
-type Props = { stack: Track[]; selected: boolean; single: Source | null; onPick: (track: Track) => void };
+type Props = { stack: Track[]; selected: boolean; single: Source | null; onPick: (track: Track) => void; closing: boolean };
 
 /** El disco real, con la portada como etiqueta. */
 function Disc({ cover }: { cover: string | null }) {
   return (
     <span className={styles.disc}>
       <img src={discUrl} alt="" draggable={false} />
+      <DiscTint cover={cover} />
       {cover && <img className={styles.label} src={cover} alt="" draggable={false} />}
     </span>
   );
@@ -22,12 +24,12 @@ function Face({ cover }: { cover: string | null }) {
 }
 
 /** Cuatro fundas en profundidad; el disco solo sale de la que se ha elegido. */
-export function SleeveStack({ stack, selected, single, onPick }: Props) {
+export function SleeveStack({ stack, selected, single, onPick, closing }: Props) {
   // Con una sola carátula, la funda del frente es la del álbum o la lista y no se mueve.
   const shown = stack.map((track, depth) => (depth === 0 && single ? { ...track, id: single.key, coverUrl: single.cover } : track));
   const { leaving, wasOut, done } = useLeaving(shown, selected, single !== null);
   return (
-    <div className={styles.stack} data-single={single !== null}>
+    <div className={styles.stack} data-single={single !== null} data-closing={closing}>
       {shown.map((track, depth) => (
         <button
           key={track.id}

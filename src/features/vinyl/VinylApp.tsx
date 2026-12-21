@@ -7,11 +7,11 @@ import { usePlayer } from '../../stores/player';
 import { usePlayback } from '../player/usePlayback';
 import { Catalog } from './Catalog';
 import { DeckControls } from './DeckControls';
+import { DeckKnobs } from './DeckKnobs';
 import deck from './deck.module.css';
 import { CATALOG_WIDTH, INSERT_HEIGHT, STAGE_PX } from './layout';
 import { Record } from './Record';
 import { useVinylSounds } from './useVinylSounds';
-import { VolumeKnob } from './VolumeKnob';
 
 /** La app entera como tocadiscos. Solo reproduce la biblioteca local. */
 export function VinylApp() {
@@ -22,7 +22,10 @@ export function VinylApp() {
   /** La hoja sigue montada hasta que termina de guardarse. */
   const [kept, setKept] = useState(false);
   if (insert && !kept) setKept(true);
-  const shelf = catalog || kept;
+  /** El catálogo sigue montado hasta que termina de recogerse. */
+  const [held, setHeld] = useState(false);
+  if (catalog && !held) setHeld(true);
+  const shelf = held || kept;
   const state = usePlayer((s) => s.player);
   const list = useMemo(() => songs ?? [], [songs]);
   const index = useMemo(() => list.findIndex((s) => s.id === state.item?.track.id), [list, state.item?.track.id]);
@@ -54,9 +57,9 @@ export function VinylApp() {
           onToggle={() => void (mine ? player.toggle() : list.length && queue.replace(list, 0))}
           onStep={(step) => void (step > 0 ? player.next() : player.previous())}
         />
-        <VolumeKnob />
+        <DeckKnobs />
       </main>
-      {shelf && <Catalog songs={list} current={current} insert={kept} closing={!insert} onClosed={() => setKept(false)} />}
+      {shelf && <Catalog songs={list} current={current} insert={kept} closing={!insert} onClosed={() => setKept(false)} leaving={!catalog} onGone={() => setHeld(false)} />}
       <Toaster />
     </div>
   );

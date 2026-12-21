@@ -13,8 +13,8 @@ import { LyricsToolbar } from './LyricsToolbar';
 import styles from './Lyrics.module.css';
 import { useLyrics } from './useLyrics';
 
-/** `bare`: dentro de una vista que ya está teñida. */
-export function LyricsPanel({ bare = false }: { bare?: boolean }) {
+/** `bare`: dentro de una vista que ya está teñida. `plain`: solo el texto, sin opciones ni fondo. */
+export function LyricsPanel({ bare = false, plain = false }: { bare?: boolean; plain?: boolean }) {
   const t = useT();
   const report = useReport();
   const push = useToasts((s) => s.push);
@@ -39,7 +39,10 @@ export function LyricsPanel({ bare = false }: { bare?: boolean }) {
     window.addEventListener('keydown', keys);
     return () => window.removeEventListener('keydown', keys);
   });
-  if (!track) return <EmptyState text={t('lyrics.nothing')} />;
+  if (!track) {
+    const empty = <EmptyState text={t('lyrics.nothing')} />;
+    return plain ? <div className={`${styles.panel} ${styles.bare} ${styles.plain}`}>{empty}</div> : empty;
+  }
 
   const show = (action: Promise<LyricsDoc | null>, missing: boolean) =>
     void report(
@@ -58,8 +61,8 @@ export function LyricsPanel({ bare = false }: { bare?: boolean }) {
     if (file) show(lyrics.importBytes(track, file), false);
   };
   return (
-    <div className={`${styles.panel} ${full ? styles.full : bare ? styles.bare : ''}`} {...(bare && !full ? {} : tint)} onDragOver={(e) => e.preventDefault()} onDrop={drop}>
-      <LyricsToolbar
+    <div className={`${styles.panel} ${full ? styles.full : bare || plain ? styles.bare : ''} ${plain ? styles.plain : ''}`} {...(plain || (bare && !full) ? {} : tint)} onDragOver={(e) => e.preventDefault()} onDrop={drop}>
+      {!plain && <LyricsToolbar
         synced={doc?.synced ?? false}
         offsetMs={doc?.offsetMs ?? 0}
         changed={changed === track.id}
@@ -69,7 +72,7 @@ export function LyricsPanel({ bare = false }: { bare?: boolean }) {
         onShift={shift}
         onSave={save}
         onFull={() => setFull(!full)}
-      />
+      />}
       {loading && <Skeleton shape="row" count={5} label={t('state.loading')} />}
       {!loading && !doc && <EmptyState text={t('lyrics.none')} />}
       {doc && <LyricsLines doc={doc} />}

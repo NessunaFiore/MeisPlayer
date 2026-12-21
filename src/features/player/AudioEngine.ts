@@ -1,5 +1,6 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { call } from '../../services/ipc/invoke';
+import { connectFilters, resumeFilters } from './audioFilters';
 import type { PlayerStatus } from '../../types/generated/PlayerStatus';
 
 type Load = { generation: number; url: string; startMs: number; autoplay: boolean };
@@ -15,9 +16,15 @@ export class AudioEngine {
   private reportedAt = 0;
   private unlisten: UnlistenFn[] = [];
   private disposed = false;
+  private disconnect: () => void = () => {};
 
   constructor() {
-    for (const element of this.elements) this.watch(element);
+    for (const element of this.elements) {
+      // Sin esto el ecualizador recibiría silencio del proxy local.
+      element.crossOrigin = 'anonymous';
+      this.watch(element);
+    }
+    this.disconnect = connectFilters(this.elements);
   }
 
   private get active(): HTMLAudioElement {
@@ -40,6 +47,7 @@ export class AudioEngine {
 
   dispose(): void {
     this.disposed = true;
+    this.disconnect();
     this.unlisten.forEach((stop) => stop());
     this.unlisten = [];
     this.elements.forEach((element) => this.release(element));
@@ -74,6 +82,7 @@ export class AudioEngine {
   }
 
   private start(element: HTMLAudioElement): void {
+    resumeFilters();
     element.play().catch((error: unknown) => {
       // Cambiar de pista interrumpe la promesa anterior; los fallos reales llegan por "error".
       if (!(error instanceof DOMException)) console.error(error);

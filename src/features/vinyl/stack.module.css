@@ -20,3 +20,9 @@
 @keyframes draw { from { transform: translateX(0); } }
 @keyframes store { from { transform: translateX(var(--drawn)); } to { transform: translateX(0); } }
 @keyframes leave { 0%, 40% { transform: translate(0, 0); opacity: 1; } 100% { transform: translate(0, 90px); opacity: 0; } }
+/* Cierre: la entrada al revés. Primero se guarda el disco, luego las de atrás y al final la del frente. */
+.stack[data-closing='true'] > .sleeve[data-out='true'] .disc { animation: store 0.35s ease-in forwards; }
+.stack[data-closing='true'] > .sleeve:not([data-depth='0']) { animation: tuck 0.3s ease-in 0.3s forwards; }
+.stack[data-closing='true'] > .sleeve[data-depth='0'] { animation: drop 0.3s ease-in 0.55s forwards; }
+@keyframes tuck { to { transform: none; opacity: 0; } }
+@keyframes drop { to { transform: translateY(40px); opacity: 0; } }

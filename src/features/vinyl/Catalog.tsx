@@ -11,9 +11,9 @@ import { useSource } from './useSource';
 import { useBrowse } from './useBrowse';
 
 /** Carátulas flotando junto al tocadiscos: se hojean con la rueda o las flechas. */
-type Props = { songs: Track[]; current: Track | undefined; insert: boolean; closing: boolean; onClosed: () => void };
+type Props = { songs: Track[]; current: Track | undefined; insert: boolean; closing: boolean; onClosed: () => void; leaving: boolean; onGone: () => void };
 
-export function Catalog({ songs, current, insert, closing, onClosed }: Props) {
+export function Catalog({ songs, current, insert, closing, onClosed, leaving, onGone }: Props) {
   const t = useT();
   const items = usePlayer((s) => s.queue.items);
   const upcomingIds = usePlayer((s) => s.queue.upcomingIds);
@@ -31,8 +31,8 @@ export function Catalog({ songs, current, insert, closing, onClosed }: Props) {
     step(by);
   };
   return (
-    <aside className={styles.catalog} aria-label={t('vinyl.catalog')} onWheel={(e) => !(e.target as Element).closest('section') && step(Math.sign(e.deltaY))} onKeyDown={keys} data-tauri-drag-region>
-      <SleeveStack stack={pickStack(songs, front, upcoming)} selected={selected} single={single} onPick={pick} />
+    <aside className={leaving ? `${styles.catalog} ${styles.leaving}` : styles.catalog} onAnimationEnd={(e) => leaving && e.target === e.currentTarget && onGone()} aria-label={t('vinyl.catalog')} onWheel={(e) => !(e.target as Element).closest('section') && step(Math.sign(e.deltaY))} onKeyDown={keys} data-tauri-drag-region>
+      <SleeveStack stack={pickStack(songs, front, upcoming)} selected={selected} single={single} onPick={pick} closing={leaving} />
       {insert && <Insert songs={songs} front={front} current={current} closing={closing} onClosed={onClosed} />}
       {!insert && front && (
         <p className={styles.caption}>

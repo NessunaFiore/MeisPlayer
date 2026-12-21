@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { Tabs } from '../../components/ui/Tabs/Tabs';
 import { useT } from '../../i18n';
 import { queue } from '../../services/ipc/player';
+import { playOrder } from '../queue/playOrder';
 import { usePlayer } from '../../stores/player';
 import { luminance } from '../../styles/palette';
 import type { Track } from '../../types/generated/Track';
@@ -30,21 +31,21 @@ type Props = { songs: Track[]; front: Track | undefined; current: Track | undefi
 export function Insert({ songs, front, current, closing, onClosed }: Props) {
   const t = useT();
   const [tab, setTab] = useState<Tab>('queue');
-  const items = usePlayer((s) => s.queue.items);
-  const queued = usePlayer((s) => s.queue.currentItemId);
+  const snapshot = usePlayer((s) => s.queue);
+  const queued = snapshot.currentItemId;
   const color = useCoverColor(front?.coverUrl ?? null);
   const album = front?.album ? songs.filter((s) => albumKey(s) === albumKey(front)) : [];
   const shown = tab === 'album' ? album : songs;
   const rows: Row[] =
     tab === 'queue'
-      ? items.map((item) => ({
+      ? playOrder(snapshot).map((item) => ({
           key: item.itemId,
           title: item.track.title,
           artist: item.track.artists.join(', '),
           play: () => void queue.jump(item.itemId),
         }))
       : toRows(shown);
-  const at = tab === 'queue' ? items.findIndex((i) => i.itemId === queued) : shown.findIndex((s) => s.id === current?.id);
+  const at = tab === 'queue' ? (queued === null ? -1 : 0) : shown.findIndex((s) => s.id === current?.id);
   const tint = color ? ({ '--insert-bg': color, '--insert-fg': luminance(color) > 0.4 ? 'var(--color-record)' : 'var(--color-record-text)' } as CSSProperties) : undefined;
   return (
     <section
@@ -64,7 +65,7 @@ export function Insert({ songs, front, current, closing, onClosed }: Props) {
           { id: 'lyrics', label: t('player.lyrics') },
         ]}
       />
-      {tab === 'lyrics' && <LyricsPanel />}
+      {tab === 'lyrics' && <LyricsPanel plain />}
       {tab === 'lists' && <PlaylistRows />}
       {tab !== 'lyrics' && tab !== 'lists' && <TrackList key={tab} rows={rows} current={at} />}
       {front && <footer className={styles.credits}>{[front.album, front.artists.join(', ')].filter(Boolean).join(' — ')}</footer>}

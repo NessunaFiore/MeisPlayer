@@ -144,7 +144,7 @@ impl Account {
                 ("client_id", client_id.as_str()),
                 ("response_type", "code"),
                 ("redirect_uri", REDIRECT),
-                ("scope", "playlist-read-private"),
+                ("scope", "playlist-read-private playlist-read-collaborative"),
                 ("state", &state),
             ],
         )

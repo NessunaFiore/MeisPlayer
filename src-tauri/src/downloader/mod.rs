@@ -4,7 +4,7 @@ mod fetch;
 pub mod history;
 mod id3;
 pub mod links;
-mod matching;
+pub(crate) mod matching;
 mod naming;
 mod pipeline;
 mod runner;

@@ -15,6 +15,13 @@
 .button:disabled { opacity: 0.45; }
 .play { border-radius: var(--radius-full); background: var(--color-accent); color: var(--color-on-accent); }
 .play:hover:not(:disabled) { background: var(--color-accent-hover); }
-.knob { position: absolute; border-radius: var(--radius-full); }
+.knob { position: absolute; border-radius: var(--radius-full); cursor: ew-resize; touch-action: none; }
 .knob > span { position: absolute; inset: 0; }
-.knob > span::after { content: ''; position: absolute; left: calc(50% - 1px); top: 18%; width: 2px; height: 24%; background: var(--color-accent); }
+.knob img { width: 100%; height: 100%; }
+.knob > span::after { content: ''; position: absolute; left: calc(50% - 1px); top: 14%; width: 2px; height: 28%; background: var(--color-accent); }
+.engraved { position: absolute; display: grid; place-items: center; color: var(--color-record-text); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; text-shadow: 0 1px 2px var(--color-record); pointer-events: none; }
+.tint { position: absolute; inset: 0; background: var(--disc); mask-size: 100% 100%; mix-blend-mode: screen; opacity: 0.85; pointer-events: none; }
+.switch { position: absolute; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--color-record); border-radius: var(--radius-sm); background: var(--color-record-info); color: var(--color-record-text); font-size: 9px; font-weight: 700; text-transform: uppercase; }
+.switch > span { display: grid; place-items: center; border-radius: 2px; opacity: 0.55; }
+.switch[aria-checked='false'] > :first-child, .switch[aria-checked='true'] > :last-child { background: var(--color-record); opacity: 1; }
+.switch[aria-checked='true'] > :last-child { background: var(--color-accent); color: var(--color-on-accent); }

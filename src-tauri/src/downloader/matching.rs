@@ -110,25 +110,31 @@ fn apply(song: &mut Song, found: &Track) {
     }
 }
 
-/// Completa la canción. Si no hay resultado fiable, se descargará por búsqueda.
-pub async fn complete(client: &Client, song: &mut Song) {
+/// La versión fiable en YouTube Music, si la hay.
+pub async fn find(client: &Client, song: &Song) -> Option<Track> {
     let query = format!("{} {}", song.artist, song.title);
     let found = match client.search_songs(query.trim()).await {
         Ok(found) => found,
         Err(error) => {
             tracing::warn!(code = error.code(), "no se pudo buscar en YouTube Music");
-            return;
+            return None;
         }
     };
-    // De una lista de YouTube el vídeo ya es el pedido: solo se toman los datos.
-    let fixed = song.video_id.clone();
     let near = found.iter().take(5).find(|t| {
         t.duration_ms
             .is_some_and(|d| d.abs_diff(song.duration_ms) < 10_000)
     });
-    let best = near.or_else(|| found.first());
-    if let Some(track) = best.filter(|t| reliable(song, &t.title, t.duration_ms)) {
-        apply(song, track);
+    near.or_else(|| found.first())
+        .filter(|t| reliable(song, &t.title, t.duration_ms))
+        .cloned()
+}
+
+/// Completa la canción. Si no hay resultado fiable, se descargará por búsqueda.
+pub async fn complete(client: &Client, song: &mut Song) {
+    // De una lista de YouTube el vídeo ya es el pedido: solo se toman los datos.
+    let fixed = song.video_id.clone();
+    if let Some(track) = find(client, song).await {
+        apply(song, &track);
     }
     if fixed.is_some() {
         song.video_id = fixed;

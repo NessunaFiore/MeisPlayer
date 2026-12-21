@@ -30,3 +30,12 @@ export const needleLift = () =>
     const slide = Math.sin(2 * Math.PI * (420 * t - 500 * t * t)) * 0.06;
     return (slide + noise() * 0.03) * Math.exp(-t * 9);
   });
+
+/** Interruptor mecánico: dos golpes secos, el de bajar y el del tope. */
+export const switchClick = () =>
+  play(0.12, (t) => {
+    const hit = (at: number, level: number) =>
+      t < at ? 0 : (noise() * 0.5 + Math.sin(2 * Math.PI * 1800 * (t - at))) * Math.exp(-(t - at) * 260) * level;
+    const body = Math.sin(2 * Math.PI * 160 * t) * Math.exp(-t * 60) * 0.25;
+    return hit(0, 0.3) + hit(0.045, 0.18) + body;
+  });

@@ -1,6 +1,7 @@
-import { Copy, ListEnd, ListStart, Play, Radio } from 'lucide-react';
+import { Download, ListEnd, ListStart, Play, Radio, Share2 } from 'lucide-react';
 import { libraryActions } from '../library/trackMenu';
 import type { MessageKey } from '../../i18n/keys';
+import { downloads } from '../../services/ipc/downloads';
 import { explore } from '../../services/ipc/explore';
 import { queue } from '../../services/ipc/player';
 import type { MenuEntry } from '../../stores/menu';
@@ -9,7 +10,7 @@ import type { Track } from '../../types/generated/Track';
 
 type T = (key: MessageKey) => string;
 
-/** Acciones comunes a cualquier pista. Descargas añade las suyas en su fase. */
+/** Acciones comunes a cualquier pista; las de streaming añaden radio, descarga y enlace. */
 export function trackActions(track: Track, t: T): MenuEntry[] {
   const entries: MenuEntry[] = [
     { label: t('menu.playNow'), icon: Play, run: () => void queue.playNow(track) },
@@ -23,10 +24,19 @@ export function trackActions(track: Track, t: T): MenuEntry[] {
       run: () =>
         void explore.startRadio(track).catch(() => useToasts.getState().push('error', 'error.network')),
     });
-    const link = `https://music.youtube.com/watch?v=${track.ref.videoId}`;
+    const link = `https://www.youtube.com/watch?v=${track.ref.videoId}`;
     entries.push({
-      label: t('menu.copyLink'),
-      icon: Copy,
+      label: t('menu.download'),
+      icon: Download,
+      run: () =>
+        void downloads
+          .addTrack(track)
+          .then(() => useToasts.getState().push('info', 'toast.added'))
+          .catch(() => useToasts.getState().push('error', 'error.network')),
+    });
+    entries.push({
+      label: t('menu.share'),
+      icon: Share2,
       run: () =>
         void navigator.clipboard
           .writeText(link)

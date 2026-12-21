@@ -13,3 +13,8 @@
 .row small { font-weight: 400; opacity: 0.75; }
 .row:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 .row[aria-current='true'] { background: color-mix(in srgb, currentColor 22%, transparent); }
+/* Dura lo que tarda en recogerse la pila; al terminar se desmonta. */
+.leaving { pointer-events: none; animation: hold 0.85s forwards; }
+.leaving .caption { animation: fade 0.3s ease-in 0.5s forwards; }
+@keyframes hold { to { visibility: hidden; } }
+@keyframes fade { to { opacity: 0; } }

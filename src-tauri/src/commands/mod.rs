@@ -14,6 +14,7 @@ mod search;
 mod session;
 mod settings;
 mod spotify;
+mod spotify_import;
 mod system;
 mod system_integration;
 mod update;
@@ -116,6 +117,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         spotify::spotify_authorize,
         spotify::spotify_forget,
         spotify::ytdlp_update,
+        spotify_import::spotify_playlists,
+        spotify_import::spotify_import,
         windows::app_quit,
         windows::mini_open,
         windows::mini_close,

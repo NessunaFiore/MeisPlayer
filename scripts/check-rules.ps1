@@ -8,7 +8,8 @@ $problems = @()
 foreach ($f in $files) {
     $rel = $f.FullName.Substring($root.Length + 1)
     $lines = @(Get-Content $f.FullName -Encoding utf8)
-    if ($lines.Count -gt 300) { $problems += "$rel : $($lines.Count) lineas" }
+    # Los textos traducidos son datos: una línea por clave, sin límite.
+    if ($lines.Count -gt 300 -and $rel -notmatch '\\locales\\') { $problems += "$rel : $($lines.Count) lineas" }
     if (($lines -join "`n") -match $emoji) { $problems += "$rel : contiene emoji o simbolo decorativo" }
     $isStyle = $rel -match '^src\\styles\\' -or $rel -notmatch '^src\\'
     if (-not $isStyle -and ($lines -join "`n") -match '#[0-9a-fA-F]{6}\b|\brgba?\(|\bhsla?\(') {

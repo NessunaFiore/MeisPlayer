@@ -9,4 +9,9 @@
 .lines[data-dim='true'] li:not([aria-current='true']) { opacity: 0.45; }
 .lines li[aria-current='true'] { font-weight: var(--weight-bold); }
 .full .lines { font-size: var(--text-2xl); }
+/* En la hoja del vinilo el tamaño elegido en Karaoke no cabe: se limita. */
+.plain { color: inherit; }
+/* Centrada a lo ancho y a lo alto: el margen deja llegar al medio a la primera y la última línea. */
+.plain .lines { padding: 40% var(--space-2); font-size: 17px !important; text-align: center !important; }
+.plain * { color: inherit; }
 .lines, .lines li { list-style: none; }

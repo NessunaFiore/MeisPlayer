@@ -1,3 +1,4 @@
-.slider { flex: 1; min-width: 0; padding: var(--space-2) 0; cursor: pointer; touch-action: none; }
+.slider { position: relative; flex: 1; min-width: 0; padding: var(--space-2) 0; cursor: pointer; touch-action: none; }
 .track { height: var(--space-1); overflow: hidden; border-radius: var(--radius-full); background: var(--color-track); }
 .fill { height: 100%; background: var(--color-accent); transform-origin: left; }
+.thumb { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: var(--radius-full); background: var(--color-accent); box-shadow: var(--shadow-sm); transform: translate(-50%, -50%); pointer-events: none; }

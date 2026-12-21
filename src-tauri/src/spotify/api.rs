@@ -3,6 +3,7 @@
 use serde_json::Value;
 
 use super::link::{Kind, Resource};
+use super::SpotifyPlaylist;
 use crate::error::{AppError, AppResult};
 use crate::model::Song;
 
@@ -67,7 +68,7 @@ pub async fn songs(
             tracks.iter().filter_map(|t| song(t, &album)).collect()
         }
         Kind::Playlist => {
-            let first = format!("{BASE}/playlists/{id}/tracks?limit=100");
+            let first = format!("{BASE}/playlists/{id}/items?limit=100");
             let items = pages(http, token, first).await?;
             items
                 .iter()
@@ -86,4 +87,38 @@ pub async fn songs(
         return Err(AppError::SourceUnavailable);
     }
     Ok(songs)
+}
+
+fn playlist(item: &Value) -> Option<SpotifyPlaylist> {
+    // Spotify renombró `tracks` a `items`; se aceptan los dos.
+    let total = [&item["items"], &item["tracks"]]
+        .iter()
+        .find_map(|v| v["total"].as_u64())
+        .unwrap_or(0);
+    Some(SpotifyPlaylist {
+        id: item["id"].as_str()?.to_owned(),
+        name: item["name"].as_str()?.to_owned(),
+        tracks: u32::try_from(total).unwrap_or(0),
+        cover_url: item["images"][0]["url"].as_str().map(str::to_owned),
+    })
+}
+
+/// Las listas de la cuenta: propias y seguidas.
+pub async fn playlists(http: &reqwest::Client, token: &str) -> AppResult<Vec<SpotifyPlaylist>> {
+    let items = pages(http, token, format!("{BASE}/me/playlists?limit=50")).await?;
+    Ok(items.iter().filter_map(playlist).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn lee_listas_con_el_campo_nuevo_o_el_antiguo() {
+        let new = playlist(&json!({ "id": "a", "name": "Uno", "items": { "total": 3 } }));
+        let old = playlist(&json!({ "id": "b", "name": "Dos", "tracks": { "total": 5 } }));
+        assert_eq!(new.map(|p| p.tracks), Some(3));
+        assert_eq!(old.map(|p| p.tracks), Some(5));
+    }
 }

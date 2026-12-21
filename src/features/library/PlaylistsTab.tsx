@@ -11,6 +11,7 @@ import own from '../explore/explore.module.css';
 import styles from '../view.module.css';
 import { NameForm } from './NameForm';
 import { PlaylistDetail } from './PlaylistDetail';
+import { SpotifyPlaylists } from './SpotifyPlaylists';
 
 /** Listas guardadas y, con sesión, las de la cuenta para abrirlas e importarlas. */
 export function PlaylistsTab() {
@@ -73,6 +74,7 @@ export function PlaylistsTab() {
           </CardGrid>
         </section>
       )}
+      <SpotifyPlaylists />
     </div>
   );
 }

@@ -1,5 +1,14 @@
 # Cambios
 
+## 6.1.2
+- La cola muestra primero la canción que suena y luego las que siguen, también en aleatorio.
+- Clic derecho sin el menú del navegador; las canciones de streaming se pueden descargar y compartir.
+- Biblioteca > Listas: trae tus listas de Spotify y escúchalas desde YouTube Music.
+- Ecualizador de 5 bandas con preajustes en el reproductor.
+- Vinilo: perillas de volumen y de velocidad de giro, rótulos legibles y botones separados del borde.
+- Vinilo: el interruptor OFF/ON pinta el disco del color de la portada.
+- Vinilo: el catálogo se recoge con animación y la pestaña Letra muestra solo el texto sobre la hoja.
+
 ## 6.1.0
 - Biblioteca: número de canciones, filas numeradas, orden y botones de reproducir y aleatorio.
 - Barra de progreso al añadir carpetas y botón de reproducción animado mientras carga.

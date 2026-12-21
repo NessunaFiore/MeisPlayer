@@ -7,10 +7,12 @@ type Props = Range & {
   label: string;
   onChange: (value: number) => void;
   formatValue?: (value: number) => string;
+  /** Punto en la posición actual, para que se vea que se arrastra. */
+  thumb?: boolean;
 };
 
 /** Clic, arrastre, rueda y teclado. Durante el arrastre solo confirma al soltar. */
-export function Slider({ value, label, onChange, formatValue, ...range }: Props) {
+export function Slider({ value, label, onChange, formatValue, thumb = false, ...range }: Props) {
   const track = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<number | null>(null);
   const shown = drag ?? value;
@@ -60,6 +62,7 @@ export function Slider({ value, label, onChange, formatValue, ...range }: Props)
       <div ref={track} className={styles.track}>
         <div className={styles.fill} style={{ transform: `scaleX(${ratio})` }} />
       </div>
+      {thumb && <span className={styles.thumb} style={{ left: `${ratio * 100}%` }} />}
     </div>
   );
 }
