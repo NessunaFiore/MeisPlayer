@@ -12,6 +12,17 @@ use crate::model::Track;
 use crate::streaming::Upstream;
 
 const RETRIES: u32 = 3;
+/// El primer trozo es corto para que suene antes; con menos se cortaría el audio mientras llega el siguiente.
+const FIRST_CHUNK: u64 = 3 * 1024 * 1024;
+
+/// Bytes que se piden desde `offset`.
+fn span(offset: u64, chunk: u64) -> u64 {
+    if offset == 0 {
+        FIRST_CHUNK.min(chunk)
+    } else {
+        chunk
+    }
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct Progress {
@@ -66,8 +77,13 @@ async fn run(media: &Arc<Media>, key: &str, track: &Track, download: &Download) 
     while total.is_none_or(|t| offset < t) {
         let before = offset;
         let outcome = async {
-            let response =
-                request(&media.http, &upstream, offset, offset + media.chunk - 1).await?;
+            let response = request(
+                &media.http,
+                &upstream,
+                offset,
+                offset + span(offset, media.chunk) - 1,
+            )
+            .await?;
             let size = full_size(&response, offset)?;
             if total.is_some_and(|known| known != size) {
                 return Err(AppError::Network("el origen cambió de tamaño".to_owned()));
@@ -145,4 +161,18 @@ fn full_size(response: &reqwest::Response, offset: u64) -> AppResult<u64> {
     from_range
         .or(whole)
         .ok_or_else(|| AppError::Network("el origen no indicó el tamaño".to_owned()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn first_request_is_shorter() {
+        let chunk = 8 * 1024 * 1024;
+        assert_eq!(span(0, chunk), FIRST_CHUNK);
+        assert_eq!(span(FIRST_CHUNK, chunk), chunk);
+        // En pruebas el trozo es diminuto: manda el menor.
+        assert_eq!(span(0, 1000), 1000);
+    }
 }

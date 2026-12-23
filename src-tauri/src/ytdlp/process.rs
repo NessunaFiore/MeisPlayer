@@ -92,6 +92,18 @@ impl YtDlp {
         target: &str,
         cookies: Option<&Path>,
     ) -> AppResult<Vec<u8>> {
+        self.capture(args, &["--dump-single-json"], target, cookies)
+            .await
+    }
+
+    /// `output` decide qué se imprime: el JSON completo o solo algunos campos.
+    async fn capture(
+        &self,
+        args: &[&str],
+        output: &[&str],
+        target: &str,
+        cookies: Option<&Path>,
+    ) -> AppResult<Vec<u8>> {
         let mut command = self.command()?;
         command
             .args(args)
@@ -101,7 +113,8 @@ impl YtDlp {
                     .into_iter()
                     .flatten(),
             )
-            .args(["--dump-single-json", "--", target]);
+            .args(output)
+            .args(["--", target]);
         let output = crate::process::run(command, TIMEOUT).await?;
         if !output.status.success() {
             return Err(classify(&String::from_utf8_lossy(&output.stderr)));
@@ -110,6 +123,10 @@ impl YtDlp {
     }
 
     /// Mejor audio de un vídeo; se prefiere webm/opus porque busca con precisión.
+    ///
+    /// Solo se imprimen los tres campos que se usan: la ficha completa pesa cientos de KB.
+    /// No se salta la descarga de la página del vídeo: con eso YouTube pide verificar que
+    /// no eres un robot en muchas canciones.
     pub async fn info(&self, url: &str, cookies: Option<&Path>) -> AppResult<Info> {
         let args = [
             "--no-playlist",
@@ -118,8 +135,9 @@ impl YtDlp {
             "-f",
             "bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio",
         ];
+        let print = ["--print", "%(.{url,ext,http_headers})j"];
         Ok(serde_json::from_slice(
-            &self.json(&args, url, cookies).await?,
+            &self.capture(&args, &print, url, cookies).await?,
         )?)
     }
 

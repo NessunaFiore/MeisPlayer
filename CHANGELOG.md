@@ -1,5 +1,8 @@
 # Cambios
 
+## 6.1.3
+- Streaming: el primer trozo de audio es de 3 MB para empezar antes, y la ficha de yt-dlp se pide solo con los campos necesarios.
+
 ## 6.1.2
 - La cola muestra primero la canción que suena y luego las que siguen, también en aleatorio.
 - Clic derecho sin el menú del navegador; las canciones de streaming se pueden descargar y compartir.
