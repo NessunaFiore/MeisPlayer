@@ -1,5 +1,6 @@
 //! Capa fina: validar, delegar y emitir.
 
+mod artists;
 mod audio;
 mod cache;
 mod downloads;
@@ -117,6 +118,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         spotify::spotify_authorize,
         spotify::spotify_forget,
         spotify::ytdlp_update,
+        artists::artist_photos,
         spotify_import::spotify_playlists,
         spotify_import::spotify_import,
         windows::app_quit,

@@ -35,6 +35,7 @@ pub struct AppState {
     pub lyrics: crate::lyrics::Store,
     pub covers: PathBuf,
     pub playlist_covers: PathBuf,
+    pub artists: Arc<crate::artists::Photos>,
 }
 
 impl AppState {
@@ -86,6 +87,7 @@ impl AppState {
             data.audio_cache(),
             settings.cache_limit_mb,
         )?);
+        let http_for_photos = http.clone();
         let media = Media::start(cache.clone(), resolver.clone(), http).await?;
 
         let mut controller = Controller::new(PlayQueue::new(fastrand::Rng::new()));
@@ -99,6 +101,13 @@ impl AppState {
             db.clone(),
             settings.history_enabled,
         ));
+        let artists = crate::artists::Photos::new(
+            data.artist_photos(),
+            db.clone(),
+            innertube.clone(),
+            http_for_photos,
+            sink.clone(),
+        );
         let scanner = Scanner::new(db.clone(), covers.clone(), sink);
         Ok(Self {
             updates,
@@ -107,6 +116,7 @@ impl AppState {
             lyrics: crate::lyrics::Store::new(data.lyrics()),
             scanner,
             playlist_covers: data.playlist_covers(),
+            artists,
             covers,
             db,
             cache,

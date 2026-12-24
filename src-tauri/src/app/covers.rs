@@ -6,11 +6,14 @@ use tauri::http::{header, Request, Response, StatusCode};
 
 use super::AppState;
 
-/// `/<clave>` es una portada de álbum; `/list/<archivo>`, la de una lista.
+/// `/<clave>` es una portada de álbum; `/list/<archivo>`, la de una lista y `/artist/<archivo>`, la de un artista.
 fn locate(state: &AppState, path: &str) -> Option<PathBuf> {
-    let (dir, name) = match path.strip_prefix("list/") {
-        Some(file) => (&state.playlist_covers, file.to_owned()),
-        None => (&state.covers, format!("{path}.jpg")),
+    let (dir, name) = if let Some(file) = path.strip_prefix("list/") {
+        (state.playlist_covers.as_path(), file.to_owned())
+    } else if let Some(file) = path.strip_prefix("artist/") {
+        (state.artists.dir(), file.to_owned())
+    } else {
+        (state.covers.as_path(), format!("{path}.jpg"))
     };
     // Solo un nombre de archivo: nada de rutas.
     let plain = Path::new(&name)

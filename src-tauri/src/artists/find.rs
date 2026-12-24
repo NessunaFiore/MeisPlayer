@@ -1,0 +1,111 @@
+//! Elige en YouTube Music la foto del artista, sin adivinar: el nombre debe coincidir.
+
+use crate::error::AppResult;
+use crate::innertube::Client;
+use crate::model::Collection;
+
+/// Hosts de las imágenes de YouTube Music: nada fuera de ahí se descarga.
+const HOSTS: [&str; 3] = ["googleusercontent.com", "ggpht.com", "ytimg.com"];
+
+/// Solo letras y números, para comparar `Ana-María` con `ana maría`.
+fn plain(text: &str) -> String {
+    text.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// `A, B`, `A & B` o `A feat. B`: el primero es el principal.
+fn main_artist(name: &str) -> &str {
+    let cut = [",", ";", " & ", " feat", " ft.", " x "]
+        .iter()
+        .filter_map(|sep| name.to_lowercase().find(sep))
+        .min()
+        .unwrap_or(name.len());
+    name.get(..cut).unwrap_or(name).trim()
+}
+
+/// Imagen grande en lugar de la miniatura de la lista.
+fn bigger(url: &str) -> Option<String> {
+    let (host, rest) = url.strip_prefix("https://")?.split_once('/')?;
+    if !HOSTS
+        .iter()
+        .any(|h| host == *h || host.ends_with(&format!(".{h}")))
+    {
+        return None;
+    }
+    Some(match rest.rsplit_once("=w") {
+        Some((base, _)) => format!("https://{host}/{base}=w544-h544-l90-rj"),
+        None => url.to_owned(),
+    })
+}
+
+fn pick(found: &[Collection], wanted: &[String]) -> Option<String> {
+    found
+        .iter()
+        .filter(|c| matches!(c.kind, crate::model::CollectionKind::Artist))
+        .find(|c| wanted.contains(&plain(&c.title)))
+        .and_then(|c| c.cover_url.as_deref())
+        .and_then(bigger)
+}
+
+pub async fn photo_url(client: &Client, name: &str) -> AppResult<Option<String>> {
+    let first = main_artist(name);
+    let wanted = vec![plain(name), plain(first)];
+    let mut queries = vec![name];
+    if first != name {
+        queries.push(first);
+    }
+    for query in queries {
+        if let Some(url) = pick(&client.search_artists(query).await?, &wanted) {
+            return Ok(Some(url));
+        }
+    }
+    Ok(None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::CollectionKind;
+
+    fn artist(title: &str, cover: &str) -> Collection {
+        Collection {
+            id: "x".to_owned(),
+            params: None,
+            kind: CollectionKind::Artist,
+            title: title.to_owned(),
+            subtitle: String::new(),
+            cover_url: Some(cover.to_owned()),
+        }
+    }
+
+    #[test]
+    fn matches_the_name_and_not_a_lookalike() {
+        let found = [
+            artist(
+                "Ana Maria Cover Band",
+                "https://lh3.googleusercontent.com/a=w60-h60",
+            ),
+            artist(
+                "Ana-María",
+                "https://lh3.googleusercontent.com/b=w226-h226-l90-rj",
+            ),
+        ];
+        let wanted = vec![plain("ana maría")];
+        assert_eq!(
+            pick(&found, &wanted).as_deref(),
+            Some("https://lh3.googleusercontent.com/b=w544-h544-l90-rj")
+        );
+        assert_eq!(pick(&found, &[plain("Beto")]), None);
+    }
+
+    #[test]
+    fn only_trusted_hosts_and_main_artist() {
+        assert_eq!(bigger("https://evil.test/a=w60-h60"), None);
+        assert_eq!(bigger("http://lh3.googleusercontent.com/a"), None);
+        assert_eq!(main_artist("Ana & Beto"), "Ana");
+        assert_eq!(main_artist("Ana, Beto"), "Ana");
+        assert_eq!(main_artist("Ana"), "Ana");
+    }
+}

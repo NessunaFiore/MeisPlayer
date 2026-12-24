@@ -1,4 +1,5 @@
 mod app;
+mod artists;
 mod cache;
 mod commands;
 mod db;

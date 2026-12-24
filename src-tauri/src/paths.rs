@@ -37,6 +37,11 @@ impl DataDir {
         self.0.join("covers")
     }
 
+    /// Fotos de artista, fuera de la caché de audio: nada las expulsa.
+    pub fn artist_photos(&self) -> PathBuf {
+        self.0.join("artist_photos")
+    }
+
     pub fn playlist_covers(&self) -> PathBuf {
         self.0.join("playlist_covers")
     }

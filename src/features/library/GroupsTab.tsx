@@ -13,11 +13,13 @@ import own from '../explore/explore.module.css';
 import styles from '../view.module.css';
 import { albumsOf, artistsOf } from './groups';
 import { SongList } from './SongList';
+import { useArtistPhotos } from './useArtistPhotos';
 
 export function GroupsTab({ kind, songs }: { kind: 'albums' | 'artists'; songs: Track[] }) {
   const t = useT();
   const { group, showLibrary } = useUi();
   const groups = useMemo(() => (kind === 'albums' ? albumsOf(songs) : artistsOf(songs)), [kind, songs]);
+  const photos = useArtistPhotos(songs.length, kind === 'artists');
   const current = groups.find((g) => g.key === group);
   if (current) {
     return (
@@ -48,7 +50,7 @@ export function GroupsTab({ kind, songs }: { kind: 'albums' | 'artists'; songs: 
             subtitle={kind === 'albums' ? g.subtitle : t('playlists.count', { count: String(g.tracks.length) })}
             tone={toneOf(g.key)}
             round={kind === 'artists'}
-            src={g.coverUrl ?? undefined}
+            src={(kind === 'artists' ? photos[g.title] : undefined) ?? g.coverUrl ?? undefined}
             onClick={() => showLibrary(kind, g.key)}
           />
         ))}

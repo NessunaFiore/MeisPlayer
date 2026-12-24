@@ -1,5 +1,8 @@
 # Cambios
 
+## 6.1.4
+- Biblioteca > Artistas: la foto de cada artista se busca sola en YouTube Music, se guarda y se renueva cada 3 meses.
+
 ## 6.1.3
 - Streaming: el primer trozo de audio es de 3 MB para empezar antes, y la ficha de yt-dlp se pide solo con los campos necesarios.
 

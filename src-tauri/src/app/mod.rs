@@ -58,6 +58,8 @@ pub fn run() {
                     tracing::warn!(code = error.code(), "no se pudo revisar la biblioteca");
                 }
             });
+            // Fotos de los artistas de la biblioteca, en segundo plano y sin prisa.
+            app.state::<AppState>().artists.start();
             // Sesiones guardadas antes de tener foto de perfil.
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {

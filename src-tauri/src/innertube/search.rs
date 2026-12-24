@@ -5,15 +5,33 @@ use serde_json::{json, Value};
 use super::client::Client;
 use super::parse::entries;
 use crate::error::AppResult;
-use crate::model::{Entry, Track};
+use crate::model::{Collection, CollectionKind, Entry, Track};
 
 /// Filtro "Canciones" de la búsqueda.
 const SONGS_FILTER: &str = "EgWKAQIIAWoMEA4QChADEAQQCRAF";
+/// Filtro "Artistas".
+const ARTISTS_FILTER: &str = "EgWKAQIgAWoMEA4QChADEAQQCRAF";
 
 impl Client {
     pub async fn search_songs(&self, query: &str) -> AppResult<Vec<Track>> {
         let body = json!({ "query": query, "params": SONGS_FILTER });
         Ok(songs(&self.post("search", body, false).await?))
+    }
+}
+
+impl Client {
+    pub async fn search_artists(&self, query: &str) -> AppResult<Vec<Collection>> {
+        let body = json!({ "query": query, "params": ARTISTS_FILTER });
+        let response = self.post("search", body, false).await?;
+        Ok(entries(&response)
+            .into_iter()
+            .filter_map(|entry| match entry {
+                Entry::Collection { collection } if collection.kind == CollectionKind::Artist => {
+                    Some(collection)
+                }
+                _ => None,
+            })
+            .collect())
     }
 }
 
