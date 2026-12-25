@@ -3,5 +3,5 @@ mod info;
 mod process;
 
 pub use errors::classify;
-pub use info::Info;
+pub use info::{expiry, Info};
 pub use process::YtDlp;

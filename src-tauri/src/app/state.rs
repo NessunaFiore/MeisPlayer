@@ -15,7 +15,7 @@ use crate::paths::DataDir;
 use crate::player::{Controller, PlayQueue, PlayerService};
 use crate::session::SessionManager;
 use crate::streaming::proxy::Media;
-use crate::streaming::Resolver;
+use crate::streaming::{Resolver, Similar};
 use crate::ytdlp::YtDlp;
 
 /// Estado compartido por los comandos.
@@ -97,9 +97,10 @@ impl AppState {
         let player = Arc::new(PlayerService::new(
             controller,
             media.clone(),
+            Similar::new(innertube.clone()),
             sink.clone(),
             db.clone(),
-            settings.history_enabled,
+            &settings,
         ));
         let artists = crate::artists::Photos::new(
             data.artist_photos(),
@@ -136,6 +137,9 @@ impl AppState {
         self.player
             .history_enabled
             .store(settings.history_enabled, Ordering::Relaxed);
+        self.player
+            .auto_queue
+            .store(settings.extends_queue(), Ordering::Relaxed);
         self.innertube
             .set_language(language_code(settings.language));
         self.cache.set_limit(settings.cache_limit_mb);

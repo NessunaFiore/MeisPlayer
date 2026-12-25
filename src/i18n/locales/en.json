@@ -102,6 +102,7 @@
   "settings.cacheUsed": "In use: {used} MB",
   "settings.clearCache": "Clear cache",
   "settings.youtubeMusic": "Use YouTube Music",
+  "settings.autoQueue": "When the queue ends, add 30 similar songs",
   "lyrics.later": "Delay 100 ms",
   "error.network": "Could not reach the source",
   "error.source_unavailable": "No source available",

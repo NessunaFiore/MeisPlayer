@@ -13,6 +13,7 @@ const defaults: Settings = {
   font: 'system',
   cacheLimitMb: 512,
   youtubeMusicEnabled: true,
+  autoQueue: true,
   historyEnabled: true,
   lyricsOnline: false,
   closeToTray: true,

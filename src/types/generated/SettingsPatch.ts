@@ -4,4 +4,4 @@ import type { Language } from "./Language";
 import type { Skin } from "./Skin";
 import type { ThemeId } from "./ThemeId";
 
-export type SettingsPatch = { language?: Language, theme?: ThemeId, skin?: Skin, customPrimary?: string, customSecondary?: string, font?: FontChoice, cacheLimitMb?: number, youtubeMusicEnabled?: boolean, historyEnabled?: boolean, lyricsOnline?: boolean, closeToTray?: boolean, notifications?: boolean, discord?: boolean, discordHideTitle?: boolean, discordLyrics?: boolean, glass?: number, autoUpdateCheck?: boolean, };
+export type SettingsPatch = { language?: Language, theme?: ThemeId, skin?: Skin, customPrimary?: string, customSecondary?: string, font?: FontChoice, cacheLimitMb?: number, youtubeMusicEnabled?: boolean, autoQueue?: boolean, historyEnabled?: boolean, lyricsOnline?: boolean, closeToTray?: boolean, notifications?: boolean, discord?: boolean, discordHideTitle?: boolean, discordLyrics?: boolean, glass?: number, autoUpdateCheck?: boolean, };

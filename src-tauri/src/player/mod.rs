@@ -1,4 +1,5 @@
 mod controller;
+mod extend;
 mod order;
 mod persistence;
 mod queue;

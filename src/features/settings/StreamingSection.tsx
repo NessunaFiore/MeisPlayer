@@ -19,6 +19,7 @@ export function StreamingSection({ settings }: { settings: Settings }) {
     <section className={styles.section}>
       <h2>{t('settings.streaming')}</h2>
       <Toggle label={t('settings.youtubeMusic')} checked={settings.youtubeMusicEnabled} onChange={(youtubeMusicEnabled) => save({ youtubeMusicEnabled })} />
+      {settings.youtubeMusicEnabled && <Toggle label={t('settings.autoQueue')} checked={settings.autoQueue} onChange={(autoQueue) => save({ autoQueue })} />}
       <span>{`${t('settings.cacheLimit')}: ${settings.cacheLimitMb} MB`}</span>
       <div className={styles.slider}>
         <Slider min={100} max={2048} step={4} value={settings.cacheLimitMb} label={t('settings.cacheLimit')} onChange={(cacheLimitMb) => save({ cacheLimitMb })} />

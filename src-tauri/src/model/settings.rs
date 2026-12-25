@@ -56,6 +56,8 @@ pub struct Settings {
     /// Límite de la caché de audio en MB (tope 2048).
     pub cache_limit_mb: u32,
     pub youtube_music_enabled: bool,
+    /// Al sonar la última canción, añadir otras parecidas.
+    pub auto_queue: bool,
     /// Guardar lo escuchado para las recomendaciones locales.
     pub history_enabled: bool,
     /// Buscar en internet las letras que no estén en el equipo.
@@ -72,6 +74,13 @@ pub struct Settings {
     pub auto_update_check: bool,
 }
 
+impl Settings {
+    /// Las parecidas salen de YouTube Music: sin él no se buscan.
+    pub fn extends_queue(&self) -> bool {
+        self.auto_queue && self.youtube_music_enabled
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -83,6 +92,7 @@ impl Default for Settings {
             font: FontChoice::System,
             cache_limit_mb: crate::cache::DEFAULT_LIMIT_MB,
             youtube_music_enabled: true,
+            auto_queue: true,
             history_enabled: true,
             lyrics_online: false,
             close_to_tray: true,
@@ -116,6 +126,8 @@ pub struct SettingsPatch {
     pub cache_limit_mb: Option<u32>,
     #[ts(optional)]
     pub youtube_music_enabled: Option<bool>,
+    #[ts(optional)]
+    pub auto_queue: Option<bool>,
     #[ts(optional)]
     pub history_enabled: Option<bool>,
     #[ts(optional)]

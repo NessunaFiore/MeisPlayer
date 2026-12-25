@@ -1,5 +1,9 @@
 # Cambios
 
+## 6.1.5
+- Streaming: el audio se pide directamente a YouTube y se reutiliza el acceso que funciona; yt-dlp queda de respaldo. Una canción nueva empieza mucho antes.
+- La cola ya no se corta: al sonar la última canción se añaden 30 parecidas, también en la radio y en las listas de Explorar. Se apaga en Configuración > Streaming.
+
 ## 6.1.4
 - Biblioteca > Artistas: la foto de cada artista se busca sola en YouTube Music, se guarda y se renueva cada 3 meses.
 

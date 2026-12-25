@@ -5,7 +5,10 @@ use crate::model::{PlayerState, PlayerStatus, QueueItem, Track};
 
 #[derive(Debug, PartialEq)]
 pub enum Effect {
-    Load { start_ms: u32, autoplay: bool },
+    Load {
+        start_ms: u32,
+        autoplay: bool,
+    },
     Play,
     Pause,
     Seek(u32),
@@ -15,6 +18,8 @@ pub enum Effect {
     Position,
     Queue,
     Preload(Box<QueueItem>),
+    /// Suena la última: hay que buscar parecidas a ella.
+    Extend(Box<QueueItem>),
 }
 
 pub struct Controller {
@@ -29,6 +34,10 @@ pub struct Controller {
     pub generation: u32,
     loaded: bool,
     preloaded: bool,
+    /// Ya se pidieron parecidas en esta carga.
+    asked: bool,
+    /// La última terminó y no había más.
+    pub(super) finished: bool,
     version: u32,
 }
 
@@ -45,6 +54,8 @@ impl Controller {
             generation: 0,
             loaded: false,
             preloaded: false,
+            asked: false,
+            finished: false,
             version: 0,
         }
     }
@@ -91,6 +102,8 @@ impl Controller {
         self.generation += 1;
         self.loaded = true;
         self.preloaded = false;
+        self.asked = false;
+        self.finished = false;
         self.error = None;
         self.position_ms = start_ms;
         self.duration_ms = self.current_duration();
@@ -131,6 +144,7 @@ impl Controller {
     pub fn stop(&mut self) -> Vec<Effect> {
         self.generation += 1;
         self.loaded = false;
+        self.finished = false;
         self.position_ms = 0;
         self.error = None;
         self.status = if self.playlist.queue().current().is_some() {

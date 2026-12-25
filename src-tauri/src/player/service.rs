@@ -11,18 +11,27 @@ use super::controller::{Controller, Effect};
 use super::persistence::{save, Saved};
 use crate::db::Db;
 use crate::events::EventSink;
-use crate::model::PlayerStatus;
+use crate::model::{PlayerStatus, QueueItem, Settings};
 use crate::streaming::proxy::Media;
+use crate::streaming::Similar;
 
 const SAVE_EVERY: Duration = Duration::from_secs(5);
+/// Esperas antes de cada intento de buscar parecidas. La primera deja cargar la canción.
+const EXTEND_AFTER: [Duration; 3] = [
+    Duration::from_secs(2),
+    Duration::from_secs(10),
+    Duration::from_secs(30),
+];
 
 pub struct PlayerService {
     controller: Mutex<Controller>,
     media: Arc<Media>,
+    similar: Similar,
     sink: Arc<dyn EventSink>,
     db: Db,
     saved_at: Mutex<Instant>,
     pub history_enabled: AtomicBool,
+    pub auto_queue: AtomicBool,
     /// Última carga anotada en el historial.
     recorded: AtomicU32,
 }
@@ -31,17 +40,20 @@ impl PlayerService {
     pub fn new(
         controller: Controller,
         media: Arc<Media>,
+        similar: Similar,
         sink: Arc<dyn EventSink>,
         db: Db,
-        history_enabled: bool,
+        settings: &Settings,
     ) -> Self {
         Self {
             controller: Mutex::new(controller),
             media,
+            similar,
             sink,
             db,
             saved_at: Mutex::new(Instant::now()),
-            history_enabled: AtomicBool::new(history_enabled),
+            history_enabled: AtomicBool::new(settings.history_enabled),
+            auto_queue: AtomicBool::new(settings.extends_queue()),
             recorded: AtomicU32::new(0),
         }
     }
@@ -57,7 +69,7 @@ impl PlayerService {
     }
 
     /// Los efectos se ejecutan con el candado tomado para no desordenar eventos.
-    pub fn apply(&self, action: impl FnOnce(&mut Controller) -> Vec<Effect>) {
+    pub fn apply(self: &Arc<Self>, action: impl FnOnce(&mut Controller) -> Vec<Effect>) {
         let mut controller = self.lock();
         let effects = action(&mut controller);
         let mut important = false;
@@ -134,7 +146,7 @@ impl PlayerService {
         );
     }
 
-    fn run(&self, controller: &Controller, effect: Effect) {
+    fn run(self: &Arc<Self>, controller: &Controller, effect: Effect) {
         match effect {
             Effect::Load { start_ms, autoplay } => {
                 if let Some(item) = controller.playlist.queue().current() {
@@ -177,11 +189,31 @@ impl PlayerService {
                     }
                 });
             }
+            Effect::Extend(item) => {
+                let service = self.clone();
+                tokio::spawn(async move { service.extend(*item).await });
+            }
+        }
+    }
+
+    /// Busca canciones parecidas a la última y las añade detrás.
+    async fn extend(self: Arc<Self>, item: QueueItem) {
+        for wait in EXTEND_AFTER {
+            tokio::time::sleep(wait).await;
+            let wanted = self.auto_queue.load(Ordering::Relaxed)
+                && self.read(|c| c.playlist.queue().current_id() == Some(item.item_id.as_str()));
+            if !wanted {
+                return;
+            }
+            match self.similar.to(&item.track).await {
+                Ok(found) => return self.apply(|c| c.extend(&item.item_id, found)),
+                Err(error) => tracing::warn!(%error, "no se pudieron buscar parecidas"),
+            }
         }
     }
 
     /// Motivo por el que el motor de audio no pudo reproducir la pista actual.
-    pub fn fail(&self, generation: u32) {
+    pub fn fail(self: &Arc<Self>, generation: u32) {
         self.apply(|controller| {
             let code = controller
                 .playlist

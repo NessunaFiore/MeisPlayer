@@ -1,3 +1,4 @@
+//! Cada vídeo se pide por la vía rápida y, si falla, con yt-dlp.
 //! Cadena de respaldo: el vídeo de la pista, YouTube Music y por último YouTube.
 
 use std::collections::HashMap;
@@ -9,6 +10,7 @@ use async_trait::async_trait;
 use rusqlite::{params, OptionalExtension};
 use tokio::sync::{Mutex as AsyncMutex, Semaphore};
 
+use super::direct::Direct;
 use super::source::{AudioSource, Origin, Upstream};
 use super::sources::{YouTube, YouTubeMusic};
 use crate::db::Db;
@@ -22,6 +24,9 @@ use crate::ytdlp::{Info, YtDlp};
 const EXPIRY_MARGIN_S: u64 = 120;
 
 pub struct Resolver {
+    direct: Direct,
+    /// Veces seguidas que se rechazó el audio de una pista ya resuelta.
+    rejected: Mutex<HashMap<String, u32>>,
     ytdlp: Arc<YtDlp>,
     session: Arc<SessionManager>,
     music: YouTubeMusic,
@@ -43,6 +48,8 @@ impl Resolver {
         music_enabled: bool,
     ) -> Self {
         Self {
+            direct: Direct::default(),
+            rejected: Mutex::default(),
             music: YouTubeMusic(client),
             youtube: YouTube(ytdlp.clone()),
             ytdlp,
@@ -79,7 +86,26 @@ impl Resolver {
         pending.entry(id.to_owned()).or_default().clone()
     }
 
-    async fn resolve_video(&self, video_id: &str) -> AppResult<Upstream> {
+    /// Cuenta los rechazos seguidos. El primero estrena identidad; con más, solo yt-dlp.
+    fn note_rejection(&self, id: &str, force: bool) -> bool {
+        let mut rejected = self.rejected.lock().unwrap_or_else(PoisonError::into_inner);
+        if !force {
+            rejected.remove(id);
+            return true;
+        }
+        self.direct.drop_identity();
+        let times = rejected.entry(id.to_owned()).or_default();
+        *times += 1;
+        *times == 1
+    }
+
+    async fn resolve_video(&self, video_id: &str, direct: bool) -> AppResult<Upstream> {
+        if direct && self.direct.available() {
+            match self.direct.resolve(video_id).await {
+                Ok(upstream) => return Ok(upstream),
+                Err(error) => tracing::info!(%error, "vía rápida fallida; se usa yt-dlp"),
+            }
+        }
         let host = if self.music_enabled.load(Ordering::Relaxed) {
             "music.youtube.com"
         } else {
@@ -137,13 +163,13 @@ impl Resolver {
             .await
     }
 
-    async fn find(&self, track: &Track) -> AppResult<Upstream> {
+    async fn find(&self, track: &Track, direct: bool) -> AppResult<Upstream> {
         let TrackRef::Stream { video_id } = &track.source else {
             return Err(AppError::InvalidInput("la pista es local"));
         };
         let preferred = self.saved_match(track.id.clone()).await?;
         let first = preferred.unwrap_or_else(|| video_id.clone());
-        let mut failure = match self.resolve_video(&first).await {
+        let mut failure = match self.resolve_video(&first, direct).await {
             Ok(upstream) => return Ok(upstream),
             Err(error) => error,
         };
@@ -161,7 +187,7 @@ impl Resolver {
                 }
             };
             for id in candidates.into_iter().filter(|id| *id != first).take(2) {
-                match self.resolve_video(&id).await {
+                match self.resolve_video(&id, direct).await {
                     Ok(upstream) => {
                         self.save_match(track.id.clone(), id).await?;
                         return Ok(upstream);
@@ -179,12 +205,13 @@ impl Origin for Resolver {
     async fn resolve(&self, track: &Track, force: bool) -> AppResult<Upstream> {
         let turn = self.turn(&track.id);
         let _turn = turn.lock().await;
+        let direct = self.note_rejection(&track.id, force);
         if !force {
             if let Some(upstream) = self.cached(&track.id) {
                 return Ok(upstream);
             }
         }
-        let upstream = self.find(track).await?;
+        let upstream = self.find(track, direct).await?;
         self.urls
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

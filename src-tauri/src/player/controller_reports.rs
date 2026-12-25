@@ -41,6 +41,12 @@ impl Controller {
                 effects.push(Effect::Preload(Box::new(item.clone())));
             }
         }
+        if status == PlayerStatus::Playing && !self.asked && self.is_last() {
+            self.asked = true;
+            if let Some(item) = self.playlist.queue().current() {
+                effects.push(Effect::Extend(Box::new(item.clone())));
+            }
+        }
         effects
     }
 
@@ -51,7 +57,9 @@ impl Controller {
         let movement = self.playlist.advance(true);
         self.touch();
         if movement == Move::End {
-            return self.stop();
+            let effects = self.stop();
+            self.finished = true;
+            return effects;
         }
         self.follow(movement)
     }

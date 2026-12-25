@@ -14,6 +14,10 @@ language: Language | null, theme: ThemeId, skin: Skin, customPrimary: string, cu
  */
 cacheLimitMb: number, youtubeMusicEnabled: boolean, 
 /**
+ * Al sonar la última canción, añadir otras parecidas.
+ */
+autoQueue: boolean, 
+/**
  * Guardar lo escuchado para las recomendaciones locales.
  */
 historyEnabled: boolean, 

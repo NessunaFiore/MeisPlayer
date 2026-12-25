@@ -21,13 +21,17 @@ impl Info {
         }
     }
 
-    /// Las URL de YouTube declaran su caducidad en el parámetro `expire`.
     pub fn expires_at(&self) -> Option<u64> {
-        let query = self.url.split_once('?')?.1;
-        query
-            .split('&')
-            .find_map(|pair| pair.strip_prefix("expire=")?.parse().ok())
+        expiry(&self.url)
     }
+}
+
+/// Las URL de YouTube declaran su caducidad en el parámetro `expire`.
+pub fn expiry(url: &str) -> Option<u64> {
+    let query = url.split_once('?')?.1;
+    query
+        .split('&')
+        .find_map(|pair| pair.strip_prefix("expire=")?.parse().ok())
 }
 
 #[cfg(test)]

@@ -102,6 +102,7 @@
   "settings.cacheUsed": "In uso: {used} MB",
   "settings.clearCache": "Svuota cache",
   "settings.youtubeMusic": "Usa YouTube Music",
+  "settings.autoQueue": "Alla fine della coda, aggiungi 30 brani simili",
   "lyrics.later": "Ritarda 100 ms",
   "error.network": "Impossibile raggiungere la sorgente",
   "error.source_unavailable": "Nessuna sorgente disponibile",
