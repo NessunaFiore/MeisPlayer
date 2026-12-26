@@ -1,5 +1,13 @@
 # Cambios
 
+## 6.2.0
+- Vincular con MeisPlayer de Android por la red Wi-Fi, sin servidores: ver y controlar lo que suena en el otro dispositivo y pasar la música de uno a otro. Se vincula una vez, escaneando un QR o con un código, en Configuración > Vincular con el teléfono.
+- Party en casa: los invitados escanean un QR y, desde una página web en la misma red Wi-Fi, ven qué suena, buscan, agregan, ordenan y quitan canciones.
+- Party online: una cola compartida entre personas con MeisPlayer, en PC o Android, cada una en su casa. Suena en todos a la vez o en un solo dispositivo, y se ve quién puso cada canción.
+- Opción para guardar lo que escuchas en el historial de tu cuenta de YouTube Music.
+- Las actualizaciones se instalan solas, sin la ventana del instalador, y la app se vuelve a abrir.
+- La sesión de YouTube se renueva sola en segundo plano y recuerda el último perfil. Se apaga en Configuración.
+
 ## 6.1.5
 - Streaming: el audio se pide directamente a YouTube y se reutiliza el acceso que funciona; yt-dlp queda de respaldo. Una canción nueva empieza mucho antes.
 - La cola ya no se corta: al sonar la última canción se añaden 30 parecidas, también en la radio y en las listas de Explorar. Se apaga en Configuración > Streaming.

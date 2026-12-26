@@ -11,7 +11,8 @@ use super::controller::{Controller, Effect};
 use super::persistence::{save, Saved};
 use crate::db::Db;
 use crate::events::EventSink;
-use crate::model::{PlayerStatus, QueueItem, Settings};
+use crate::innertube::Client;
+use crate::model::{PlayerStatus, QueueItem, Settings, TrackRef};
 use crate::streaming::proxy::Media;
 use crate::streaming::Similar;
 
@@ -27,11 +28,15 @@ pub struct PlayerService {
     controller: Mutex<Controller>,
     media: Arc<Media>,
     similar: Similar,
+    account: Arc<Client>,
     sink: Arc<dyn EventSink>,
     db: Db,
     saved_at: Mutex<Instant>,
     pub history_enabled: AtomicBool,
+    pub youtube_history: AtomicBool,
     pub auto_queue: AtomicBool,
+    /// En una party online la cola la llevan entre todos: no se añaden parecidas.
+    pub in_room: AtomicBool,
     /// Última carga anotada en el historial.
     recorded: AtomicU32,
 }
@@ -40,7 +45,7 @@ impl PlayerService {
     pub fn new(
         controller: Controller,
         media: Arc<Media>,
-        similar: Similar,
+        account: Arc<Client>,
         sink: Arc<dyn EventSink>,
         db: Db,
         settings: &Settings,
@@ -48,12 +53,15 @@ impl PlayerService {
         Self {
             controller: Mutex::new(controller),
             media,
-            similar,
+            similar: Similar::new(account.clone()),
+            account,
             sink,
             db,
             saved_at: Mutex::new(Instant::now()),
             history_enabled: AtomicBool::new(settings.history_enabled),
+            youtube_history: AtomicBool::new(settings.youtube_history),
             auto_queue: AtomicBool::new(settings.extends_queue()),
+            in_room: AtomicBool::new(false),
             recorded: AtomicU32::new(0),
         }
     }
@@ -105,7 +113,6 @@ impl PlayerService {
         let half = state.duration_ms.map_or(u32::MAX, |d| d / 2);
         if state.status != PlayerStatus::Playing
             || state.position_ms < half.min(30_000)
-            || !self.history_enabled.load(Ordering::Relaxed)
             || self.recorded.swap(controller.generation, Ordering::Relaxed) == controller.generation
         {
             return;
@@ -113,6 +120,20 @@ impl PlayerService {
         let Some(item) = state.item else {
             return;
         };
+        if let TrackRef::Stream { video_id } = &item.track.source {
+            if self.youtube_history.load(Ordering::Relaxed) {
+                let (account, video) = (self.account.clone(), video_id.clone());
+                tokio::spawn(async move {
+                    match account.mark_listened(&video).await {
+                        Ok(()) => tracing::info!("escucha anotada en YouTube Music"),
+                        Err(error) => tracing::warn!(%error, "no se anotó en YouTube Music"),
+                    }
+                });
+            }
+        }
+        if !self.history_enabled.load(Ordering::Relaxed) {
+            return;
+        }
         let db = self.db.clone();
         tokio::spawn(async move {
             let saved = db
@@ -201,6 +222,7 @@ impl PlayerService {
         for wait in EXTEND_AFTER {
             tokio::time::sleep(wait).await;
             let wanted = self.auto_queue.load(Ordering::Relaxed)
+                && !self.in_room.load(Ordering::Relaxed)
                 && self.read(|c| c.playlist.queue().current_id() == Some(item.item_id.as_str()));
             if !wanted {
                 return;

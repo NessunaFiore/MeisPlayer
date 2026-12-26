@@ -15,12 +15,15 @@ const defaults: Settings = {
   youtubeMusicEnabled: true,
   autoQueue: true,
   historyEnabled: true,
+  youtubeHistory: false,
+  autoRenewSession: true,
   lyricsOnline: false,
   closeToTray: true,
   notifications: true,
   discord: false,
   discordHideTitle: false,
   discordLyrics: false,
+  linkEnabled: false,
   glass: 0,
   autoUpdateCheck: true,
 };
@@ -64,6 +67,12 @@ export function stubCall(command: string, args?: Record<string, unknown>): unkno
       return { jobs: [], options: { format: 'mp3', folder: '', lyrics: false }, running: false, paused: false };
     case 'spotify_status':
       return { mode: 'public', hasKeys: false, authorized: false };
+    case 'link_status':
+      return { listening: false, name: 'PC', address: null, code: null, qr: null, devices: [] };
+    case 'party_status':
+      return { url: null, qr: null, guests: [], by: {} };
+    case 'online_status':
+      return { code: null, qr: null, me: null, host: false, connected: false, room: null };
     case 'session_status':
       return { connected: false, accountName: null, photoUrl: null, expired: false, profileChosen: false, legacyAvailable: false };
     case 'explore_home':

@@ -6,6 +6,7 @@
 @import './tokens/shadow.css';
 @import './tokens/motion.css';
 @import './tokens/z.css';
+@import './tokens/qr.css';
 @import './tint.css';
 @import './themes/presets.css';
 @import './themes/light.css';

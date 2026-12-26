@@ -7,6 +7,7 @@ mod similar;
 mod source;
 mod sources;
 
+pub use matcher::{rank, Candidate};
 pub use resolver::Resolver;
 pub use similar::Similar;
 #[cfg(test)]

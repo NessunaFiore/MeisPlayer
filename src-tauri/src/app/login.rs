@@ -9,9 +9,12 @@ use crate::error::{AppError, AppResult};
 use crate::session::{Cookie, Jar, SessionManager};
 
 const LABEL: &str = "login";
+const HIDDEN: &str = "renew";
 const START: &str = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F";
 const SITES: [&str; 2] = ["https://music.youtube.com/", "https://www.youtube.com/"];
 const POLL: Duration = Duration::from_millis(1500);
+/// Si Google pide algo, la ventana oculta nunca llega: se abandona.
+const GIVE_UP: Duration = Duration::from_secs(45);
 
 fn internal(error: impl ToString) -> AppError {
     AppError::Internal(error.to_string())
@@ -34,6 +37,46 @@ pub async fn open(app: AppHandle, session: Arc<SessionManager>) -> AppResult<()>
     Ok(())
 }
 
+/// Repite el inicio de sesión sin mostrar nada, con la cuenta que Google ya recuerda.
+/// `false` si hace falta que la persona intervenga.
+pub async fn renew(app: &AppHandle, session: &SessionManager) -> AppResult<bool> {
+    let profile = crate::paths::DataDir::resolve()?.login_profile();
+    let busy = [LABEL, HIDDEN]
+        .iter()
+        .any(|label| app.get_webview_window(label).is_some());
+    if busy || !profile.exists() {
+        return Ok(false);
+    }
+    let url: Url = START.parse().map_err(internal)?;
+    let window = WebviewWindowBuilder::new(app, HIDDEN, WebviewUrl::External(url))
+        .title("MeisPlayer")
+        .visible(false)
+        .focused(false)
+        .skip_taskbar(true)
+        .data_directory(profile)
+        .build()
+        .map_err(internal)?;
+    let started = tokio::time::Instant::now();
+    let mut jar = None;
+    while jar.is_none() && started.elapsed() < GIVE_UP {
+        tokio::time::sleep(POLL).await;
+        jar = arrived(&window).then(|| read_cookies(&window));
+    }
+    if let Err(error) = window.destroy() {
+        tracing::warn!(%error, "no se pudo cerrar la ventana oculta");
+    }
+    match jar.filter(Jar::is_signed_in) {
+        Some(jar) => session.renew(jar).map(|()| true),
+        None => Ok(false),
+    }
+}
+
+fn arrived(window: &WebviewWindow) -> bool {
+    window
+        .url()
+        .is_ok_and(|url| url.host_str() == Some("music.youtube.com"))
+}
+
 async fn watch(app: AppHandle, window: WebviewWindow, session: Arc<SessionManager>) {
     loop {
         tokio::time::sleep(POLL).await;
@@ -41,10 +84,7 @@ async fn watch(app: AppHandle, window: WebviewWindow, session: Arc<SessionManage
         if app.get_webview_window(LABEL).is_none() {
             return;
         }
-        let arrived = window
-            .url()
-            .is_ok_and(|url| url.host_str() == Some("music.youtube.com"));
-        if !arrived {
+        if !arrived(&window) {
             continue;
         }
         let jar = read_cookies(&window);

@@ -10,6 +10,7 @@ import { DiagnosticsSection } from './DiagnosticsSection';
 import { EasterEgg } from './EasterEgg';
 import { IntegrationsSection } from './IntegrationsSection';
 import { AccountSection } from './AccountSection';
+import { LinkSection } from './LinkSection';
 import { LANGUAGES } from './languages';
 import { PrivacySection } from './PrivacySection';
 import { StreamingSection } from './StreamingSection';
@@ -36,7 +37,8 @@ export function SettingsView() {
               onChange={(language) => save({ language })}
             />
           </section>
-          <AccountSection />
+          <AccountSection settings={settings.data} />
+          <LinkSection settings={settings.data} />
           <StreamingSection settings={settings.data} />
           <IntegrationsSection settings={settings.data} />
           <PrivacySection settings={settings.data} />

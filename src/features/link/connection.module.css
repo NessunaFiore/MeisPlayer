@@ -1,0 +1,13 @@
+.stage { display: grid; gap: var(--space-2); width: min(420px, 100%); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); text-align: center; }
+.scene { display: flex; align-items: center; gap: var(--space-3); }
+.middle { display: grid; color: var(--color-accent); }
+.line { position: relative; flex: 1; height: 3px; border-radius: var(--radius-full); background: var(--color-border); transition: background 400ms; }
+.line i { position: absolute; top: -4px; left: 0; width: 11px; height: 11px; border-radius: var(--radius-full); background: var(--color-accent); opacity: 0; animation: travel 1.2s ease-in-out infinite; }
+.line i:nth-child(2) { animation-delay: 0.4s; }
+.line i:nth-child(3) { animation-delay: 0.8s; }
+.scene[data-connected='true'] .line { background: var(--color-accent); }
+.scene[data-connected='true'] .line i { animation: none; }
+.scene[data-connected='true'] .middle { animation: arrive 450ms ease-out; }
+@keyframes travel { 0% { left: 0; opacity: 0; } 20%, 80% { opacity: 1; } 100% { left: calc(100% - 11px); opacity: 0; } }
+@keyframes arrive { 0% { transform: scale(0.4); } 70% { transform: scale(1.2); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .line i, .scene[data-connected='true'] .middle { animation: none; } }

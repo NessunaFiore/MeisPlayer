@@ -2,15 +2,18 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/ui/Button/Button';
 import { Select } from '../../components/ui/Select/Select';
+import { Toggle } from '../../components/ui/Toggle/Toggle';
 import { useReport } from '../../hooks/useReport';
 import { useT } from '../../i18n';
 import { session } from '../../services/ipc/session';
 import { useSession } from '../../services/queries/session';
 import type { Browser } from '../../types/generated/Browser';
+import type { Settings } from '../../types/generated/Settings';
 import { AccountAvatar } from '../account/AccountAvatar';
 import account from '../account/account.module.css';
 import { ProfileList } from '../account/ProfileList';
 import styles from '../view.module.css';
+import { useSaveSettings } from './useSaveSettings';
 
 const BROWSERS: { value: Browser; label: string }[] = [
   { value: 'firefox', label: 'Firefox' },
@@ -19,8 +22,9 @@ const BROWSERS: { value: Browser; label: string }[] = [
   { value: 'brave', label: 'Brave' },
 ];
 
-export function AccountSection() {
+export function AccountSection({ settings }: { settings: Settings }) {
   const t = useT();
+  const save = useSaveSettings();
   const report = useReport();
   const client = useQueryClient();
   const status = useSession().data;
@@ -71,6 +75,13 @@ export function AccountSection() {
           </>
         )}
       </div>
+      {status?.connected && (
+        <>
+          <Toggle label={t('settings.autoRenew')} checked={settings.autoRenewSession} onChange={(autoRenewSession) => save({ autoRenewSession })} />
+          <Toggle label={t('settings.youtubeHistory')} checked={settings.youtubeHistory} onChange={(youtubeHistory) => save({ youtubeHistory })} />
+          <span className={styles.muted}>{t('settings.youtubeHistoryHint')}</span>
+        </>
+      )}
       <span className={styles.muted}>{t('account.fallback')}</span>
       <div className={styles.row}>
         <Select label={t('account.browser')} value={browser} options={BROWSERS} onChange={setBrowser} />

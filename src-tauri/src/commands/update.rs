@@ -22,7 +22,7 @@ pub async fn update_check(state: State<'_, AppState>) -> AppResult<Option<Update
     Ok(found.map(|i| UpdateInfo { version: i.version }))
 }
 
-/// Descarga el instalador, lo abre y cierra la app para que pueda sustituirla.
+/// Descarga el instalador y se cierra; él sustituye la app sin ventanas y la vuelve a abrir.
 #[tauri::command]
 pub async fn update_install(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
     let Some(installer) = update::newer(&state.updates).await? else {
@@ -34,9 +34,9 @@ pub async fn update_install(app: AppHandle, state: State<'_, AppState>) -> AppRe
     })
     .await?;
     state.player.flush().await;
-    // Modo pasivo, sin asistente, y volver a abrir al terminar.
+    // En silencio, y volver a abrir al terminar.
     std::process::Command::new(path)
-        .args(["/P", "/R", "/UPDATE"])
+        .args(["/S", "/R", "/UPDATE"])
         .spawn()
         .map_err(|e| AppError::Internal(e.to_string()))?;
     app.exit(0);

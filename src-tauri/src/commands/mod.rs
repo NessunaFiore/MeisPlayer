@@ -7,7 +7,10 @@ mod downloads;
 mod explore;
 mod history;
 mod library;
+mod link;
 mod lyrics;
+mod online;
+mod party;
 mod player;
 mod playlists;
 mod queue;
@@ -128,6 +131,21 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         system_integration::autostart_set,
         v5::v5_installed,
         v5::v5_uninstall,
+        link::link_status,
+        link::link_pair,
+        link::link_forget,
+        link::link_command,
+        link::link_push,
+        link::link_pull,
+        online::online_status,
+        online::online_create,
+        online::online_join,
+        online::online_ask,
+        online::online_leave,
+        party::party_status,
+        party::party_start,
+        party::party_stop,
+        party::party_open,
         update::update_check,
         update::update_install,
     ]

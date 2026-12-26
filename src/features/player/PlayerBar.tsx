@@ -10,6 +10,8 @@ import { mini } from '../../services/ipc/mini';
 import { player, queue } from '../../services/ipc/player';
 import { usePlayer } from '../../stores/player';
 import { useUi } from '../../stores/ui';
+import { DevicesButton } from '../link/DevicesButton';
+import { PartyButton } from '../party/PartyButton';
 import { Equalizer } from './Equalizer';
 import { errorKey } from './errorKey';
 import styles from './PlayerBar.module.css';
@@ -53,6 +55,8 @@ export function PlayerBar({ top = false }: { top?: boolean }) {
         <SeekBar />
       </div>
       <div className={styles.side}>
+        <PartyButton below={top} />
+        <DevicesButton below={top} />
         <Equalizer below={top} />
         <IconButton icon={PictureInPicture2} label={t('mini.open')} onClick={() => void mini.open()} />
         <IconButton icon={MicVocal} label={t('player.lyrics')} active={panel === 'lyrics'} onClick={() => togglePanel('lyrics')} />

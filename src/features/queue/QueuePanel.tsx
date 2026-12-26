@@ -1,6 +1,7 @@
-import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Trash2, X } from 'lucide-react';
 import { useState, type MouseEvent } from 'react';
 import { CoverImage } from '../../components/ui/CoverImage/CoverImage';
+import { IconButton } from '../../components/ui/IconButton/IconButton';
 import { EmptyState } from '../../components/ui/StateView/StateView';
 import { formatTime } from '../../hooks/format';
 import { toneOf } from '../../hooks/tone';
@@ -13,7 +14,8 @@ import { trackActions } from '../player/trackActions';
 import { playOrder } from './playOrder';
 import styles from './QueuePanel.module.css';
 
-export function QueuePanel() {
+/** `by`: en una party, quién pidió cada canción; entonces cada fila lleva su botón de quitar. */
+export function QueuePanel({ by }: { by?: Partial<Record<string, string>> }) {
   const t = useT();
   const snapshot = usePlayer((s) => s.queue);
   const { items, currentItemId: current, shuffle } = snapshot;
@@ -44,6 +46,7 @@ export function QueuePanel() {
       {playOrder(snapshot).map((item) => (
         <li
           key={item.itemId}
+          className={styles.item}
           draggable={movable(item)}
           onDragStart={() => setDragged(item.itemId)}
           onDragOver={(event) => event.preventDefault()}
@@ -62,10 +65,13 @@ export function QueuePanel() {
             <CoverImage src={item.track.coverUrl ?? undefined} tone={toneOf(item.track.id)} className={styles.cover} />
             <span className={styles.text}>
               <span>{item.track.title}</span>
-              <span className={styles.muted}>{item.track.artists.join(', ')}</span>
+              <span className={styles.muted}>{[item.track.artists.join(', '), by?.[item.itemId]].filter(Boolean).join(' · ')}</span>
             </span>
             <span className={styles.muted}>{item.track.durationMs ? formatTime(item.track.durationMs) : ''}</span>
           </button>
+          {by && item.itemId !== current && (
+            <IconButton icon={X} label={t('menu.remove')} onClick={() => void queue.remove(item.itemId)} />
+          )}
         </li>
       ))}
     </ul>

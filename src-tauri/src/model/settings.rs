@@ -60,6 +60,10 @@ pub struct Settings {
     pub auto_queue: bool,
     /// Guardar lo escuchado para las recomendaciones locales.
     pub history_enabled: bool,
+    /// Anotar lo escuchado en el historial de YouTube Music.
+    pub youtube_history: bool,
+    /// Renovar la sesión sola, sin mostrar la ventana de Google.
+    pub auto_renew_session: bool,
     /// Buscar en internet las letras que no estén en el equipo.
     pub lyrics_online: bool,
     /// Cerrar la ventana la deja junto al reloj.
@@ -68,6 +72,8 @@ pub struct Settings {
     pub discord: bool,
     pub discord_hide_title: bool,
     pub discord_lyrics: bool,
+    /// Dejar que un teléfono vinculado se conecte por la red local.
+    pub link_enabled: bool,
     /// Transparencia de la ventana, de 0 (opaca) a 100.
     pub glass: u8,
     /// Buscar una versión nueva al abrir.
@@ -94,12 +100,16 @@ impl Default for Settings {
             youtube_music_enabled: true,
             auto_queue: true,
             history_enabled: true,
+            // Escribe en la cuenta de quien la usa: se activa a propósito.
+            youtube_history: false,
+            auto_renew_session: true,
             lyrics_online: false,
             close_to_tray: true,
             notifications: true,
             discord: false,
             discord_hide_title: false,
             discord_lyrics: false,
+            link_enabled: false,
             glass: 0,
             auto_update_check: true,
         }
@@ -131,6 +141,10 @@ pub struct SettingsPatch {
     #[ts(optional)]
     pub history_enabled: Option<bool>,
     #[ts(optional)]
+    pub youtube_history: Option<bool>,
+    #[ts(optional)]
+    pub auto_renew_session: Option<bool>,
+    #[ts(optional)]
     pub lyrics_online: Option<bool>,
     #[ts(optional)]
     pub close_to_tray: Option<bool>,
@@ -142,6 +156,8 @@ pub struct SettingsPatch {
     pub discord_hide_title: Option<bool>,
     #[ts(optional)]
     pub discord_lyrics: Option<bool>,
+    #[ts(optional)]
+    pub link_enabled: Option<bool>,
     #[ts(optional)]
     pub glass: Option<u8>,
     #[ts(optional)]

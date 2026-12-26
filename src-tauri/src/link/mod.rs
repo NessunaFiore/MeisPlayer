@@ -1,0 +1,26 @@
+//! Vinculación con el teléfono por la red local, sin servidores externos.
+//!
+//! El PC escucha y el teléfono se conecta: recibe por una respuesta que no termina y envía
+//! con peticiones sueltas. Todo mensaje va cifrado con la clave que se acuerda al emparejar.
+
+mod connection;
+mod crypto;
+mod discovery;
+mod hub;
+mod orders;
+mod pairing;
+mod protocol;
+mod qr;
+mod server;
+mod status;
+mod store;
+mod tracks;
+
+pub use discovery::local_address;
+pub use hub::Hub;
+pub use pairing::random_code;
+pub use protocol::Action;
+pub use protocol::LinkTrack;
+pub use qr::web as web_qr;
+pub use status::LinkStatus;
+pub use tracks::{outgoing, Finder};

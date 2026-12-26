@@ -29,6 +29,21 @@ fn persists_across_restarts_and_signs_out() {
     let third = SessionManager::open(&data, Arc::new(Silent));
     assert_eq!(third.page_id().as_deref(), Some("123"));
     assert!(third.status().profile_chosen && third.status().account_name.is_none());
+    // Renovar conserva el canal; entrar de nuevo recuerda el último.
+    again.mark_expired();
+    again.renew(fake_jar()).expect("renew");
+    assert!(!again.status().expired);
+    assert_eq!(again.page_id().as_deref(), Some("123"));
+    assert!(again.profile_to_settle().is_none());
+    again.sign_out().expect("sign out");
+    again.sign_in(fake_jar()).expect("sign in again");
+    assert!(again.status().profile_chosen && again.page_id().is_none());
+    let last = again.profile_to_settle().expect("last profile");
+    again.settle_profile(last.clone(), false).expect("foreign");
+    assert!(!again.status().profile_chosen);
+    again.sign_in(fake_jar()).expect("sign in once more");
+    again.settle_profile(last, true).expect("own");
+    assert_eq!(again.page_id().as_deref(), Some("123"));
     again.sign_out().expect("sign out");
     assert!(!again.status().connected && !data.session().exists());
     std::fs::remove_dir_all(dir).expect("clean");

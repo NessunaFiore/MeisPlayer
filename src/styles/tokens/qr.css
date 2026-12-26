@@ -1,0 +1,2 @@
+/* El QR siempre va oscuro sobre blanco: con los colores del tema algunas cámaras no lo leen. */
+:root { --qr-paper: #ffffff; --qr-ink: #571445; --qr-eye: #971a5a; }

@@ -72,6 +72,11 @@ impl DataDir {
         self.0.join("session.bin")
     }
 
+    /// Último canal usado: sobrevive al cierre de sesión.
+    pub fn last_profile(&self) -> PathBuf {
+        self.0.join("profile.bin")
+    }
+
     /// Archivos de cookies de vida corta; se vacía al arrancar.
     pub fn session_temp(&self) -> PathBuf {
         self.0.join("tmp")
@@ -85,6 +90,11 @@ impl DataDir {
     /// Perfil de WebView2 de la ventana de inicio de sesión.
     pub fn login_profile(&self) -> PathBuf {
         self.0.join("webview-login")
+    }
+
+    /// Teléfonos vinculados y sus claves, cifrados.
+    pub fn links(&self) -> PathBuf {
+        self.0.join("links.bin")
     }
 
     pub fn logs(&self) -> PathBuf {

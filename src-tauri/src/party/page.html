@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#120913">
+<title>MeisPlayer Party</title>
+<style>
+:root { color-scheme: dark; --bg: #120913; --surface: #1b0d1d; --raised: #2a1027; --text: #f8eaf4; --muted: #bda9bb; --accent: #ff68bc; --on-accent: #21091b; --border: #4a1c40; --red: #c62839; --tint: #6b1f52; --row: 68px; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 16px/1.35 system-ui, sans-serif; padding: 0 0 calc(24px + env(safe-area-inset-bottom)); }
+main, .player > div { max-width: 640px; margin: 0 auto; }
+main { padding: 0 16px; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.muted { color: var(--muted); font-size: 14px; }
+.cut { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.player { position: sticky; top: 0; z-index: 5; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; background: linear-gradient(90deg, var(--tint), color-mix(in srgb, var(--tint) 55%, var(--bg)) 60%, var(--bg)); box-shadow: 0 6px 24px #0008; transition: --tint .4s; }
+.now { display: flex; align-items: center; gap: 12px; }
+.cover { flex: none; width: 48px; height: 48px; border-radius: 8px; object-fit: cover; background: var(--raised); }
+.now .cover { width: 60px; height: 60px; border-radius: 10px; }
+.text { flex: 1; min-width: 0; }
+.name { font-weight: 600; }
+.player .muted { color: #ffffffc4; }
+.time { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.bar { flex: 1; height: 4px; border-radius: 4px; background: #ffffff40; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 100%; background: #fff; transform-origin: left; transform: scaleX(0); }
+h2 { font-size: 18px; margin: 24px 0 8px; }
+.search { display: flex; gap: 8px; margin-top: 20px; }
+input { width: 100%; min-width: 0; padding: 12px 16px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); }
+input::placeholder { color: var(--muted); }
+ul { list-style: none; padding: 0; }
+.track { display: flex; align-items: center; gap: 12px; height: var(--row); }
+.add { flex: none; min-width: 44px; height: 44px; border: 0; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 24px; line-height: 1; }
+.add:disabled { background: var(--raised); color: var(--muted); font-size: 18px; cursor: default; }
+#queue li { position: relative; height: var(--row); overflow: hidden; border-bottom: 1px solid var(--border); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+#queue .track { position: relative; background: var(--bg); height: 100%; transition: transform .18s; }
+.drop { position: absolute; inset: 0; padding-right: 18px; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; background: var(--red); color: #fff; font-weight: 600; font-size: 14px; }
+.drop span { width: 64px; text-align: center; line-height: 1.2; }
+#queue li:not(.swiping) .drop { visibility: hidden; }
+.grip { flex: none; display: grid; grid-template-columns: 5px 5px; gap: 5px; place-content: center; width: 36px; height: 100%; border: 0; background: none; touch-action: none; cursor: grab; }
+.grip i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+#queue.sorting li { transition: transform .15s; }
+#queue li.held { z-index: 2; transition: none; box-shadow: 0 8px 24px #000a; }
+#queue li.held .track { background: var(--raised); }
+li.held .grip i { background: var(--accent); }
+.by { color: var(--accent); }
+dialog { margin: auto; width: min(360px, calc(100% - 32px)); padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--raised); color: var(--text); }
+dialog::backdrop { background: #000b; }
+dialog p { margin: 8px 0 18px; overflow-wrap: anywhere; }
+.two { display: flex; gap: 10px; }
+.two button, .go { flex: 1; min-height: 46px; padding: 0 14px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); font-weight: 600; }
+.two .red { background: var(--red); border-color: var(--red); color: #fff; }
+.go { background: var(--accent); border-color: var(--accent); color: var(--on-accent); width: 100%; margin-top: 12px; }
+#say { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: calc(100% - 32px); padding: 10px 18px; border-radius: 99px; background: var(--text); color: var(--bg); font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 9; }
+#say.on { opacity: 1; }
+#over { display: none; padding: 30vh 24px; text-align: center; }
+.closed #over { display: block; } .closed main, .closed .player { display: none; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="player"><div>
+  <div class="now"><img class="cover" id="cover" alt=""><div class="text"><div class="muted cut" id="host"></div><div class="name cut" id="title"></div><div class="muted cut" id="artist"></div></div></div>
+  <div class="time"><span id="pos">0:00</span><div class="bar"><i id="fill"></i></div><span id="dur">0:00</span></div>
+</div></header>
+<main>
+  <form class="search" id="form" role="search"><input id="q" type="search" autocomplete="off" enterkeyhint="search" maxlength="100"></form>
+  <p class="muted" id="hint" role="status" style="margin-top:10px"></p>
+  <ul id="results"></ul>
+  <h2 id="qt"></h2><p class="muted" id="how"></p>
+  <ul id="queue"></ul>
+</main>
+<p id="over" role="status"></p>
+<div id="say" role="status"></div>
+<dialog id="ask"><h3 id="askT"></h3><p id="askN"></p><div class="two"><button id="no"></button><button id="yes" class="red"></button></div></dialog>
+<dialog id="who"><form id="whoF"><h3 id="whoT"></h3><p class="muted" id="whoH"></p><input id="nick" maxlength="24" autocomplete="nickname"><button class="go" id="whoB"></button></form></dialog>
+<script>
+'use strict';
+const words = {
+  es: { find: 'Buscar una canción', none: 'No encontramos nada con ese nombre.', wait: 'Buscando...', bad: 'No se pudo buscar. Inténtalo otra vez.', queue: 'Lo que sigue', how: 'Mantén presionados los puntitos para mover una canción. Deslízala a la izquierda para eliminarla.', empty: 'Aún no hay canciones. Agrega la primera.', added: 'Agregada a la cola', dup: 'Ya está en la cola', full: 'La cola está llena', fail: 'No se pudo. Inténtalo otra vez.', shuffle: 'El anfitrión tiene activado el modo aleatorio', del: 'Eliminar', sure: '¿Eliminar esta canción?', no: 'Cancelar', removed: 'Eliminada de la cola', party: 'Party de', nothing: 'No hay nada sonando', over: 'La party terminó.', lost: 'Sin conexión con la party. Reintentando...', name: '¿Cómo te llamas?', nameH: 'Se verá junto a las canciones que agregues.', join: 'Entrar', move: 'Mover', add: 'Agregar' },
+  en: { find: 'Search for a song', none: 'We found nothing with that name.', wait: 'Searching...', bad: 'The search failed. Try again.', queue: 'Up next', how: 'Hold the dots to move a song. Swipe it left to remove it.', empty: 'No songs yet. Add the first one.', added: 'Added to the queue', dup: 'Already in the queue', full: 'The queue is full', fail: 'That did not work. Try again.', shuffle: 'The host has shuffle turned on', del: 'Remove', sure: 'Remove this song?', no: 'Cancel', removed: 'Removed from the queue', party: 'Party by', nothing: 'Nothing is playing', over: 'The party is over.', lost: 'Lost the party. Trying again...', name: 'What is your name?', nameH: 'It shows next to the songs you add.', join: 'Join', move: 'Move', add: 'Add' },
+  pt: { find: 'Buscar uma música', none: 'Não encontramos nada com esse nome.', wait: 'Buscando...', bad: 'A busca falhou. Tente de novo.', queue: 'A seguir', how: 'Segure os pontinhos para mover uma música. Deslize para a esquerda para excluí-la.', empty: 'Ainda não há músicas. Adicione a primeira.', added: 'Adicionada à fila', dup: 'Já está na fila', full: 'A fila está cheia', fail: 'Não deu certo. Tente de novo.', shuffle: 'O anfitrião ativou o modo aleatório', del: 'Excluir', sure: 'Excluir esta música?', no: 'Cancelar', removed: 'Excluída da fila', party: 'Party de', nothing: 'Nada tocando', over: 'A party acabou.', lost: 'Sem conexão com a party. Tentando de novo...', name: 'Como você se chama?', nameH: 'Aparece ao lado das músicas que você adicionar.', join: 'Entrar', move: 'Mover', add: 'Adicionar' },
+  it: { find: 'Cerca una canzone', none: 'Non abbiamo trovato nulla con quel nome.', wait: 'Ricerca...', bad: 'Ricerca non riuscita. Riprova.', queue: 'Prossime', how: 'Tieni premuti i puntini per spostare una canzone. Scorrila a sinistra per eliminarla.', empty: 'Ancora nessuna canzone. Aggiungi la prima.', added: 'Aggiunta alla coda', dup: 'È già in coda', full: 'La coda è piena', fail: 'Non riuscito. Riprova.', shuffle: 'Chi ospita ha attivato la riproduzione casuale', del: 'Elimina', sure: 'Eliminare questa canzone?', no: 'Annulla', removed: 'Eliminata dalla coda', party: 'Party di', nothing: 'Non sta suonando nulla', over: 'La party è finita.', lost: 'Connessione persa. Nuovo tentativo...', name: 'Come ti chiami?', nameH: 'Appare accanto alle canzoni che aggiungi.', join: 'Entra', move: 'Sposta', add: 'Aggiungi' },
+};
+const lang = navigator.language.slice(0, 2), T = words[lang] || words.es;
+document.documentElement.lang = words[lang] ? lang : 'es';
+const $ = (id) => document.getElementById(id);
+const base = location.pathname.replace(/\/+$/, '');
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* modo privado */ } } };
+const me = store.get('meis.id') || Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+store.set('meis.id', me);
+let nick = store.get('meis.name') || '';
+let state = null, queue = [], rev = -1, at = 0, busy = false, misses = 0, tintOf = '';
+
+for (const [id, key] of Object.entries({ qt: 'queue', how: 'how', askT: 'sure', no: 'no', yes: 'del', whoT: 'name', whoH: 'nameH', whoB: 'join', over: 'over' })) $(id).textContent = T[key];
+$('q').placeholder = T.find; $('q').setAttribute('aria-label', T.find); $('nick').setAttribute('aria-label', T.name);
+
+const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const link = (url) => (url && url.startsWith('/') ? base + url : url) || '';
+function cover(img, url) { url = link(url); if (img.dataset.u === url) return; img.dataset.u = url; img.style.visibility = url ? '' : 'hidden'; if (url) img.src = url; else img.removeAttribute('src'); }
+let hush; function say(text) { $('say').textContent = text; $('say').classList.add('on'); clearTimeout(hush); hush = setTimeout(() => $('say').classList.remove('on'), 2200); }
+
+/** Color dominante de la portada, para el degradado del reproductor. */
+function tint(url) {
+  url = link(url); if (url === tintOf) return; tintOf = url;
+  const paint = (c) => { if (url === tintOf) document.documentElement.style.setProperty('--tint', c); };
+  if (!url) return paint('#6b1f52');
+  const img = new Image(); img.crossOrigin = 'anonymous';
+  img.onerror = () => paint('#6b1f52');
+  img.onload = () => {
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 16;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0, 16, 16);
+      const d = x.getImageData(0, 0, 16, 16).data; let r = 0, g = 0, b = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) { const w = 1 + Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]); r += d[i] * w; g += d[i + 1] * w; b += d[i + 2] * w; n += w; }
+      const k = Math.min(1, 120 / Math.max(1, (r * .3 + g * .59 + b * .11) / n));
+      paint(`rgb(${[r, g, b].map((v) => Math.round(v / n * k)).join(' ')})`);
+    } catch { paint('#6b1f52'); }
+  };
+  img.src = url;
+}
+
+async function send(path, body) {
+  const r = await fetch(base + path, { method: 'POST', body: JSON.stringify({ guest: me, name: nick, ...body }) });
+  if (r.status === 404) throw Object.assign(new Error('gone'), { code: 'fail' });
+  if (!r.ok) throw Object.assign(new Error('no'), { code: (await r.text()) });
+}
+const why = (e) => T[{ dup: 'dup', full: 'full', shuffle: 'shuffle' }[e.code] || 'fail'];
+
+async function refresh() {
+  try {
+    const r = await fetch(`${base}/state?guest=${me}&name=${encodeURIComponent(nick)}&rev=${rev}`, { cache: 'no-store' });
+    if (r.status === 404) { document.body.classList.add('closed'); return; }
+    if (!r.ok) throw new Error('state');
+    document.body.classList.remove('closed');
+    if (misses > 2) $('hint').textContent = '';
+    misses = 0; state = await r.json(); at = performance.now();
+    const c = state.current;
+    $('host').textContent = `${T.party} ${state.host}`;
+    $('title').textContent = c ? c.title : T.nothing; $('artist').textContent = c ? c.artist : '';
+    cover($('cover'), c && c.cover); tint(c && c.cover);
+    if (state.queue && !busy) { queue = state.queue; rev = state.rev; drawQueue(); }
+  } catch { if (++misses === 3) $('hint').textContent = T.lost; }
+}
+(async function loop() { for (;;) { if (!document.hidden) await refresh(); await new Promise((ok) => setTimeout(ok, 1500)); } })();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+setInterval(() => {
+  if (!state) return;
+  const pos = Math.min(state.duration || Infinity, state.position + (state.playing ? performance.now() - at : 0));
+  $('pos').textContent = clock(pos); $('dur').textContent = clock(state.duration);
+  $('fill').style.transform = `scaleX(${state.duration ? Math.min(1, pos / state.duration) : 0})`;
+}, 250);
+
+function line(t) {
+  const row = make('div', 'track'), img = make('img', 'cover'), text = make('div', 'text');
+  img.alt = ''; img.draggable = false; cover(img, t.cover);
+  const sub = make('div', 'muted cut', t.artist);
+  if (t.by) { sub.append(t.artist ? ' · ' : ''); sub.append(make('span', 'by', t.by)); }
+  text.append(make('div', 'name cut', t.title), sub); row.append(img, text);
+  return row;
+}
+
+let asked = 0, typing;
+async function search() {
+  const q = $('q').value.trim(), turn = ++asked;
+  if (q.length < 2) { $('results').replaceChildren(); $('hint').textContent = ''; return; }
+  $('hint').textContent = T.wait;
+  try {
+    const r = await fetch(`${base}/search?q=${encodeURIComponent(q)}`);
+    if (!r.ok) throw new Error('search');
+    const found = await r.json(); if (turn !== asked) return;
+    $('hint').textContent = found.length ? '' : T.none;
+    $('results').replaceChildren(...found.map((t) => {
+      const li = make('li'), row = line(t), b = make('button', 'add', '+');
+      b.setAttribute('aria-label', `${T.add} ${t.title}`);
+      b.onclick = async () => {
+        b.disabled = true;
+        try { await send('/add', { id: t.id }); b.textContent = '✓'; say(T.added); refresh(); }
+        catch (e) { if (e.code === 'dup') b.textContent = '✓'; else b.disabled = false; say(why(e)); }
+      };
+      row.append(b); li.append(row); return li;
+    }));
+  } catch { if (turn === asked) $('hint').textContent = T.bad; }
+}
+$('q').oninput = () => { clearTimeout(typing); typing = setTimeout(search, 450); };
+$('form').onsubmit = (e) => { e.preventDefault(); clearTimeout(typing); $('q').blur(); search(); };
+
+function drawQueue() {
+  const focused = document.activeElement?.closest?.('#queue li')?.dataset.id;
+  $('how').textContent = queue.length ? T.how : T.empty;
+  $('queue').replaceChildren(...queue.map((t, i) => {
+    const li = make('li'); li.dataset.id = t.id;
+    const drop = make('div', 'drop'); drop.setAttribute('aria-hidden', 'true'); drop.append(make('span', '', T.del), make('span', '', '✕'));
+    const row = line(t), grip = make('button', 'grip'); grip.append(make('i'), make('i'), make('i'), make('i'));
+    grip.setAttribute('aria-label', `${T.move} ${t.title}`);
+    grip.onkeydown = (e) => {
+      if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); move(i, i - 1); }
+      if (e.key === 'ArrowDown' && i < queue.length - 1) { e.preventDefault(); move(i, i + 1); }
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); confirmRemove(t, () => {}); }
+    };
+    row.prepend(grip); li.append(drop, row); sortable(li, grip, i); swipeable(li, row, grip, t); return li;
+  }));
+  if (focused) $('queue').querySelector(`li[data-id="${CSS.escape(focused)}"] .grip`)?.focus();
+}
+
+async function move(from, to) {
+  const [t] = queue.splice(from, 1); queue.splice(to, 0, t); drawQueue();
+  try { await send('/move', { id: t.id, before: queue[to + 1]?.id ?? null }); } catch (e) { say(why(e)); rev = -1; }
+  refresh();
+}
+
+/** Mantener presionados los puntitos y mover arriba o abajo. */
+function sortable(li, grip, from) {
+  grip.oncontextmenu = (e) => e.preventDefault();
+  grip.onpointerdown = (e) => {
+    if (e.button || busy) return;
+    grip.setPointerCapture(e.pointerId);
+    const size = li.offsetHeight, rows = [...$('queue').children], start = e.clientY + scrollY;
+    let y = e.clientY, to = from, held = false, frame;
+    const hold = setTimeout(() => { held = busy = true; li.classList.add('held'); $('queue').classList.add('sorting'); navigator.vibrate?.(15); follow(); }, 180);
+    const follow = () => {
+      const edge = 90; if (y < edge + 90) scrollBy(0, -8); else if (y > innerHeight - edge) scrollBy(0, 8);
+      const dy = Math.max(-from * size, Math.min((rows.length - 1 - from) * size, y + scrollY - start));
+      to = from + Math.round(dy / size); li.style.transform = `translateY(${dy}px)`;
+      rows.forEach((r, i) => { if (r !== li) r.style.transform = i > from && i <= to ? `translateY(${-size}px)` : i < from && i >= to ? `translateY(${size}px)` : ''; });
+      frame = requestAnimationFrame(follow);
+    };
+    grip.onpointermove = (m) => { y = m.clientY; };
+    const end = (drop) => () => {
+      clearTimeout(hold); cancelAnimationFrame(frame); grip.onpointermove = grip.onpointerup = grip.onpointercancel = null;
+      if (!held) return;
+      busy = false; $('queue').classList.remove('sorting');
+      if (drop && to !== from) move(from, to); else drawQueue();
+    };
+    grip.onpointerup = end(true); grip.onpointercancel = end(false);
+  };
+}
+
+/** Deslizar a la izquierda descubre "Eliminar"; al soltar se pide confirmación. */
+function swipeable(li, row, grip, t) {
+  li.onpointerdown = (e) => {
+    if (e.button || busy || grip.contains(e.target)) return;
+    const x0 = e.clientX, y0 = e.clientY; let dx = 0, on = false;
+    const back = () => { row.style.transition = ''; row.style.transform = ''; busy = false; setTimeout(() => li.classList.remove('swiping'), 180); };
+    li.onpointermove = (m) => {
+      dx = m.clientX - x0;
+      if (!on) { if (dx > -10 || Math.abs(m.clientY - y0) > -dx) return; on = busy = true; li.setPointerCapture(e.pointerId); li.classList.add('swiping'); row.style.transition = 'none'; }
+      row.style.transform = `translateX(${Math.max(-140, Math.min(0, dx))}px)`;
+    };
+    const stop = () => { li.onpointermove = li.onpointerup = li.onpointercancel = null; };
+    li.onpointercancel = () => { stop(); if (on) back(); };
+    li.onpointerup = () => {
+      stop(); if (!on) return;
+      if (dx > -70) return back();
+      row.style.transition = ''; row.style.transform = 'translateX(-100px)'; confirmRemove(t, back);
+    };
+  };
+}
+
+function confirmRemove(t, cancel) {
+  const box = $('ask'); let sure = false; busy = true; $('askN').textContent = [t.title, t.artist].filter(Boolean).join(' · ');
+  $('no').onclick = () => box.close(); $('yes').onclick = () => { sure = true; box.close(); };
+  box.onclose = async () => {
+    busy = false; if (!sure) return cancel();
+    try { await send('/remove', { id: t.id }); queue = queue.filter((o) => o.id !== t.id); drawQueue(); say(T.removed); } catch (e) { cancel(); say(why(e)); }
+    refresh();
+  };
+  box.showModal();
+}
+
+$('whoF').onsubmit = (e) => { e.preventDefault(); nick = $('nick').value.trim(); store.set('meis.name', nick); $('who').close(); refresh(); };
+if (!nick) $('who').showModal();
+</script>
+</body>
+</html>

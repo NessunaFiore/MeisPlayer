@@ -1,0 +1,4 @@
+.qr { display: block; width: min(300px, 100%); border-radius: var(--radius-lg); background: var(--qr-paper); }
+.ink { fill: var(--qr-ink); }
+.paper { fill: var(--qr-paper); }
+.eye { fill: var(--qr-eye); }

@@ -8,6 +8,7 @@ use crate::error::{AppError, AppResult};
 use crate::session::SessionManager;
 
 const BASE: &str = "https://music.youtube.com/youtubei/v1";
+const ORIGIN: &str = "https://music.youtube.com";
 const CLIENT_VERSION: &str = "1.20261201.01.00";
 
 pub struct Client {
@@ -50,6 +51,24 @@ impl Client {
         let body = request.send().await?.error_for_status()?.text().await?;
         let start = body.find('{').unwrap_or(0);
         Ok(serde_json::from_str(&body[start..])?)
+    }
+
+    /// Petición GET con la cuenta y el canal elegidos.
+    pub(super) async fn visit(&self, url: reqwest::Url) -> AppResult<()> {
+        let headers = self.session.headers().ok_or(AppError::AuthRequired)?;
+        let mut request = self.http.get(url).header("Origin", ORIGIN);
+        for (name, value) in headers {
+            request = request.header(name, value);
+        }
+        if let Some(page) = self.session.page_id() {
+            request = request.header("X-Goog-PageId", page);
+        }
+        request.send().await?.error_for_status()?;
+        Ok(())
+    }
+
+    pub(super) fn signed_in(&self) -> bool {
+        self.session.headers().is_some()
     }
 
     /// `signed` adjunta las cookies si hay sesión.

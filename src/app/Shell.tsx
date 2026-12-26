@@ -7,6 +7,9 @@ import { PlayerBar } from '../features/player/PlayerBar';
 import { ProfilePrompt } from '../features/account/ProfilePrompt';
 import { PropertiesDialog } from '../features/library/PropertiesDialog';
 import { usePlayback } from '../features/player/usePlayback';
+import { useLinkEvents } from '../services/queries/link';
+import { useOnlineEvents } from '../services/queries/online';
+import { usePartyEvents } from '../services/queries/party';
 import { useSessionEvents } from '../services/queries/session';
 import { useUi } from '../stores/ui';
 import styles from './Shell.module.css';
@@ -19,6 +22,9 @@ export function Shell() {
   const karaoke = useUi((s) => s.view === 'lyrics');
   usePlayback();
   useSessionEvents();
+  useLinkEvents();
+  usePartyEvents();
+  useOnlineEvents();
   return (
     <div className={styles.shell} data-player={karaoke ? 'none' : top ? 'top' : 'bottom'}>
       <Sidebar />

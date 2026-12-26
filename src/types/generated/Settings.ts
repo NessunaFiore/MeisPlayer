@@ -22,6 +22,14 @@ autoQueue: boolean,
  */
 historyEnabled: boolean, 
 /**
+ * Anotar lo escuchado en el historial de YouTube Music.
+ */
+youtubeHistory: boolean, 
+/**
+ * Renovar la sesión sola, sin mostrar la ventana de Google.
+ */
+autoRenewSession: boolean, 
+/**
  * Buscar en internet las letras que no estén en el equipo.
  */
 lyricsOnline: boolean, 
@@ -29,6 +37,10 @@ lyricsOnline: boolean,
  * Cerrar la ventana la deja junto al reloj.
  */
 closeToTray: boolean, notifications: boolean, discord: boolean, discordHideTitle: boolean, discordLyrics: boolean, 
+/**
+ * Dejar que un teléfono vinculado se conecte por la red local.
+ */
+linkEnabled: boolean, 
 /**
  * Transparencia de la ventana, de 0 (opaca) a 100.
  */

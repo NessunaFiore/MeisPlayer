@@ -1,5 +1,6 @@
 mod browse;
 mod client;
+mod listened;
 mod parse;
 mod profiles;
 mod search;

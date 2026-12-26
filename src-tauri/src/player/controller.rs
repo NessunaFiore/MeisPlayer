@@ -36,6 +36,8 @@ pub struct Controller {
     preloaded: bool,
     /// Ya se pidieron parecidas en esta carga.
     asked: bool,
+    /// Aumenta cada vez que se cambia de minuto a mano.
+    seeks: u32,
     /// La última terminó y no había más.
     pub(super) finished: bool,
     version: u32,
@@ -55,6 +57,7 @@ impl Controller {
             loaded: false,
             preloaded: false,
             asked: false,
+            seeks: 0,
             finished: false,
             version: 0,
         }
@@ -184,6 +187,7 @@ impl Controller {
     }
 
     pub fn seek(&mut self, position_ms: u32) -> Vec<Effect> {
+        self.seeks = self.seeks.wrapping_add(1);
         let limit = self.duration_ms.unwrap_or(u32::MAX);
         self.position_ms = position_ms.min(limit);
         let mut effects = vec![Effect::Position];
@@ -202,6 +206,20 @@ impl Controller {
     pub fn set_muted(&mut self, muted: bool) -> Vec<Effect> {
         self.muted = muted;
         vec![Effect::Volume, Effect::State]
+    }
+
+    /// Aumenta con cada cambio de la cola.
+    pub fn version(&self) -> u32 {
+        self.version
+    }
+
+    /// Sigue lo que sonaba en otro dispositivo, en su mismo orden y minuto.
+    pub fn take_over(&mut self, tracks: Vec<Track>, at: u32, autoplay: bool) -> Vec<Effect> {
+        self.playlist.set_shuffle(false);
+        self.playlist.replace(tracks, 0);
+        let mut effects = self.queue_changed();
+        effects.extend(self.load(at, autoplay));
+        effects
     }
 
     fn touch(&mut self) {
@@ -258,6 +276,10 @@ impl Controller {
 
 #[path = "controller_reports.rs"]
 mod reports;
+
+#[path = "controller_party.rs"]
+mod party;
+pub use party::{Seen, Wanted};
 
 #[cfg(test)]
 #[path = "controller_tests.rs"]

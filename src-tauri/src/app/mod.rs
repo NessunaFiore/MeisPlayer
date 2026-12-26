@@ -4,6 +4,7 @@ mod covers;
 mod events;
 pub mod login;
 pub mod mini;
+mod renew;
 mod state;
 pub mod v5;
 pub mod window;
@@ -68,6 +69,7 @@ pub fn run() {
                     refresh_account(&handle).await;
                 }
             });
+            tauri::async_runtime::spawn(renew::run(app.handle().clone()));
             tracing::info!(version = env!("CARGO_PKG_VERSION"), "inicio");
             Ok(())
         })
@@ -114,6 +116,17 @@ pub fn run() {
 /// Pide el nombre de la cuenta recién conectada; si falla, la sesión sigue valiendo.
 pub async fn refresh_account(app: &tauri::AppHandle) {
     let state = app.state::<AppState>();
+    if let Some(last) = state.session.profile_to_settle() {
+        // Si no se puede comprobar, se pregunta como la primera vez.
+        let belongs = state
+            .innertube
+            .profiles()
+            .await
+            .is_ok_and(|found| found.iter().any(|p| p.id == last));
+        if let Err(error) = state.session.settle_profile(last, belongs) {
+            tracing::warn!(code = error.code(), "no se pudo recuperar el canal");
+        }
+    }
     match state.innertube.account().await {
         Ok(Some((name, photo))) => {
             if let Err(error) = state.session.set_account(name, photo) {

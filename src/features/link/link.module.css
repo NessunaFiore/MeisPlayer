@@ -1,0 +1,22 @@
+.panel { position: fixed; z-index: 20; right: var(--space-4); bottom: calc(var(--size-playerbar) + var(--space-2)); display: grid; gap: var(--space-4); width: 360px; max-height: 70vh; overflow-y: auto; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-raised); color: var(--color-text); box-shadow: var(--shadow-sm); }
+.panel[data-below='true'] { bottom: auto; top: calc(var(--size-playerbar) + var(--space-2)); }
+.card { display: grid; gap: var(--space-3); min-width: 0; }
+.muted { color: var(--color-text-muted); font-size: var(--text-sm); }
+.now { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.cover { width: 48px; flex: none; }
+.text { display: grid; flex: 1; min-width: 0; }
+.text > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.title { font-weight: var(--weight-medium); }
+.line { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.line > :nth-child(2) { flex: 1; }
+.list { display: grid; gap: var(--space-2); }
+.row { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.row:disabled { cursor: default; opacity: 0.6; }
+.row[aria-pressed='true'] { border-color: var(--color-accent); }
+.row[aria-pressed='true'] svg { color: var(--color-accent); }
+.name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.queue { display: grid; margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.queue button { display: grid; width: 100%; padding: var(--space-2); border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.queue button:hover, .queue button:focus-visible { background: var(--color-surface); }
+.code { font-size: var(--text-2xl); font-weight: var(--weight-bold); letter-spacing: 0.12em; user-select: all; }
+.device { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: min(420px, 100%); }

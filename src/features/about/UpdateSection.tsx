@@ -25,6 +25,7 @@ export function UpdateSection() {
     void report(updates.install().finally(() => setInstalling(false)));
   };
   const status = () => {
+    if (installing && percent === 100) return t('update.restarting');
     if (installing) return t('update.downloading', { percent: String(percent ?? 0) });
     if (check.isFetching) return t('state.loading');
     if (check.isError) return t('update.failed');

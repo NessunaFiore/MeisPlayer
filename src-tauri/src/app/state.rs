@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -10,12 +10,13 @@ use crate::error::AppResult;
 use crate::events::EventSink;
 use crate::innertube::Client;
 use crate::library::Scanner;
+use crate::link::{Finder, Hub};
 use crate::model::{Language, Settings};
 use crate::paths::DataDir;
 use crate::player::{Controller, PlayQueue, PlayerService};
 use crate::session::SessionManager;
 use crate::streaming::proxy::Media;
-use crate::streaming::{Resolver, Similar};
+use crate::streaming::Resolver;
 use crate::ytdlp::YtDlp;
 
 /// Estado compartido por los comandos.
@@ -36,6 +37,10 @@ pub struct AppState {
     pub covers: PathBuf,
     pub playlist_covers: PathBuf,
     pub artists: Arc<crate::artists::Photos>,
+    pub auto_renew: AtomicBool,
+    pub link: Arc<Hub>,
+    pub party: Arc<crate::party::Party>,
+    pub online: Arc<crate::online::Online>,
 }
 
 impl AppState {
@@ -97,7 +102,7 @@ impl AppState {
         let player = Arc::new(PlayerService::new(
             controller,
             media.clone(),
-            Similar::new(innertube.clone()),
+            innertube.clone(),
             sink.clone(),
             db.clone(),
             &settings,
@@ -109,8 +114,29 @@ impl AppState {
             http_for_photos,
             sink.clone(),
         );
+        let finder = || Finder {
+            db: db.clone(),
+            covers: covers.clone(),
+            client: innertube.clone(),
+        };
+        let online = crate::online::Online::new(finder(), player.clone(), sink.clone())?;
+        let link = Hub::open(data.links(), finder(), player.clone(), sink.clone())?;
+        if let Err(error) = link.set_enabled(settings.link_enabled).await {
+            tracing::warn!(%error, "no se pudo abrir la vinculación");
+        }
+        let party = crate::party::Party::new(
+            innertube.clone(),
+            covers.clone(),
+            player.clone(),
+            link.clone(),
+            sink.clone(),
+        );
         let scanner = Scanner::new(db.clone(), covers.clone(), sink);
         Ok(Self {
+            auto_renew: AtomicBool::new(settings.auto_renew_session),
+            link,
+            party,
+            online,
             updates,
             downloads,
             spotify,
@@ -138,10 +164,16 @@ impl AppState {
             .history_enabled
             .store(settings.history_enabled, Ordering::Relaxed);
         self.player
+            .youtube_history
+            .store(settings.youtube_history, Ordering::Relaxed);
+        self.auto_renew
+            .store(settings.auto_renew_session, Ordering::Relaxed);
+        self.player
             .auto_queue
             .store(settings.extends_queue(), Ordering::Relaxed);
         self.innertube
             .set_language(language_code(settings.language));
+        self.link.set_enabled(settings.link_enabled).await?;
         self.cache.set_limit(settings.cache_limit_mb);
         self.cache.trim(self.media.pinned()).await
     }

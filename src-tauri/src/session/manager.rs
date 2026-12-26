@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
+use tokio::sync::Notify;
 use ts_rs::TS;
 
 use super::cookie_file::{purge, CookieFile};
@@ -44,10 +45,15 @@ struct Stored {
 struct State {
     stored: Option<Stored>,
     expired: bool,
+    /// Se está comprobando si el último canal pertenece a la cuenta nueva.
+    settling: bool,
 }
 
 pub struct SessionManager {
     file: PathBuf,
+    last_profile: PathBuf,
+    /// Avisa de que la sesión dejó de valer.
+    pub rejected: Notify,
     legacy: PathBuf,
     temp: PathBuf,
     state: Mutex<State>,
@@ -71,8 +77,10 @@ impl SessionManager {
             temp,
             state: Mutex::new(State {
                 stored: stored.flatten(),
-                expired: false,
+                ..State::default()
             }),
+            last_profile: data.last_profile(),
+            rejected: Notify::new(),
             sink,
         }
     }
@@ -88,7 +96,8 @@ impl SessionManager {
             account_name: state.stored.as_ref().and_then(|s| s.account_name.clone()),
             photo_url: state.stored.as_ref().and_then(|s| s.photo_url.clone()),
             expired: state.expired,
-            profile_chosen: state.stored.as_ref().is_some_and(|s| s.profile.is_some()),
+            profile_chosen: state.settling
+                || state.stored.as_ref().is_some_and(|s| s.profile.is_some()),
             legacy_available: self.legacy.exists(),
         }
     }
@@ -121,7 +130,47 @@ impl SessionManager {
         *self.lock() = State {
             stored: Some(stored),
             expired: false,
+            settling: self.last_profile.exists(),
         };
+        self.notify();
+        Ok(())
+    }
+
+    /// Cambia las cookies de la misma cuenta sin tocar el canal ni el nombre.
+    pub fn renew(&self, jar: Jar) -> AppResult<()> {
+        if !jar.is_signed_in() {
+            return Err(AppError::InvalidInput(
+                "las cookies no contienen una sesión",
+            ));
+        }
+        {
+            let mut state = self.lock();
+            let Some(stored) = state.stored.as_mut() else {
+                return Ok(());
+            };
+            stored.jar = jar;
+            self.persist(stored)?;
+            state.expired = false;
+        }
+        self.notify();
+        Ok(())
+    }
+
+    /// Canal que se usaba antes de este inicio de sesión, si falta comprobarlo.
+    pub fn profile_to_settle(&self) -> Option<String> {
+        if !self.lock().settling {
+            return None;
+        }
+        let bytes = vault::read(&self.last_profile).ok()?;
+        String::from_utf8(bytes).ok()
+    }
+
+    /// Con `false` no es de esta cuenta y habrá que preguntar.
+    pub fn settle_profile(&self, id: String, belongs: bool) -> AppResult<()> {
+        self.lock().settling = false;
+        if belongs {
+            return self.select_profile(id);
+        }
         self.notify();
         Ok(())
     }
@@ -147,6 +196,7 @@ impl SessionManager {
             let Some(stored) = state.stored.as_mut() else {
                 return Ok(());
             };
+            vault::write(&self.last_profile, id.as_bytes())?;
             stored.profile = Some(id);
             stored.account_name = None;
             stored.photo_url = None;
@@ -186,6 +236,7 @@ impl SessionManager {
             }
             state.expired = true;
         }
+        self.rejected.notify_one();
         self.notify();
     }
 
