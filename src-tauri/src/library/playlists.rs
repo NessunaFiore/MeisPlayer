@@ -7,7 +7,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::error::{AppError, AppResult};
-use crate::model::Track;
+use crate::model::{ListRef, Track};
 
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -186,6 +186,33 @@ pub fn import(
         |r| r.get(0),
     )?;
     replace(connection, id, tracks)
+}
+
+/// Suma una canción a la copia de una lista remota; la crea si no existe. Si ya estaba, no cambia nada.
+pub fn append(connection: &mut Connection, list: &ListRef, track: &Track) -> AppResult<()> {
+    let transaction = connection.transaction()?;
+    transaction.execute(
+        "INSERT INTO playlists(name, ytmusic_playlist_id, created_at) VALUES(?1, ?2, unixepoch())
+         ON CONFLICT(ytmusic_playlist_id) DO NOTHING",
+        params![list.name, list.id],
+    )?;
+    let id: u32 = transaction.query_row(
+        "SELECT id FROM playlists WHERE ytmusic_playlist_id = ?1",
+        [&list.id],
+        |r| r.get(0),
+    )?;
+    transaction.execute(
+        "INSERT OR REPLACE INTO saved_tracks VALUES(?1, ?2)",
+        params![track.id, serde_json::to_string(track)?],
+    )?;
+    transaction.execute(
+        "INSERT INTO playlist_items
+         SELECT ?1, (SELECT COALESCE(MAX(pos) + 1, 0) FROM playlist_items WHERE playlist_id = ?1), ?2
+         WHERE NOT EXISTS (SELECT 1 FROM playlist_items WHERE playlist_id = ?1 AND track_id = ?2)",
+        params![id, track.id],
+    )?;
+    transaction.commit()?;
+    Ok(())
 }
 
 #[cfg(test)]

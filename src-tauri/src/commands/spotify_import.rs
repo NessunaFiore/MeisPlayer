@@ -57,7 +57,7 @@ pub async fn spotify_import(
         found: u32::try_from(tracks.len()).unwrap_or(u32::MAX),
         total: u32::try_from(total).unwrap_or(u32::MAX),
     };
-    let remote = format!("spotify:{id}");
+    let remote = spotify::list_id(&id);
     state
         .db
         .call(move |c| playlists::import(c, &remote, &name, &tracks))

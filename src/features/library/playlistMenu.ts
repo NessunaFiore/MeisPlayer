@@ -8,6 +8,7 @@ import { queryClient } from '../../services/queries/client';
 import { useMenu, type MenuEntry } from '../../stores/menu';
 import { useToasts } from '../../stores/toast';
 import type { Collection } from '../../types/generated/Collection';
+import type { ListRef } from '../../types/generated/ListRef';
 import type { PlaylistSummary } from '../../types/generated/PlaylistSummary';
 import type { Track } from '../../types/generated/Track';
 import { downloadTracks } from '../downloads/startDownload';
@@ -57,6 +58,10 @@ export const playCollection = (collection: Collection) =>
     await playAll(await songsOf(collection));
   });
 
+/** Un álbum ya se agrupa solo en la biblioteca; una lista hay que crearla. */
+export const listOf = ({ kind, id, title }: Collection): ListRef | null =>
+  kind === 'playlist' || kind === 'mix' ? { id, name: title } : null;
+
 /** Clic derecho en una lista guardada. */
 export const savedMenu = (event: MouseEvent, list: PlaylistSummary, t: T) =>
   show(event, [
@@ -65,8 +70,8 @@ export const savedMenu = (event: MouseEvent, list: PlaylistSummary, t: T) =>
     { label: t('menu.download'), icon: Download, run: () => void attempt(async () => downloadTracks(await playlists.tracks(list.id))) },
   ]);
 
-/** Clic derecho en una lista, un álbum o una mezcla de Explorar o de la cuenta. */
-export function collectionMenu(event: MouseEvent, collection: Collection, t: T) {
+/** Clic derecho en una lista, un álbum o una mezcla. `inLibrary`: ya sale en la biblioteca y no se ofrece importarla. */
+export function collectionMenu(event: MouseEvent, collection: Collection, t: T, inLibrary = false) {
   if (!['playlist', 'album', 'mix'].includes(collection.kind)) return;
   const songs = async () => {
     useToasts.getState().push('info', 'toast.preparing');
@@ -80,7 +85,7 @@ export function collectionMenu(event: MouseEvent, collection: Collection, t: T) 
   show(event, [
     { label: t('menu.playNow'), icon: Play, run: () => playCollection(collection) },
     { label: t('menu.addToQueue'), icon: ListStart, run: () => void attempt(async () => enqueue(await songs())) },
-    { label: t('menu.download'), icon: Download, run: () => void attempt(async () => downloadTracks(await songs())) },
-    ...(collection.kind === 'playlist' ? [{ label: t('playlists.import'), icon: ListPlus, run: () => void attempt(save) }] : []),
+    { label: t('menu.download'), icon: Download, run: () => void attempt(async () => downloadTracks(await songs(), listOf(collection))) },
+    ...(collection.kind === 'playlist' && !inLibrary ? [{ label: t('playlists.import'), icon: ListPlus, run: () => void attempt(save) }] : []),
   ]);
 }

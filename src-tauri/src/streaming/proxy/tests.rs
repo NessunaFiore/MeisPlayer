@@ -80,9 +80,15 @@ async fn serves_ranges_renews_expired_urls_and_caches() {
         base,
         renewals: renewals.clone(),
     });
-    let media = Media::with_chunk(cache.clone(), fake, reqwest::Client::new(), 1000)
-        .await
-        .expect("proxy");
+    let media = Media::with_chunk(
+        cache.clone(),
+        fake,
+        reqwest::Client::new(),
+        Arc::default(),
+        1000,
+    )
+    .await
+    .expect("proxy");
     let track = Track {
         id: "ytmusic:x".to_owned(),
         source: TrackRef::Stream {

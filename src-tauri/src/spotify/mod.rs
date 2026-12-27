@@ -11,7 +11,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::error::{AppError, AppResult};
-use crate::model::{Song, SpotifyMode};
+use crate::model::{ListRef, Song, SpotifyMode};
 
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -47,6 +47,34 @@ pub async fn playlist_songs(
         id: id.to_owned(),
     };
     api::songs(http, &token, &resource).await
+}
+
+/// Identidad de una lista en la biblioteca: la misma que al traerla desde la cuenta.
+pub fn list_id(id: &str) -> String {
+    format!("spotify:{id}")
+}
+
+/// La lista a la que apunta un enlace. Un álbum ya se agrupa solo en la biblioteca.
+pub async fn list_of(
+    http: &reqwest::Client,
+    account: &Account,
+    resource: &link::Resource,
+) -> Option<ListRef> {
+    if resource.kind != link::Kind::Playlist {
+        return None;
+    }
+    let name = match public::name(http, &resource.url()).await {
+        Some(name) => name,
+        // Las privadas solo se ven con la cuenta.
+        None => {
+            let token = account.access_token(http).await.ok()?;
+            api::playlist_name(http, &token, &resource.id).await.ok()?
+        }
+    };
+    Some(ListRef {
+        id: list_id(&resource.id),
+        name,
+    })
 }
 
 pub async fn songs(

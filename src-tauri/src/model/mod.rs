@@ -9,8 +9,8 @@ mod settings;
 mod track;
 
 pub use download::{
-    AudioFormat, Batch, DownloadOptions, DownloadRecord, Job, JobStatus, Origin, Song, SpotifyMode,
-    SpotifyStatus,
+    AudioFormat, Batch, DownloadOptions, DownloadRecord, Job, JobStatus, ListRef, Origin, Song,
+    SpotifyMode, SpotifyStatus,
 };
 pub use lyrics::{LyricLine, LyricsDoc, LyricsSource};
 pub use page::{Collection, CollectionKind, Entry, Page, Section};

@@ -5,6 +5,7 @@ import { queryClient } from '../../services/queries/client';
 import { useDownloadOptions } from '../../stores/downloadOptions';
 import { useToasts } from '../../stores/toast';
 import { useUi } from '../../stores/ui';
+import type { ListRef } from '../../types/generated/ListRef';
 import type { Track } from '../../types/generated/Track';
 import { errorKey } from '../player/errorKey';
 
@@ -41,10 +42,11 @@ async function begin(add: (options: DownloadOptions | null) => Promise<Batch>, c
   }
 }
 
-export function downloadTracks(tracks: Track[]) {
+/** Con `list`, lo que baja se va guardando también en esa lista de la biblioteca. */
+export function downloadTracks(tracks: Track[], list: ListRef | null = null) {
   const online = tracks.filter((track) => track.ref.kind === 'stream');
   if (!online.length) return useToasts.getState().push('info', 'toast.nothingToDownload');
-  void begin((options) => downloads.addTracks(online, options), online.length);
+  void begin((options) => downloads.addTracks(online, list, options), online.length);
 }
 
 export function downloadAgain(ids: number[]) {

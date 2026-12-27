@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use crate::cache::AudioCache;
 use crate::db::{legacy, Db};
-use crate::downloader::{Downloads, Tools};
+use crate::downloader::{Downloads, SavedFiles, Tools};
 use crate::error::AppResult;
 use crate::events::EventSink;
 use crate::innertube::Client;
@@ -79,8 +79,12 @@ impl AppState {
         };
         let scanner = Arc::new(Scanner::new(db.clone(), covers.clone(), sink.clone()));
         let batch = db.call(crate::downloader::batch::load).await?;
+        let started = batch.clone();
+        let saved = db.call(move |c| SavedFiles::load(c, &started)).await?;
+        let saved = Arc::new(saved);
         let downloads = Arc::new(Downloads::new(
             tools,
+            saved.clone(),
             scanner.clone(),
             db.clone(),
             sink.clone(),
@@ -100,7 +104,7 @@ impl AppState {
             settings.cache_limit_mb,
         )?);
         let http_for_photos = http.clone();
-        let media = Media::start(cache.clone(), resolver.clone(), http).await?;
+        let media = Media::start(cache.clone(), resolver.clone(), http, saved).await?;
 
         let mut controller = Controller::new(PlayQueue::new(fastrand::Rng::new()));
         if let Some(saved) = db.call(crate::player::load).await? {

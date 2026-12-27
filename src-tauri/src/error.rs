@@ -14,6 +14,10 @@ pub enum AppError {
     SourceUnavailable,
     #[error("se necesita iniciar sesión")]
     AuthRequired,
+    #[error("la cuenta no tiene permiso")]
+    Forbidden,
+    #[error("demasiadas peticiones seguidas")]
+    RateLimited,
     #[error("contenido con restricción de edad")]
     AgeRestricted,
     #[error("yt-dlp necesita actualizarse")]
@@ -38,6 +42,8 @@ impl AppError {
             Self::Network(_) => "network",
             Self::SourceUnavailable => "source_unavailable",
             Self::AuthRequired => "auth_required",
+            Self::Forbidden => "forbidden",
+            Self::RateLimited => "rate_limited",
             Self::AgeRestricted => "age_restricted",
             Self::YtdlpOutdated => "ytdlp_outdated",
             Self::Ffmpeg(_) => "ffmpeg",
@@ -50,7 +56,11 @@ impl AppError {
     pub fn retryable(&self) -> bool {
         matches!(
             self,
-            Self::Db(_) | Self::Io(_) | Self::Network(_) | Self::SourceUnavailable
+            Self::Db(_)
+                | Self::Io(_)
+                | Self::Network(_)
+                | Self::SourceUnavailable
+                | Self::RateLimited
         )
     }
 }

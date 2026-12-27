@@ -8,7 +8,9 @@ pub(crate) mod matching;
 mod naming;
 mod pipeline;
 mod runner;
+mod saved;
 mod tags;
 
 pub use pipeline::Tools;
 pub use runner::Downloads;
+pub use saved::SavedFiles;

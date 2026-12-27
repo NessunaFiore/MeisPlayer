@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import type { Job } from '../../types/generated/Job';
 import { downloads, spotify, type Batch } from '../ipc/downloads';
 import { subscribe } from '../ipc/events';
+import { spotifyImport } from '../ipc/spotifyImport';
 
 const KEY = ['downloads', 'batch'];
 
@@ -38,4 +39,8 @@ export function useDownloadHistory() {
 
 export function useSpotifyStatus() {
   return useQuery({ queryKey: ['downloads', 'spotify'], queryFn: spotify.status });
+}
+
+export function useSpotifyLists(enabled: boolean) {
+  return useQuery({ queryKey: ['spotifyPlaylists'], queryFn: spotifyImport.playlists, enabled, retry: false });
 }

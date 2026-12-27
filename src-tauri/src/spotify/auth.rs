@@ -80,7 +80,10 @@ impl Account {
 
     pub async fn forget(&self) -> AppResult<()> {
         let mut config = self.config.lock().await;
-        *config = Config::default();
+        *config = Config {
+            mode: config.mode,
+            ..Config::default()
+        };
         self.save(&config)
     }
 

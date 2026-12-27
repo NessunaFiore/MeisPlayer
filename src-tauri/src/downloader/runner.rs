@@ -1,6 +1,7 @@
 //! Descarga la lista de una en una, con pausa y parada tras la canción en curso.
 
-use std::path::PathBuf;
+mod shelf;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -8,7 +9,7 @@ use serde_json::json;
 use tokio::sync::Notify;
 
 use super::history::{self, New};
-use super::{batch, Tools};
+use super::{batch, SavedFiles, Tools};
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
 use crate::events::EventSink;
@@ -17,6 +18,7 @@ use crate::model::{Batch, DownloadOptions, Job, JobStatus, Song};
 
 pub struct Downloads {
     pub tools: Tools,
+    saved: Arc<SavedFiles>,
     scanner: Arc<Scanner>,
     db: Db,
     sink: Arc<dyn EventSink>,
@@ -28,6 +30,7 @@ pub struct Downloads {
 impl Downloads {
     pub fn new(
         tools: Tools,
+        saved: Arc<SavedFiles>,
         scanner: Arc<Scanner>,
         db: Db,
         sink: Arc<dyn EventSink>,
@@ -35,6 +38,7 @@ impl Downloads {
     ) -> Self {
         Self {
             tools,
+            saved,
             scanner,
             db,
             sink,
@@ -136,7 +140,7 @@ impl Downloads {
                     b.direct = songs.is_some();
                 }
                 match songs {
-                    Some(songs) => batch::add(b, songs, true),
+                    Some(songs) => batch::add(b, songs, None, true),
                     None => {
                         b.direct = false;
                         batch::retry_failed(b);
@@ -192,16 +196,6 @@ impl Downloads {
         more
     }
 
-    /// La carpeta de descargas forma parte de la biblioteca. No retrasa la siguiente canción.
-    fn include(&self, folder: String, path: &str) {
-        let (scanner, file) = (self.scanner.clone(), PathBuf::from(path));
-        tauri::async_runtime::spawn(async move {
-            if let Err(error) = scanner.include(folder, file).await {
-                tracing::warn!(code = error.code(), "la descarga no entró en la biblioteca");
-            }
-        });
-    }
-
     async fn record(
         &self,
         song: &Song,
@@ -230,9 +224,9 @@ impl Downloads {
         let found = {
             let batch = self.lock();
             let job = batch.jobs.iter().find(|j| j.id == id);
-            job.map(|j| (j.song.clone(), batch.options.clone()))
+            job.map(|j| (j.song.clone(), j.list.clone(), batch.options.clone()))
         };
-        let Some((mut song, options)) = found else {
+        let Some((mut song, list, options)) = found else {
             return Ok(());
         };
         self.update(id, |j| j.status = JobStatus::Downloading);
@@ -269,6 +263,7 @@ impl Downloads {
         }
         if status != JobStatus::Failed {
             self.include(options.folder, &path);
+            self.keep(&song, list, &path).await?;
         }
         self.update(id, |j| {
             j.song = song;

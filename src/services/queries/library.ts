@@ -13,6 +13,7 @@ type Progress = { scanned: number; total: number; done: boolean; failed: number 
 /** Al terminar de leer una carpeta o una descarga, la biblioteca se vuelve a pedir. */
 export function useLibraryEvents() {
   const client = useQueryClient();
+  useEffect(() => subscribe('library://playlists', () => void client.invalidateQueries({ queryKey: ['playlists'] })), [client]);
   useEffect(
     () =>
       subscribe<Progress>('library://scan', (next) => {

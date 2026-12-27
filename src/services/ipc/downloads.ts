@@ -2,6 +2,7 @@ import type { AudioFormat } from '../../types/generated/AudioFormat';
 import type { Batch } from '../../types/generated/Batch';
 import type { DownloadOptions } from '../../types/generated/DownloadOptions';
 import type { DownloadRecord } from '../../types/generated/DownloadRecord';
+import type { ListRef } from '../../types/generated/ListRef';
 import type { SpotifyMode } from '../../types/generated/SpotifyMode';
 import type { SpotifyStatus } from '../../types/generated/SpotifyStatus';
 import type { Track } from '../../types/generated/Track';
@@ -13,7 +14,8 @@ export const downloads = {
   state: () => call<Batch>('download_state'),
   add: (input: string) => call<Batch>('download_add', { input }),
   /** Con `options` empieza a bajar; sin ellas, solo queda en la lista. */
-  addTracks: (tracks: Track[], options: DownloadOptions | null) => call<Batch>('download_tracks', { tracks, options }),
+  addTracks: (tracks: Track[], list: ListRef | null, options: DownloadOptions | null) =>
+    call<Batch>('download_tracks', { tracks, list, options }),
   select: (ids: number[], selected: boolean) => call<Batch>('download_select', { ids, selected }),
   preview: (id: number) => call<null>('download_preview', { id }),
   start: (options: DownloadOptions) => call<Batch>('download_start', { options }),

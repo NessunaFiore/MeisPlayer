@@ -73,7 +73,7 @@ export function PlaylistsTab() {
                   open(collection);
                 }}
                 onPlay={() => playCollection(collection)}
-                onContextMenu={(event) => collectionMenu(event, collection, t)}
+                onContextMenu={(event) => collectionMenu(event, collection, t, true)}
               />
             ))}
           </CardGrid>

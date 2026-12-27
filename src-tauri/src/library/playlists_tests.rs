@@ -47,3 +47,19 @@ async fn favorites_stay_first_and_lists_can_be_edited() {
     .await
     .expect("playlists");
 }
+
+#[test]
+fn a_downloaded_list_grows_without_repeating() {
+    let mut connection = Connection::open_in_memory().expect("memoria");
+    crate::db::migrate(&mut connection).expect("migración");
+    let source = ListRef {
+        id: "VL9".to_owned(),
+        name: "Viaje".to_owned(),
+    };
+    for id in ["a", "b", "a"] {
+        append(&mut connection, &source, &track(id)).expect("append");
+    }
+    let lists = list(&mut connection, Path::new("")).expect("list");
+    let saved: Vec<_> = lists.iter().filter(|l| l.name == "Viaje").collect();
+    assert_eq!((saved.len(), saved[0].tracks), (1, 2));
+}

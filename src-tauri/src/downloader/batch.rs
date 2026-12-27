@@ -3,7 +3,7 @@
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::error::{AppError, AppResult};
-use crate::model::{Batch, Job, JobStatus, Song};
+use crate::model::{Batch, Job, JobStatus, ListRef, Song};
 
 fn same(job: &Job, song: &Song) -> bool {
     let link = !song.link.is_empty() && job.song.link == song.link;
@@ -12,7 +12,7 @@ fn same(job: &Job, song: &Song) -> bool {
 
 /// Lo nuevo va encima de lo que ya había, en su orden. Una canción repetida sube en vez de salir dos veces.
 /// Con `direct` baja ya, sin esperar al resto de la lista.
-pub fn add(batch: &mut Batch, songs: Vec<Song>, direct: bool) {
+pub fn add(batch: &mut Batch, songs: Vec<Song>, list: Option<&ListRef>, direct: bool) {
     let mut id = batch.jobs.iter().map(|j| j.id).max().unwrap_or(0);
     let mut new: Vec<Job> = Vec::new();
     for song in songs {
@@ -33,6 +33,7 @@ pub fn add(batch: &mut Batch, songs: Vec<Song>, direct: bool) {
         new.push(Job {
             id,
             song,
+            list: list.cloned(),
             selected: true,
             direct,
             status: JobStatus::Pending,
@@ -139,9 +140,14 @@ mod tests {
             ..Song::default()
         };
         let mut batch = Batch::default();
-        add(&mut batch, vec![song("a"), song("b")], false);
+        add(&mut batch, vec![song("a"), song("b")], None, false);
         select(&mut batch, &[2], false);
-        add(&mut batch, vec![song("b"), song("c"), song("c")], true);
+        add(
+            &mut batch,
+            vec![song("b"), song("c"), song("c")],
+            None,
+            true,
+        );
         let shown: Vec<_> = batch.jobs.iter().map(|j| j.id).collect();
         assert_eq!(shown, [3, 4, 1]);
         batch.direct = true;
@@ -162,18 +168,18 @@ mod tests {
             ..Song::default()
         };
         let mut batch = Batch::default();
-        add(&mut batch, vec![song("a"), song("b")], false);
+        add(&mut batch, vec![song("a"), song("b")], None, false);
         batch.jobs.iter_mut().for_each(complete);
         select(&mut batch, &[1, 2], true);
         assert!(batch.jobs.iter().all(|j| !j.selected));
         // Pedir otra vez una completada la sube, pendiente.
-        add(&mut batch, vec![song("c"), song("b")], false);
+        add(&mut batch, vec![song("c"), song("b")], None, false);
         let links: Vec<_> = batch.jobs.iter().map(|j| j.song.link.as_str()).collect();
         assert_eq!(links, ["c", "b", "a"]);
         assert_eq!(next(&batch), Some(3));
         // La que está bajando no se toca.
         batch.jobs[0].status = JobStatus::Downloading;
-        add(&mut batch, vec![song("c")], false);
+        add(&mut batch, vec![song("c")], None, false);
         assert_eq!((batch.jobs.len(), batch.jobs[0].id), (3, 3));
     }
 
@@ -182,7 +188,12 @@ mod tests {
         let mut connection = Connection::open_in_memory().expect("memoria");
         crate::db::migrate(&mut connection).expect("migración");
         let mut batch = Batch::default();
-        add(&mut batch, vec![Song::default(), Song::default()], false);
+        add(
+            &mut batch,
+            vec![Song::default(), Song::default()],
+            None,
+            false,
+        );
         batch.running = true;
         batch.jobs[0].status = JobStatus::Converting;
         assert!(clear(&mut batch).is_err());

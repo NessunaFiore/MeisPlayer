@@ -61,12 +61,23 @@ pub enum JobStatus {
     Failed,
 }
 
+/// Lista de la biblioteca que se va llenando con lo descargado.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ListRef {
+    pub id: String,
+    pub name: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Job {
     pub id: u32,
     pub song: Song,
+    #[serde(default)]
+    pub list: Option<ListRef>,
     pub selected: bool,
     /// Se pidió con «Descargar» fuera de la pestaña: baja sin esperar al resto de la lista.
     #[serde(default)]

@@ -34,7 +34,7 @@ export function WebTab() {
     setQuery(typed.trim());
   };
   const add = async (track: Track) => {
-    if (await report(downloads.addTracks([track], null).then(setBatch))) push('info', 'toast.added');
+    if (await report(downloads.addTracks([track], null, null).then(setBatch))) push('info', 'toast.added');
   };
   return (
     <>

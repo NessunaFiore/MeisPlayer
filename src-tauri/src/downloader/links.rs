@@ -5,7 +5,7 @@ use std::path::Path;
 use serde::Deserialize;
 
 use crate::error::{AppError, AppResult};
-use crate::model::{Origin, Song};
+use crate::model::{ListRef, Origin, Song};
 use crate::ytdlp::YtDlp;
 
 #[derive(Deserialize, Default)]
@@ -69,10 +69,21 @@ fn song(video: Video) -> Option<Song> {
     })
 }
 
-pub async fn youtube(ytdlp: &YtDlp, url: &str, cookies: Option<&Path>) -> AppResult<Vec<Song>> {
+/// Las canciones del enlace y, si es una lista, cuál.
+pub async fn youtube(
+    ytdlp: &YtDlp,
+    url: &str,
+    cookies: Option<&Path>,
+) -> AppResult<(Vec<Song>, Option<ListRef>)> {
+    let mut named = None;
     let songs: Vec<Song> = if is_playlist(url) {
         let args = ["--flat-playlist", "--ignore-errors"];
         let list: Video = serde_json::from_slice(&ytdlp.json(&args, url, cookies).await?)?;
+        // El mismo id con el que YouTube Music abre la lista.
+        named = list.id.zip(list.title).map(|(id, name)| ListRef {
+            id: format!("VL{id}"),
+            name,
+        });
         list.entries
             .unwrap_or_default()
             .into_iter()
@@ -88,7 +99,7 @@ pub async fn youtube(ytdlp: &YtDlp, url: &str, cookies: Option<&Path>) -> AppRes
     if songs.is_empty() {
         return Err(AppError::SourceUnavailable);
     }
-    Ok(songs)
+    Ok((songs, named))
 }
 
 #[cfg(test)]

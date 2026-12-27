@@ -12,7 +12,10 @@ const BASE: &str = "https://api.spotify.com/v1";
 async fn get(http: &reqwest::Client, token: &str, url: &str) -> AppResult<Value> {
     let response = http.get(url).bearer_auth(token).send().await?;
     match response.status().as_u16() {
-        401 | 403 => Err(AppError::AuthRequired),
+        401 => Err(AppError::AuthRequired),
+        // Dueño de la app sin Premium, o cuenta sin autorizar en ella.
+        403 => Err(AppError::Forbidden),
+        429 => Err(AppError::RateLimited),
         404 => Err(AppError::NotFound),
         _ => Ok(response.error_for_status()?.json().await?),
     }
@@ -101,6 +104,14 @@ fn playlist(item: &Value) -> Option<SpotifyPlaylist> {
         tracks: u32::try_from(total).unwrap_or(0),
         cover_url: item["images"][0]["url"].as_str().map(str::to_owned),
     })
+}
+
+pub async fn playlist_name(http: &reqwest::Client, token: &str, id: &str) -> AppResult<String> {
+    let data = get(http, token, &format!("{BASE}/playlists/{id}?fields=name")).await?;
+    data["name"]
+        .as_str()
+        .map(str::to_owned)
+        .ok_or(AppError::NotFound)
 }
 
 /// Las listas de la cuenta: propias y seguidas.

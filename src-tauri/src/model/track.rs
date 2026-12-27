@@ -33,6 +33,21 @@ pub struct Track {
 }
 
 impl Track {
+    /// La canción en línea que se descargó; sin vídeo conocido no hay pista.
+    pub fn of_song(song: &super::Song) -> Option<Self> {
+        let video_id = song.video_id.clone()?;
+        Some(Self {
+            id: format!("ytmusic:{video_id}"),
+            source: TrackRef::Stream { video_id },
+            title: song.title.clone(),
+            artists: vec![song.artist.clone()],
+            album: Some(song.album.clone()).filter(|a| !a.is_empty()),
+            duration_ms: Some(song.duration_ms).filter(|d| *d > 0),
+            cover_url: song.cover_url.clone(),
+            cover_key: None,
+        })
+    }
+
     pub fn artist_line(&self) -> String {
         self.artists.join(", ")
     }

@@ -1,5 +1,12 @@
 # Cambios
 
+## 6.2.4
+- Spotify: las claves se guardan y se conectan en un solo paso, con un tutorial nuevo; una vez conectada la cuenta, solo queda desconectar.
+- Spotify: cada fallo dice su motivo (Premium o permiso, conexión, lista privada, demasiadas peticiones) y ofrece probar sin claves.
+- El modo sin claves avisa de su límite de 100 canciones por lista.
+- Al descargar una lista, también se crea en tu biblioteca y se va llenando con lo descargado.
+- Una canción ya descargada suena desde su archivo, sin conexión.
+
 ## 6.2.3
 - Ventana flotante: el volumen está junto a la letra y ya no tapa el botón de aleatorio, y siempre se abre en su tamaño mínimo, con todos los botones completos.
 - El menú de la ventana flotante se puede desplazar para llegar a todas sus opciones.

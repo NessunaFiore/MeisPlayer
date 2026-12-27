@@ -14,7 +14,7 @@ import type { Collection } from '../../types/generated/Collection';
 import type { Section } from '../../types/generated/Section';
 import type { Track } from '../../types/generated/Track';
 import { downloadTracks } from '../downloads/startDownload';
-import { enqueue } from '../library/playlistMenu';
+import { enqueue, listOf } from '../library/playlistMenu';
 import { trackActions } from '../player/trackActions';
 import styles from '../view.module.css';
 import { collectionQuery } from './collectionQuery';
@@ -80,7 +80,7 @@ export function CollectionView({ collection }: { collection: Collection }) {
                 <ListStart size={16} aria-hidden />
                 {t('menu.addToQueue')}
               </Button>
-              <Button onClick={() => downloadTracks(songs)}>
+              <Button onClick={() => downloadTracks(songs, listOf({ ...collection, title: page.data?.title ?? collection.title }))}>
                 <Download size={16} aria-hidden />
                 {t('menu.download')}
               </Button>

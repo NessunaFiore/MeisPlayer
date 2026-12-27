@@ -3,7 +3,9 @@ use tauri::State;
 use crate::app::AppState;
 use crate::downloader::{batch, history, links};
 use crate::error::{AppError, AppResult};
-use crate::model::{Batch, DownloadOptions, DownloadRecord, Origin, Song, Track, TrackRef};
+use crate::model::{
+    Batch, DownloadOptions, DownloadRecord, ListRef, Origin, Song, Track, TrackRef,
+};
 
 #[tauri::command]
 pub fn download_state(state: State<'_, AppState>) -> Batch {
@@ -15,8 +17,10 @@ pub fn download_state(state: State<'_, AppState>) -> Batch {
 pub async fn download_add(state: State<'_, AppState>, input: String) -> AppResult<Batch> {
     let input = input.trim();
     let tools = &state.downloads.tools;
-    let songs = if let Some(resource) = crate::spotify::parse(input) {
-        crate::spotify::songs(&tools.http, &state.spotify, &resource).await?
+    let (songs, list) = if let Some(resource) = crate::spotify::parse(input) {
+        let songs = crate::spotify::songs(&tools.http, &state.spotify, &resource).await?;
+        let list = crate::spotify::list_of(&tools.http, &state.spotify, &resource).await;
+        (songs, list)
     } else if links::is_youtube(input) {
         let cookies = tools.session.cookie_file()?;
         let jar = cookies.as_ref().map(|c| c.path());
@@ -24,7 +28,7 @@ pub async fn download_add(state: State<'_, AppState>, input: String) -> AppResul
     } else {
         return Err(AppError::InvalidInput("enlace no reconocido"));
     };
-    add(&state, songs, None).await
+    add(&state, songs, list, None).await
 }
 
 fn song(track: Track) -> Option<Song> {
@@ -48,6 +52,7 @@ fn song(track: Track) -> Option<Song> {
 async fn add(
     state: &AppState,
     songs: Vec<Song>,
+    list: Option<ListRef>,
     options: Option<DownloadOptions>,
 ) -> AppResult<Batch> {
     match options {
@@ -56,7 +61,7 @@ async fn add(
             state
                 .downloads
                 .change(|b| {
-                    batch::add(b, songs, false);
+                    batch::add(b, songs, list.as_ref(), false);
                     Ok(())
                 })
                 .await
@@ -69,13 +74,14 @@ async fn add(
 pub async fn download_tracks(
     state: State<'_, AppState>,
     tracks: Vec<Track>,
+    list: Option<ListRef>,
     options: Option<DownloadOptions>,
 ) -> AppResult<Batch> {
     let songs: Vec<Song> = tracks.into_iter().filter_map(song).collect();
     if songs.is_empty() {
         return Err(AppError::InvalidInput("solo canciones en línea"));
     }
-    add(&state, songs, options).await
+    add(&state, songs, list, options).await
 }
 
 #[tauri::command]
@@ -170,5 +176,5 @@ pub async fn download_retry(
     options: Option<DownloadOptions>,
 ) -> AppResult<Batch> {
     let song = state.db.call(move |c| history::song(c, id)).await?;
-    add(&state, vec![song], options).await
+    add(&state, vec![song], None, options).await
 }

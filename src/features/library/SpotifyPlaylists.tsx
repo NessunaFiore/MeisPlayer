@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/Button/Button';
 import { Card } from '../../components/ui/Card/Card';
@@ -9,11 +9,12 @@ import { useT } from '../../i18n';
 import { spotify } from '../../services/ipc/downloads';
 import { subscribe } from '../../services/ipc/events';
 import { spotifyImport } from '../../services/ipc/spotifyImport';
-import { useSpotifyStatus } from '../../services/queries/downloads';
+import { useSpotifyLists, useSpotifyStatus } from '../../services/queries/downloads';
 import { useToasts } from '../../stores/toast';
 import { useUi } from '../../stores/ui';
 import type { SpotifyPlaylist } from '../../types/generated/SpotifyPlaylist';
 import own from '../explore/explore.module.css';
+import { codeOf, spotifyErrorKey } from '../settings/spotifyError';
 import styles from '../view.module.css';
 
 type Progress = { done: number; total: number };
@@ -21,7 +22,7 @@ type Progress = { done: number; total: number };
 /** Elegir una lista la copia a "Guardadas"; suena desde YouTube Music. */
 export function SpotifyPlaylists() {
   const t = useT();
-  const report = useReport();
+  const report = useReport(spotifyErrorKey);
   const client = useQueryClient();
   const push = useToasts((s) => s.push);
   const navigate = useUi((s) => s.navigate);
@@ -29,12 +30,12 @@ export function SpotifyPlaylists() {
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   useEffect(() => subscribe<Progress>('spotify://import', setProgress), []);
-  const lists = useQuery({
-    queryKey: ['spotifyPlaylists'],
-    queryFn: spotifyImport.playlists,
-    enabled: status?.authorized === true,
-    retry: false,
-  });
+  const lists = useSpotifyLists(status?.authorized === true);
+  const withoutKeys = async () => {
+    if (!(await report(spotify.setMode('public')))) return;
+    await client.invalidateQueries({ queryKey: ['downloads', 'spotify'] });
+    navigate('downloads');
+  };
   const connect = async () => {
     await report(spotify.authorize());
     await client.invalidateQueries({ queryKey: ['downloads', 'spotify'] });
@@ -66,8 +67,11 @@ export function SpotifyPlaylists() {
           <p className={styles.muted}>{t('spotify.hint')}</p>
           {lists.isError && (
             <>
-              <p className={styles.danger}>{t('spotify.failed')}</p>
-              <Button onClick={() => void connect()}>{t('spotify.connect')}</Button>
+              <p className={styles.danger}>{t(spotifyErrorKey(codeOf(lists.error)))}</p>
+              <Button variant="primary" onClick={() => void withoutKeys()}>
+                {t('spotify.usePublic')}
+              </Button>
+              <Button onClick={() => void lists.refetch()}>{t('state.retry')}</Button>
             </>
           )}
           {busy !== null && (

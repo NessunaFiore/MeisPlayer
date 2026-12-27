@@ -20,16 +20,25 @@ async fn get(http: &reqwest::Client, url: &str) -> AppResult<String> {
     Ok(response.error_for_status()?.text().await?)
 }
 
-/// Miniatura oficial de un recurso, vía oEmbed.
-pub async fn cover(http: &reqwest::Client, resource_url: &str) -> Option<String> {
+async fn oembed(http: &reqwest::Client, resource_url: &str) -> Option<Value> {
     let response = http
         .get("https://open.spotify.com/oembed")
         .query(&[("url", resource_url)])
         .send()
         .await
         .ok()?;
-    let data: Value = response.json().await.ok()?;
+    response.json().await.ok()
+}
+
+/// Miniatura oficial de un recurso.
+pub async fn cover(http: &reqwest::Client, resource_url: &str) -> Option<String> {
+    let data = oembed(http, resource_url).await?;
     data["thumbnail_url"].as_str().map(str::to_owned)
+}
+
+pub async fn name(http: &reqwest::Client, resource_url: &str) -> Option<String> {
+    let data = oembed(http, resource_url).await?;
+    data["title"].as_str().map(str::to_owned)
 }
 
 pub async fn songs(http: &reqwest::Client, resource: &Resource) -> AppResult<Vec<Song>> {
