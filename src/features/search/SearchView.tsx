@@ -7,6 +7,7 @@ import { useT } from '../../i18n';
 import { queue } from '../../services/ipc/player';
 import { searchTracks } from '../../services/ipc/streaming';
 import { streaming } from '../../services/ipc/warm';
+import { useFavorites } from '../../services/queries/favorites';
 import { useMenu } from '../../stores/menu';
 import { usePlayer } from '../../stores/player';
 import { useUi } from '../../stores/ui';
@@ -21,6 +22,7 @@ export function SearchView() {
   const t = useT();
   const typed = useUi((s) => s.query.trim());
   const [query, setQuery] = useState(typed);
+  const hearts = useFavorites();
   const activeId = usePlayer((s) => s.player.item?.track.id);
   const openMenu = useMenu((s) => s.open);
   useEffect(() => {
@@ -49,7 +51,7 @@ export function SearchView() {
       ) : (
         <QueryView query={results} shape="row">
           {(rows) => (
-            <TrackTable rows={rows} activeId={activeId} onPlay={(_, index) => void queue.replace(rows, index)} onMenu={menu} />
+            <TrackTable {...hearts} rows={rows} activeId={activeId} onPlay={(_, index) => void queue.replace(rows, index)} onMenu={menu} />
           )}
         </QueryView>
       )}

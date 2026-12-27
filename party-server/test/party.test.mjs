@@ -18,6 +18,27 @@ test('la primera canción empieza sola y no se repiten', () => {
   assert.equal(s.queue[0].by.name, 'Ana');
 });
 
+test('lo que se pide suena a continuación, en orden', () => {
+  const s = empty();
+  for (const n of [1, 2, 3]) apply(s, { t: 'add', track: track(n), end: true }, ana, 0);
+  apply(s, { t: 'add', track: track(4) }, ana, 0);
+  apply(s, { t: 'add', track: track(5) }, ana, 0);
+  assert.equal(ids(s), 's1 s4 s5 s2 s3');
+  // Si ya se pasó de ellas, cuenta desde la que suena.
+  apply(s, { t: 'jump', id: 's2' }, ana, 0);
+  apply(s, { t: 'add', track: track(6) }, ana, 0);
+  assert.equal(ids(s), 's1 s4 s5 s2 s6 s3');
+});
+
+test('una lista entera entra seguida y sin repetidas', () => {
+  const s = empty();
+  for (const n of [1, 2]) apply(s, { t: 'add', track: track(n), end: true }, ana, 0);
+  assert.equal(apply(s, { t: 'addMany', tracks: [track(3), track(2), track(4), null] }, ana, 0), null);
+  assert.equal(s.queue.map((i) => i.track.title).join(' '), 't1 t3 t4 t2');
+  assert.equal(apply(s, { t: 'addMany', tracks: [track(3)] }, ana, 0), 'dup');
+  assert.equal(apply(s, { t: 'addMany' }, ana, 0), 'invalid');
+});
+
 test('dos "siguiente" a la vez cuentan una', () => {
   const s = room(3);
   assert.equal(apply(s, { t: 'next', from: 's1' }, ana, 10), null);

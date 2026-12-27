@@ -5,19 +5,16 @@ import { useT } from '../../i18n';
 import { downloads } from '../../services/ipc/downloads';
 import { library } from '../../services/ipc/library';
 import { queue } from '../../services/ipc/player';
-import { useSetBatch } from '../../services/queries/downloads';
-import { useToasts } from '../../stores/toast';
 import type { DownloadRecord } from '../../types/generated/DownloadRecord';
 import { errorKey } from '../player/errorKey';
 import { statusOf } from './historyFilter';
+import { downloadAgain } from './startDownload';
 import styles from './Downloads.module.css';
 
 type Props = { record: DownloadRecord; onChange: (action: Promise<unknown>) => Promise<void> };
 
 export function HistoryRow({ record, onChange }: Props) {
   const t = useT();
-  const setBatch = useSetBatch();
-  const push = useToasts((s) => s.push);
   const { song, path } = record;
   const status = statusOf(record);
   const detail = {
@@ -25,13 +22,7 @@ export function HistoryRow({ record, onChange }: Props) {
     missing: t('downloads.missing'),
     failed: record.reason ? t(errorKey(record.reason)) : t('status.error'),
   }[status];
-  const redownload = () =>
-    onChange(
-      downloads.retry(record.id).then((batch) => {
-        setBatch(batch);
-        push('info', 'toast.added');
-      }),
-    );
+  const redownload = () => onChange(downloadAgain([record.id]));
   return (
     <li className={styles.entry} data-state={status}>
       <CoverImage src={song.coverUrl ?? undefined} className={styles.cover} />

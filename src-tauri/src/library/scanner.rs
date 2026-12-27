@@ -31,12 +31,7 @@ fn walk(root: &Path) -> Vec<(String, i64)> {
             match entry.file_type() {
                 Ok(kind) if kind.is_dir() => pending.push(path),
                 Ok(kind) if kind.is_file() && is_audio(&path) => {
-                    let modified = entry
-                        .metadata()
-                        .ok()
-                        .and_then(|m| m.modified().ok())
-                        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                        .map_or(0, |d| d.as_secs() as i64);
+                    let modified = seconds(entry.metadata().and_then(|m| m.modified()));
                     found.push((path.to_string_lossy().into_owned(), modified));
                 }
                 _ => {}
@@ -44,6 +39,24 @@ fn walk(root: &Path) -> Vec<(String, i64)> {
         }
     }
     found
+}
+
+fn seconds(modified: std::io::Result<std::time::SystemTime>) -> i64 {
+    modified
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs() as i64)
+}
+
+/// La carpeta vigilada que contiene `file`, con la ruta del archivo tal como la daría un recorrido.
+fn owner(folders: &[String], file: &Path) -> Option<(String, PathBuf)> {
+    let lower = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
+    let folder = folders
+        .iter()
+        .find(|f| lower(file).starts_with(lower(Path::new(f))))?;
+    let depth = Path::new(folder).components().count();
+    let inside: PathBuf = file.components().skip(depth).collect();
+    Some((folder.clone(), Path::new(folder).join(inside)))
 }
 
 /// Etiquetas, duración y portada de un archivo.
@@ -110,6 +123,28 @@ impl Scanner {
     fn finished(&self, folder: &str, total: usize, failed: usize) {
         let payload = json!({ "folder": folder, "scanned": total, "total": total, "done": true, "failed": failed });
         self.sink.emit("library://scan", payload);
+    }
+
+    /// Una canción recién descargada entra en la biblioteca. Si su carpeta no estaba, se añade entera.
+    pub async fn include(&self, folder: String, file: PathBuf) -> AppResult<()> {
+        let folders = self.db.call(repo::folders).await?;
+        let Some((folder, file)) = owner(&folders, &file) else {
+            let new = folder.clone();
+            self.db.call(move |c| repo::add_folder(c, &new)).await?;
+            return self.scan(folder).await;
+        };
+        let _busy = self.busy.lock().await;
+        let mtime = seconds(std::fs::metadata(&file).and_then(|m| m.modified()));
+        let entry = read(&file.to_string_lossy(), &folder, mtime, &self.covers).await?;
+        self.db
+            .call(move |c| {
+                // Volver a descargarla es quererla otra vez en la biblioteca.
+                repo::restore(c, &entry.path)?;
+                repo::upsert(c, &[entry])
+            })
+            .await?;
+        self.finished(&folder, 1, 0);
+        Ok(())
     }
 
     pub async fn scan_all(&self) -> AppResult<()> {
@@ -223,5 +258,20 @@ impl Scanner {
                 self.progress(folder, done, total);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_watched_folder_of_a_download() {
+        let folders = [r"C:\Musica".to_owned()];
+        let found = owner(&folders, Path::new(r"c:\musica\Nuevas\a.mp3")).expect("dentro");
+        assert_eq!(found.0, folders[0]);
+        assert_eq!(found.1, Path::new(r"C:\Musica\Nuevas\a.mp3"));
+        // Un nombre parecido no es la misma carpeta.
+        assert!(owner(&folders, Path::new(r"C:\Musica 2\a.mp3")).is_none());
     }
 }

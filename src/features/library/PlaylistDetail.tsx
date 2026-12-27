@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowLeft, ArrowUp, Download, Image, ImageOff, ListMinus, Play, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Download, FolderOutput, Image, ImageOff, ListMinus, ListStart, Play, Trash2 } from 'lucide-react';
 import { Button } from '../../components/ui/Button/Button';
 import { useReport } from '../../hooks/useReport';
 import { useT } from '../../i18n';
@@ -9,7 +9,9 @@ import { queue } from '../../services/ipc/player';
 import { useToasts } from '../../stores/toast';
 import type { PlaylistSummary } from '../../types/generated/PlaylistSummary';
 import type { Track } from '../../types/generated/Track';
+import { downloadTracks } from '../downloads/startDownload';
 import styles from '../view.module.css';
+import { enqueue } from './playlistMenu';
 import { NameForm } from './NameForm';
 import { SongList } from './SongList';
 
@@ -56,8 +58,16 @@ export function PlaylistDetail({ list, onBack }: { list: PlaylistSummary; onBack
           <Play size={16} aria-hidden />
           {t('explore.playAll')}
         </Button>
-        <Button disabled={!songs.length} onClick={() => void exportList()}>
+        <Button disabled={!songs.length} onClick={() => void enqueue(songs)}>
+          <ListStart size={16} aria-hidden />
+          {t('menu.addToQueue')}
+        </Button>
+        <Button disabled={!songs.some((song) => song.ref.kind === 'stream')} onClick={() => downloadTracks(songs)}>
           <Download size={16} aria-hidden />
+          {t('menu.download')}
+        </Button>
+        <Button disabled={!songs.length} onClick={() => void exportList()}>
+          <FolderOutput size={16} aria-hidden />
           {t('playlists.export')}
         </Button>
         {!list.favorites && (

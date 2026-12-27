@@ -6,7 +6,7 @@ import { useReport } from '../../hooks/useReport';
 import { downloads } from '../../services/ipc/downloads';
 import { useSetBatch } from '../../services/queries/downloads';
 import type { Batch } from '../../types/generated/Batch';
-import { failuresFirst, finished } from './jobs';
+import { failuresFirst, finished, isDone } from './jobs';
 import { JobRow } from './JobRow';
 import styles from './Downloads.module.css';
 
@@ -17,7 +17,8 @@ export function JobList({ batch }: { batch: Batch }) {
   const list = useRef<HTMLUListElement>(null);
   if (batch.jobs.length === 0) return <EmptyState text={t('downloads.empty')} />;
   const jobs = failuresFirst(batch.jobs);
-  const all = jobs.every((job) => job.selected);
+  const open = jobs.filter((job) => !isDone(job));
+  const all = open.length > 0 && open.every((job) => job.selected);
   const count = finished(batch.jobs);
   const select = (ids: number[], selected: boolean) =>
     void report(downloads.select(ids, selected).then(setBatch));
@@ -26,7 +27,7 @@ export function JobList({ batch }: { batch: Batch }) {
   return (
     <>
       <div className={styles.bar}>
-        <Button onClick={() => select(jobs.map((job) => job.id), !all)}>
+        <Button disabled={open.length === 0} onClick={() => select(open.map((job) => job.id), !all)}>
           {t(all ? 'downloads.selectNone' : 'downloads.selectAll')}
         </Button>
         {batch.running && <Button onClick={center}>{t('downloads.center')}</Button>}

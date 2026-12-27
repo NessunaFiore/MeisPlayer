@@ -13,6 +13,7 @@ import { AccountSection } from './AccountSection';
 import { LinkSection } from './LinkSection';
 import { LANGUAGES } from './languages';
 import { PrivacySection } from './PrivacySection';
+import { SpotifySection } from './SpotifySection';
 import { StreamingSection } from './StreamingSection';
 import { CustomThemes } from './CustomThemes';
 import { ThemeSection } from './ThemeSection';
@@ -40,6 +41,7 @@ export function SettingsView() {
           <AccountSection settings={settings.data} />
           <LinkSection settings={settings.data} />
           <StreamingSection settings={settings.data} />
+          <SpotifySection />
           <IntegrationsSection settings={settings.data} />
           <PrivacySection settings={settings.data} />
           <UpdateSection />

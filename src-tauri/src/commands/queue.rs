@@ -34,13 +34,9 @@ pub async fn queue_play_now(state: State<'_, AppState>, track: Track) -> AppResu
     act(&state, |c| c.play_now(track))
 }
 
+/// Suenan a continuación, en el orden en que se piden.
 #[tauri::command]
 pub async fn queue_add(state: State<'_, AppState>, tracks: Vec<Track>) -> AppResult<()> {
-    edit(&state, |q| q.add(tracks))
-}
-
-#[tauri::command]
-pub async fn queue_play_next(state: State<'_, AppState>, tracks: Vec<Track>) -> AppResult<()> {
     edit(&state, |q| q.play_next(tracks))
 }
 

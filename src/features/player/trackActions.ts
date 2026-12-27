@@ -1,7 +1,7 @@
-import { Download, ListEnd, ListStart, Play, Radio, Share2 } from 'lucide-react';
+import { Download, ListStart, Play, Radio, Share2 } from 'lucide-react';
+import { downloadTracks } from '../downloads/startDownload';
 import { libraryActions } from '../library/trackMenu';
 import type { MessageKey } from '../../i18n/keys';
-import { downloads } from '../../services/ipc/downloads';
 import { explore } from '../../services/ipc/explore';
 import { queue } from '../../services/ipc/player';
 import type { MenuEntry } from '../../stores/menu';
@@ -14,8 +14,7 @@ type T = (key: MessageKey) => string;
 export function trackActions(track: Track, t: T): MenuEntry[] {
   const entries: MenuEntry[] = [
     { label: t('menu.playNow'), icon: Play, run: () => void queue.playNow(track) },
-    { label: t('menu.playNext'), icon: ListStart, run: () => void queue.playNext([track]) },
-    { label: t('menu.addToQueue'), icon: ListEnd, run: () => void queue.add([track]) },
+    { label: t('menu.addToQueue'), icon: ListStart, run: () => void queue.add([track]) },
   ];
   if (track.ref.kind === 'stream') {
     entries.push({
@@ -28,11 +27,7 @@ export function trackActions(track: Track, t: T): MenuEntry[] {
     entries.push({
       label: t('menu.download'),
       icon: Download,
-      run: () =>
-        void downloads
-          .addTrack(track)
-          .then(() => useToasts.getState().push('info', 'toast.added'))
-          .catch(() => useToasts.getState().push('error', 'error.network')),
+      run: () => downloadTracks([track]),
     });
     entries.push({
       label: t('menu.share'),

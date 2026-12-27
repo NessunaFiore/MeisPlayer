@@ -1,5 +1,19 @@
 # Cambios
 
+## 6.2.2
+- La cola y la party muestran siempre lo mismo, en el mismo orden, y el panel de la party se cierra al pulsar fuera.
+- Lo que añades a la cola suena a continuación, también en las parties.
+- Se puede añadir una lista, un álbum o una mezcla entera a la cola, con su botón o con clic derecho.
+- Un solo clic reproduce una canción de cualquier lista, y el botón de la portada reproduce la lista entera sin abrirla.
+- Un corazón en cada canción de las listas y junto a repetir la pone o la quita de favoritos.
+- Al arrastrar una canción de la cola, la canción va con el puntero y la lista se desplaza con ella.
+- Descargar una canción o una lista empieza al momento si ya elegiste carpeta; la primera vez abre Descargas.
+- Las listas se descargan con su botón o con clic derecho, y la canción que suena, con clic derecho en el reproductor o en la cola.
+- En Descargas, una canción terminada queda siempre como completada y sin marcar, y lo que añades, también desde un enlace, se pone encima.
+- Un mensaje avisa al terminar una descarga y dice qué canción falló y por qué.
+- La carpeta donde descargas se añade sola a la biblioteca, y cada canción aparece ahí al terminar.
+- El modo y las claves de Spotify están ahora en Configuración, y el botón de Ko-fi lleva su taza.
+
 ## 6.2.1
 - Explorar empieza por «Tus artistas»: los que más escuchas y los de tu biblioteca, también con la cuenta iniciada.
 - Las fotos de artista salen en Explorar, se buscan también para los que escuchas en línea y ya no se quedan sin imagen si una falla.

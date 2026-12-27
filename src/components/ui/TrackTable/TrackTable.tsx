@@ -1,11 +1,13 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useRef, type CSSProperties, type MouseEvent } from 'react';
+import { Heart } from 'lucide-react';
+import { useMemo, useRef, type CSSProperties, type MouseEvent } from 'react';
 import { formatTime } from '../../../hooks/format';
 import { toneOf } from '../../../hooks/tone';
 import { warmOnHover } from '../../../hooks/warm';
 import { useT } from '../../../i18n';
 import type { Track } from '../../../types/generated/Track';
 import { CoverImage } from '../CoverImage/CoverImage';
+import { IconButton } from '../IconButton/IconButton';
 import styles from './TrackTable.module.css';
 
 const ROW_HEIGHT = 52;
@@ -16,11 +18,14 @@ type Props = {
   onPlay: (row: Track, index: number) => void;
   onMenu?: (event: MouseEvent, row: Track) => void;
   numbered?: boolean;
+  favorites: string[];
+  onFavorite: (row: Track) => void;
 };
 
 /** Lista virtualizada: solo existen en el DOM las filas visibles. */
-export function TrackTable({ rows, activeId, onPlay, onMenu, numbered }: Props) {
+export function TrackTable({ rows, activeId, onPlay, onMenu, numbered, favorites, onFavorite }: Props) {
   const t = useT();
+  const loved = useMemo(() => new Set(favorites), [favorites]);
   const scroller = useRef<HTMLDivElement>(null);
   const virtual = useVirtualizer({
     count: rows.length,
@@ -45,15 +50,13 @@ export function TrackTable({ rows, activeId, onPlay, onMenu, numbered }: Props) 
             const row = rows[item.index];
             if (!row) return null;
             return (
+              <div key={row.id} className={styles.item} data-active={row.id === activeId} style={{ transform: `translateY(${item.start}px)` }} onContextMenu={(e) => onMenu?.(e, row)}>
               <button
-                key={row.id}
                 type="button"
-                className={`${styles.row} ${styles.item}`}
+                className={styles.row}
                 aria-current={row.id === activeId}
-                style={{ transform: `translateY(${item.start}px)` }}
-                onDoubleClick={() => onPlay(row, item.index)}
-                onKeyDown={(e) => e.key === 'Enter' && onPlay(row, item.index)}
-                onContextMenu={(e) => onMenu?.(e, row)}
+                // El segundo clic de un doble clic no vuelve a empezar la canción.
+                onClick={(e) => e.detail < 2 && onPlay(row, item.index)}
                 {...warmOnHover(row)}
               >
                 {numbered && <span className={styles.number}>{item.index + 1}</span>}
@@ -63,6 +66,8 @@ export function TrackTable({ rows, activeId, onPlay, onMenu, numbered }: Props) 
                 <span>{row.album}</span>
                 <span>{row.durationMs ? formatTime(row.durationMs) : ''}</span>
               </button>
+              <IconButton icon={Heart} label={t('menu.favorite')} active={loved.has(row.id)} filled={loved.has(row.id)} onClick={() => onFavorite(row)} />
+              </div>
             );
           })}
         </div>

@@ -9,7 +9,8 @@ import { useReport } from '../../hooks/useReport';
 import { useT } from '../../i18n';
 import { spotify } from '../../services/ipc/downloads';
 import { useSpotifyStatus } from '../../services/queries/downloads';
-import styles from './Downloads.module.css';
+import styles from '../downloads/Downloads.module.css';
+import view from '../view.module.css';
 
 const STEPS = [
   { image: step1, text: 'spotify.step1' },
@@ -17,7 +18,8 @@ const STEPS = [
   { image: step3, text: 'spotify.step3' },
 ] as const;
 
-export function SpotifyTab() {
+/** Cómo se leen los enlaces y las listas de Spotify: sin claves o con la API. */
+export function SpotifySection() {
   const t = useT();
   const report = useReport();
   const account = useSpotifyStatus();
@@ -43,7 +45,8 @@ export function SpotifyTab() {
   const status = account.data;
   if (!status) return null;
   return (
-    <div className={styles.settings}>
+    <section className={view.section}>
+      <h2>{t('downloads.spotify')}</h2>
       <Select
         label={t('spotify.mode')}
         value={status.mode}
@@ -72,16 +75,19 @@ export function SpotifyTab() {
               {t(status.authorized ? 'spotify.connected' : status.hasKeys ? 'spotify.keysSaved' : 'spotify.noKeys')}
             </span>
           </div>
-          <ol className={styles.steps}>
+          <details>
+            <summary>{t('spotify.how')}</summary>
+            <ol className={styles.steps}>
             {STEPS.map((step) => (
               <li key={step.text}>
                 <p>{t(step.text)}</p>
                 <img src={step.image} alt={t(step.text)} loading="lazy" />
               </li>
             ))}
-          </ol>
+            </ol>
+          </details>
         </>
       )}
-    </div>
+    </section>
   );
 }

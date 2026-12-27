@@ -64,8 +64,14 @@ pub enum Incoming {
 #[serde(tag = "t", rename_all = "camelCase")]
 #[ts(export)]
 pub enum Request {
+    /// Suena a continuación; con `end`, después de todas.
     Add {
         track: LinkTrack,
+        end: bool,
+    },
+    /// Varias seguidas, a continuación. El mensaje no pasa de `MESSAGE` en el servidor.
+    AddMany {
+        tracks: Vec<LinkTrack>,
     },
     Remove {
         id: String,
@@ -101,6 +107,34 @@ pub enum Request {
     Close,
 }
 
+/// Bytes de canciones por mensaje, con margen sobre los 4096 que admite el servidor.
+const GROUP: usize = 3_600;
+
+/// Las canciones agregadas de una vez, en los mensajes que hagan falta.
+pub fn add_all(mut tracks: Vec<LinkTrack>) -> Vec<Request> {
+    if tracks.len() < 2 {
+        let one = tracks.pop().map(|track| Request::Add { track, end: false });
+        return one.into_iter().collect();
+    }
+    let mut groups: Vec<Vec<LinkTrack>> = vec![];
+    let mut size = GROUP;
+    for track in tracks {
+        let length = serde_json::to_string(&track).map_or(0, |text| text.len() + 1);
+        if size + length > GROUP {
+            groups.push(vec![]);
+            size = 0;
+        }
+        size += length;
+        if let Some(group) = groups.last_mut() {
+            group.push(track);
+        }
+    }
+    groups
+        .into_iter()
+        .map(|tracks| Request::AddMany { tracks })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,6 +152,26 @@ mod tests {
             player: None,
         };
         assert_eq!(json(&mode), r#"{"t":"mode","mode":"one","player":null}"#);
+    }
+
+    #[test]
+    fn a_long_list_travels_in_small_messages() {
+        let track = |n: usize| LinkTrack {
+            title: format!("Canción {n}"),
+            artists: vec!["Artista".repeat(8)],
+            ..LinkTrack::default()
+        };
+        assert!(matches!(add_all(vec![track(1)])[..], [Request::Add { .. }]));
+        let requests = add_all((0..100).map(track).collect());
+        let mut total = 0;
+        for request in &requests {
+            let text = serde_json::to_string(request).expect("json");
+            assert!(text.len() < 4_096 && text.starts_with(r#"{"t":"addMany""#));
+            if let Request::AddMany { tracks } = request {
+                total += tracks.len();
+            }
+        }
+        assert_eq!(total, 100);
     }
 
     #[test]

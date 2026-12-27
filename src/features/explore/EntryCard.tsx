@@ -8,6 +8,7 @@ import { useMenu } from '../../stores/menu';
 import { useUi } from '../../stores/ui';
 import type { Entry } from '../../types/generated/Entry';
 import type { Track } from '../../types/generated/Track';
+import { collectionMenu, playCollection } from '../library/playlistMenu';
 import { trackActions } from '../player/trackActions';
 
 /** Una canción suena con el resto de su sección; una colección se abre. */
@@ -22,13 +23,15 @@ export function EntryCard({ entry, siblings, photo }: { entry: Entry; siblings: 
       event.preventDefault();
       openMenu(event.clientX, event.clientY, trackActions(track, t));
     };
+    const play = () => void queue.replace(siblings, siblings.findIndex((s) => s.id === track.id));
     return (
       <Card
         title={track.title}
         subtitle={track.artists.join(', ')}
         tone={toneOf(track.id)}
         src={track.coverUrl ?? undefined}
-        onClick={() => void queue.replace(siblings, siblings.findIndex((s) => s.id === track.id))}
+        onClick={play}
+        onPlay={play}
         onContextMenu={menu}
         {...warmOnHover(track)}
       />
@@ -52,6 +55,8 @@ export function EntryCard({ entry, siblings, photo }: { entry: Entry; siblings: 
       round={collection.kind === 'artist' || collection.kind === 'search'}
       src={collection.coverUrl ?? photo}
       onClick={choose}
+      onPlay={collection.kind === 'search' ? undefined : () => playCollection(collection)}
+      onContextMenu={(event) => collectionMenu(event, collection, t)}
     />
   );
 }

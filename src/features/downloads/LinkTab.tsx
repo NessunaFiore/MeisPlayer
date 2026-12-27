@@ -45,10 +45,9 @@ export function LinkTab() {
           placeholder={t('downloads.paste')}
           aria-label={t('downloads.url')}
           value={input}
-          disabled={batch.data?.running}
           onChange={(e) => setInput(e.target.value)}
         />
-        <Button type="submit" variant="primary" disabled={reading || batch.data?.running}>
+        <Button type="submit" variant="primary" disabled={reading}>
           {t('downloads.fetch')}
         </Button>
         {offerPublic && <Button onClick={() => void withoutKeys()}>{t('spotify.usePublic')}</Button>}

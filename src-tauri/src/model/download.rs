@@ -68,6 +68,9 @@ pub struct Job {
     pub id: u32,
     pub song: Song,
     pub selected: bool,
+    /// Se pidió con «Descargar» fuera de la pestaña: baja sin esperar al resto de la lista.
+    #[serde(default)]
+    pub direct: bool,
     pub status: JobStatus,
     pub percent: u8,
     /// Código de error, traducido por la interfaz.
@@ -92,6 +95,8 @@ pub struct Batch {
     pub options: DownloadOptions,
     pub running: bool,
     pub paused: bool,
+    /// La descarga en curso solo incluye las pedidas directamente.
+    pub direct: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]

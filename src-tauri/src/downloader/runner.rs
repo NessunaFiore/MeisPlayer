@@ -1,5 +1,6 @@
 //! Descarga la lista de una en una, con pausa y parada tras la canción en curso.
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -11,10 +12,12 @@ use super::{batch, Tools};
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
 use crate::events::EventSink;
+use crate::library::scanner::Scanner;
 use crate::model::{Batch, DownloadOptions, Job, JobStatus, Song};
 
 pub struct Downloads {
     pub tools: Tools,
+    scanner: Arc<Scanner>,
     db: Db,
     sink: Arc<dyn EventSink>,
     batch: Mutex<Batch>,
@@ -23,9 +26,16 @@ pub struct Downloads {
 }
 
 impl Downloads {
-    pub fn new(tools: Tools, db: Db, sink: Arc<dyn EventSink>, batch: Batch) -> Self {
+    pub fn new(
+        tools: Tools,
+        scanner: Arc<Scanner>,
+        db: Db,
+        sink: Arc<dyn EventSink>,
+        batch: Batch,
+    ) -> Self {
         Self {
             tools,
+            scanner,
             db,
             sink,
             batch: Mutex::new(batch),
@@ -93,7 +103,25 @@ impl Downloads {
         self.unpause().await
     }
 
+    /// Descarga todo lo marcado de la lista.
     pub async fn start(self: &Arc<Self>, options: DownloadOptions) -> AppResult<Batch> {
+        self.begin(options, None).await
+    }
+
+    /// Descarga solo estas, sin tocar el resto de la lista.
+    pub async fn direct(
+        self: &Arc<Self>,
+        songs: Vec<Song>,
+        options: DownloadOptions,
+    ) -> AppResult<Batch> {
+        self.begin(options, Some(songs)).await
+    }
+
+    async fn begin(
+        self: &Arc<Self>,
+        options: DownloadOptions,
+        songs: Option<Vec<Song>>,
+    ) -> AppResult<Batch> {
         if options.folder.trim().is_empty() {
             return Err(AppError::InvalidInput("falta la carpeta"));
         }
@@ -105,7 +133,14 @@ impl Downloads {
                     b.options = options;
                     b.running = true;
                     b.paused = false;
-                    batch::retry_failed(b);
+                    b.direct = songs.is_some();
+                }
+                match songs {
+                    Some(songs) => batch::add(b, songs, true),
+                    None => {
+                        b.direct = false;
+                        batch::retry_failed(b);
+                    }
                 }
                 Ok(())
             })
@@ -119,6 +154,12 @@ impl Downloads {
     }
 
     async fn run(self: Arc<Self>) {
+        while self.round().await {}
+    }
+
+    /// Verdadero si, al cerrar, había llegado otra canción.
+    async fn round(&self) -> bool {
+        let mut broken = false;
         while !self.stop.load(Ordering::Acquire) {
             if self.lock().paused {
                 self.resume.notified().await;
@@ -130,19 +171,35 @@ impl Downloads {
             };
             if let Err(error) = self.one(id).await {
                 tracing::warn!(code = error.code(), "no se pudo guardar el avance");
+                broken = true;
                 break;
             }
         }
+        let stopped = broken || self.stop.load(Ordering::Acquire);
+        let mut more = false;
         let ended = self
             .change(|b| {
-                b.running = false;
-                b.paused = false;
+                more = !stopped && batch::next(b).is_some();
+                if !more {
+                    (b.running, b.paused, b.direct) = (false, false, false);
+                }
                 Ok(())
             })
             .await;
         if let Err(error) = ended {
             tracing::warn!(code = error.code(), "no se pudo cerrar la descarga");
         }
+        more
+    }
+
+    /// La carpeta de descargas forma parte de la biblioteca. No retrasa la siguiente canción.
+    fn include(&self, folder: String, path: &str) {
+        let (scanner, file) = (self.scanner.clone(), PathBuf::from(path));
+        tauri::async_runtime::spawn(async move {
+            if let Err(error) = scanner.include(folder, file).await {
+                tracing::warn!(code = error.code(), "la descarga no entró en la biblioteca");
+            }
+        });
     }
 
     async fn record(
@@ -210,9 +267,15 @@ impl Downloads {
         if status != JobStatus::Skipped {
             self.record(&song, status, &path, reason).await?;
         }
+        if status != JobStatus::Failed {
+            self.include(options.folder, &path);
+        }
         self.update(id, |j| {
             j.song = song;
             j.status = status;
+            if status != JobStatus::Failed {
+                batch::complete(j);
+            }
             j.percent = 100;
             j.reason = (!reason.is_empty()).then(|| reason.to_owned());
             j.path = (!path.is_empty()).then_some(path);

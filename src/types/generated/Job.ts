@@ -2,7 +2,11 @@
 import type { JobStatus } from "./JobStatus";
 import type { Song } from "./Song";
 
-export type Job = { id: number, song: Song, selected: boolean, status: JobStatus, percent: number, 
+export type Job = { id: number, song: Song, selected: boolean, 
+/**
+ * Se pidió con «Descargar» fuera de la pestaña: baja sin esperar al resto de la lista.
+ */
+direct: boolean, status: JobStatus, percent: number, 
 /**
  * Código de error, traducido por la interfaz.
  */

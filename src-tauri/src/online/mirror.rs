@@ -2,8 +2,10 @@
 
 use crate::player::Seen;
 
-/// Canciones que se mandan de una vez.
-const BATCH: usize = 15;
+/// Canciones de una lista que se mandan de una vez: las que caben en una sala.
+const BATCH: usize = 200;
+/// De una radio, que cambia toda la cola, solo las primeras.
+const RADIO: usize = 15;
 
 /// Cómo quedó el reproductor la última vez que se copió la sala.
 #[derive(Debug, Clone, Default)]
@@ -52,10 +54,12 @@ impl Mirror {
             .map(|(room, _)| Change::Remove(room.clone()))
             .collect();
         // Se quitan de una en una. Si faltan varias es que se puso una radio u otra lista.
+        let mut most = BATCH;
         if changes.len() > 1 {
             changes.clear();
+            most = RADIO;
         }
-        let added = now.ids.iter().filter(|id| !known(id)).take(BATCH);
+        let added = now.ids.iter().filter(|id| !known(id)).take(most);
         changes.extend(added.cloned().map(Change::Add));
         if !changes.is_empty() {
             return changes;

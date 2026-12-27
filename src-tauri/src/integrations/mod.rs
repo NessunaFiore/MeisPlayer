@@ -16,12 +16,14 @@ use serde_json::Value;
 use tauri::{AppHandle, Listener, Manager};
 
 use crate::app::AppState;
-use crate::model::{Batch, JobStatus, PlayerState, PlayerStatus, Settings};
+use crate::downloader::batch;
+use crate::model::{Batch, Job, JobStatus, PlayerState, PlayerStatus, Settings};
 
 struct Seen {
     settings: Settings,
     track: Option<String>,
-    downloading: bool,
+    /// Durante una descarga, las que ya habían terminado antes de empezarla.
+    downloading: Option<Vec<u32>>,
 }
 
 pub struct Integrations {
@@ -65,35 +67,42 @@ impl Integrations {
 
     fn downloads(&self, app: &AppHandle) {
         let batch: Batch = app.state::<AppState>().downloads.snapshot();
-        let selected = batch.jobs.iter().filter(|j| j.selected);
-        let total = selected.clone().count();
-        let done = selected
-            .filter(|j| {
-                matches!(
-                    j.status,
-                    JobStatus::Done | JobStatus::Skipped | JobStatus::Failed
-                )
-            })
-            .count();
-        let (finished, announce, t) = {
+        let (old, finished, announce, t) = {
             let mut seen = self.seen();
-            let finished = !batch.running && seen.downloading;
-            seen.downloading = batch.running;
+            let finished = !batch.running && seen.downloading.is_some();
+            let old = seen.downloading.take().unwrap_or_else(|| ended(&batch));
+            seen.downloading = batch.running.then(|| old.clone());
             (
+                old,
                 finished,
                 seen.settings.notifications,
                 texts::of(seen.settings.language),
             )
         };
+        // Lo que terminó en esta descarga, no lo que ya estaba en la lista.
+        let done = ended(&batch).iter().filter(|id| !old.contains(id)).count();
         if batch.running {
+            let total = done + batch::waiting(&batch).count();
             tray::tooltip(app, &format!("{} {done}/{total}", t.downloading));
         } else if finished {
             tray::tooltip(app, "MeisPlayer");
             if announce {
-                notify::show(app, t.downloads_done, &format!("{done}/{total}"), None);
+                let failed = |j: &&Job| j.status == JobStatus::Failed && !old.contains(&j.id);
+                let good = done - batch.jobs.iter().filter(failed).count();
+                notify::show(app, t.downloads_done, &format!("{good}/{done}"), None);
             }
         }
     }
+}
+
+fn ended(batch: &Batch) -> Vec<u32> {
+    let over = |j: &&Job| {
+        matches!(
+            j.status,
+            JobStatus::Done | JobStatus::Skipped | JobStatus::Failed
+        )
+    };
+    batch.jobs.iter().filter(over).map(|j| j.id).collect()
 }
 
 /// Se llama una vez, desde el hilo de la interfaz y con la ventana ya creada.
@@ -106,7 +115,7 @@ pub fn start(app: &AppHandle, settings: Settings) -> tauri::Result<()> {
         seen: Mutex::new(Seen {
             settings,
             track: None,
-            downloading: false,
+            downloading: None,
         }),
     });
     listen(app);

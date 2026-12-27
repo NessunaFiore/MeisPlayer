@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Coffee } from 'lucide-react';
+import kofi from '../../assets/support/kofi.png';
 import { Button } from '../../components/ui/Button/Button';
 import { useT } from '../../i18n';
 import { getAppInfo } from '../../services/ipc/system';
@@ -32,7 +32,7 @@ export function AboutView() {
         <h2>{t('support.title')}</h2>
         <p>{t('support.text')}</p>
         <Button variant="primary" onClick={() => void openExternal(KOFI_URL)}>
-          <Coffee size={18} aria-hidden />
+          <img src={kofi} width={30} height={24} alt="" />
           {t('support.kofi')}
         </Button>
         <p className={styles.muted}>{t('support.contact')}</p>

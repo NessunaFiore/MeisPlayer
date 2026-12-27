@@ -15,8 +15,8 @@ import type { Request } from '../../types/generated/Request';
 import type { RoomItem } from '../../types/generated/RoomItem';
 import type { RoomState } from '../../types/generated/RoomState';
 import { QrCode } from '../link/QrCode';
+import { QueuePanel } from '../queue/QueuePanel';
 import { usePosition } from '../link/usePosition';
-import { OnlineQueue } from './OnlineQueue';
 import styles from './party.module.css';
 
 type Ask = (request: Request) => void;
@@ -43,8 +43,8 @@ export function OnlineRoom({ status }: { status: OnlineStatus }) {
         {status.host && <Button onClick={() => ask({ t: 'close' })}>{t('online.close')}</Button>}
       </div>
       <div className={styles.queue} data-online={Boolean(current)}>
-        {room && current ? <Now key={current.id} room={room} item={current} ask={ask} /> : <span className={styles.muted}>{t('online.empty')}</span>}
-        {room && <OnlineQueue room={room} ask={ask} />}
+        {room && current && <Now key={current.id} room={room} item={current} ask={ask} />}
+        {room && <QueuePanel />}
       </div>
     </div>
   );

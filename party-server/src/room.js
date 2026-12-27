@@ -50,7 +50,7 @@ export class Room extends DurableObject {
   }
 
   broadcast(except) {
-    const { hostKey: _, ends: __, serial: ___, ...state } = this.state;
+    const { hostKey: _, ends: __, serial: ___, asked: ____, ...state } = this.state;
     const line = JSON.stringify({ t: 'state', ...state, members: this.members(except), now: Date.now() });
     for (const socket of this.ctx.getWebSockets()) {
       if (socket !== except && socket.deserializeAttachment()) {

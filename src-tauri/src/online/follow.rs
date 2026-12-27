@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use super::mirror::{Change, Mirror};
-use super::protocol::{Mode, Request, RoomState};
+use super::protocol::{add_all, Mode, Request, RoomState};
 use super::session::Session;
 use crate::link::outgoing;
 use crate::model::Track;
@@ -42,7 +42,7 @@ impl Session {
                 // La que suena ya sabe cuánto dura, aunque sus datos no lo digan.
                 track.duration_ms = track.duration_ms.or(state.duration_ms);
             }
-            self.outbox.push(Request::Add { track });
+            self.outbox.push(Request::Add { track, end: true });
         }
         self.starting = self.mirror.items.len();
         // Cero es el minuto de una sala que aún no recibió el de aquí.
@@ -151,16 +151,13 @@ impl Session {
         }
         let from = state.current.clone().unwrap_or_default();
         let here = self.sounds_here(state);
+        let mut added = vec![];
         for change in changes {
             let request = match change {
                 Change::Add(local) => {
-                    queue
-                        .items
-                        .iter()
-                        .find(|i| i.item_id == local)
-                        .map(|item| Request::Add {
-                            track: outgoing(&item.track),
-                        })
+                    let item = queue.items.iter().find(|i| i.item_id == local);
+                    added.extend(item.map(|item| outgoing(&item.track)));
+                    None
                 }
                 Change::Remove(id) => Some(Request::Remove { id }),
                 Change::Move { id, before } => Some(Request::Move { id, before }),
@@ -179,6 +176,7 @@ impl Session {
             };
             self.outbox.extend(request);
         }
+        self.outbox.extend(add_all(added));
         self.waiting = Some(Instant::now());
         false
     }

@@ -30,7 +30,7 @@ pub struct AppState {
     pub innertube: Arc<Client>,
     pub session: Arc<SessionManager>,
     pub resolver: Arc<Resolver>,
-    pub scanner: Scanner,
+    pub scanner: Arc<Scanner>,
     pub downloads: Arc<Downloads>,
     pub spotify: crate::spotify::Account,
     pub lyrics: crate::lyrics::Store,
@@ -77,8 +77,15 @@ impl AppState {
             http: http.clone(),
             scratch: data.downloads_temp(),
         };
+        let scanner = Arc::new(Scanner::new(db.clone(), covers.clone(), sink.clone()));
         let batch = db.call(crate::downloader::batch::load).await?;
-        let downloads = Arc::new(Downloads::new(tools, db.clone(), sink.clone(), batch));
+        let downloads = Arc::new(Downloads::new(
+            tools,
+            scanner.clone(),
+            db.clone(),
+            sink.clone(),
+            batch,
+        ));
         let spotify = crate::spotify::Account::open(&data.spotify());
         let resolver = Arc::new(Resolver::new(
             ytdlp,
@@ -131,7 +138,6 @@ impl AppState {
             link.clone(),
             sink.clone(),
         );
-        let scanner = Scanner::new(db.clone(), covers.clone(), sink);
         Ok(Self {
             auto_renew: AtomicBool::new(settings.auto_renew_session),
             link,

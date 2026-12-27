@@ -10,7 +10,7 @@ import type { Job } from '../../types/generated/Job';
 import type { JobStatus } from '../../types/generated/JobStatus';
 import { formatTime } from '../../hooks/format';
 import { errorKey } from '../player/errorKey';
-import { isActive } from './jobs';
+import { isActive, isDone } from './jobs';
 import styles from './Downloads.module.css';
 
 const STATES: Record<JobStatus, { icon: LucideIcon; label: MessageKey }> = {
@@ -28,6 +28,7 @@ export function JobRow({ job, locked, onSelect }: Props) {
   const t = useT();
   const { song, status, path } = job;
   const { icon: Icon, label } = STATES[status];
+  const why = errorKey(job.reason ?? 'generic');
   const bare = song.coverUrl === null && song.origin === 'spotify';
   // La portada debe verse antes de descargar: se pide si la lista no la trajo.
   useEffect(() => {
@@ -38,7 +39,7 @@ export function JobRow({ job, locked, onSelect }: Props) {
       <input
         type="checkbox"
         checked={job.selected}
-        disabled={locked}
+        disabled={locked || isDone(job)}
         aria-label={song.title}
         onChange={(e) => onSelect(e.target.checked)}
       />
@@ -51,7 +52,7 @@ export function JobRow({ job, locked, onSelect }: Props) {
       <span className={styles.state}>
         <Icon size={16} aria-hidden />
         <span>
-          {job.reason ? t(errorKey(job.reason)) : t(label)}
+          {t(why === 'error.generic' ? label : why)}
           {status === 'downloading' ? ` ${job.percent}%` : ''}
         </span>
         {isActive(job) && <progress max={100} value={job.percent} aria-label={t(label)} />}

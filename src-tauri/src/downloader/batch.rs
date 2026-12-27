@@ -5,36 +5,84 @@ use rusqlite::{params, Connection, OptionalExtension};
 use crate::error::{AppError, AppResult};
 use crate::model::{Batch, Job, JobStatus, Song};
 
-/// Sustituye la lista (un enlace nuevo) o añade al final (búsqueda web).
-pub fn add(batch: &mut Batch, songs: Vec<Song>, replace: bool) -> AppResult<()> {
-    if replace {
-        if batch.running {
-            return Err(AppError::InvalidInput("hay una descarga en curso"));
-        }
-        batch.jobs.clear();
-    }
+fn same(job: &Job, song: &Song) -> bool {
+    let link = !song.link.is_empty() && job.song.link == song.link;
+    link || (song.video_id.is_some() && job.song.video_id == song.video_id)
+}
+
+/// Lo nuevo va encima de lo que ya había, en su orden. Una canción repetida sube en vez de salir dos veces.
+/// Con `direct` baja ya, sin esperar al resto de la lista.
+pub fn add(batch: &mut Batch, songs: Vec<Song>, direct: bool) {
     let mut id = batch.jobs.iter().map(|j| j.id).max().unwrap_or(0);
-    batch.jobs.extend(songs.into_iter().map(|song| {
+    let mut new: Vec<Job> = Vec::new();
+    for song in songs {
+        if new.iter().any(|job| same(job, &song)) {
+            continue;
+        }
+        let working = |job: &Job| {
+            matches!(job.status, JobStatus::Downloading | JobStatus::Converting) && same(job, &song)
+        };
+        // La que está bajando se queda donde está.
+        if batch.jobs.iter().any(working) {
+            continue;
+        }
+        let asked = |job: &Job| job.direct && job.status == JobStatus::Pending && same(job, &song);
+        let direct = direct || batch.jobs.iter().any(asked);
+        batch.jobs.retain(|job| !same(job, &song));
         id += 1;
-        Job {
+        new.push(Job {
             id,
             song,
             selected: true,
+            direct,
             status: JobStatus::Pending,
             percent: 0,
             reason: None,
             path: None,
-        }
-    }));
+        });
+    }
+    batch.jobs.splice(0..0, new);
+}
+
+pub fn clear(batch: &mut Batch) -> AppResult<()> {
+    if batch.running {
+        return Err(AppError::InvalidInput("hay una descarga en curso"));
+    }
+    batch.jobs.clear();
     Ok(())
 }
 
+/// Las que aún le tocan a la descarga en curso.
+pub fn waiting(batch: &Batch) -> impl Iterator<Item = &Job> {
+    batch.jobs.iter().filter(|j| {
+        let open = !matches!(
+            j.status,
+            JobStatus::Done | JobStatus::Skipped | JobStatus::Failed
+        );
+        open && j.selected && (j.direct || !batch.direct)
+    })
+}
+
+/// Bajan en el orden en que se pidieron, aunque lo nuevo se vea arriba.
 pub fn next(batch: &Batch) -> Option<u32> {
-    batch
-        .jobs
-        .iter()
-        .find(|j| j.selected && j.status == JobStatus::Pending)
+    waiting(batch)
+        .filter(|j| j.status == JobStatus::Pending)
         .map(|j| j.id)
+        .min()
+}
+
+/// Descargada, o ya estaba en la carpeta: completada y sin marcar.
+pub fn complete(job: &mut Job) {
+    job.status = JobStatus::Done;
+    job.selected = false;
+}
+
+/// Marca o desmarca. Las completadas se quedan sin marcar.
+pub fn select(batch: &mut Batch, ids: &[u32], selected: bool) {
+    let chosen = |job: &&mut Job| ids.contains(&job.id) && job.status != JobStatus::Done;
+    for job in batch.jobs.iter_mut().filter(chosen) {
+        job.selected = selected;
+    }
 }
 
 /// Al empezar de nuevo, los fallos marcados se reintentan.
@@ -67,10 +115,14 @@ pub fn load(connection: &mut Connection) -> AppResult<Batch> {
         .unwrap_or_default();
     batch.running = false;
     batch.paused = false;
+    batch.direct = false;
     for job in &mut batch.jobs {
         if matches!(job.status, JobStatus::Downloading | JobStatus::Converting) {
             job.status = JobStatus::Pending;
             job.percent = 0;
+        }
+        if matches!(job.status, JobStatus::Done | JobStatus::Skipped) {
+            complete(job);
         }
     }
     Ok(batch)
@@ -81,14 +133,59 @@ mod tests {
     use super::*;
 
     #[test]
+    fn direct_songs_do_not_wake_the_rest_of_the_list() {
+        let song = |id: &str| Song {
+            video_id: Some(id.to_owned()),
+            ..Song::default()
+        };
+        let mut batch = Batch::default();
+        add(&mut batch, vec![song("a"), song("b")], false);
+        select(&mut batch, &[2], false);
+        add(&mut batch, vec![song("b"), song("c"), song("c")], true);
+        let shown: Vec<_> = batch.jobs.iter().map(|j| j.id).collect();
+        assert_eq!(shown, [3, 4, 1]);
+        batch.direct = true;
+        for expected in [Some(3), Some(4), None] {
+            assert_eq!(next(&batch), expected);
+            if let Some(job) = batch.jobs.iter_mut().find(|j| Some(j.id) == expected) {
+                complete(job);
+            }
+        }
+        batch.direct = false;
+        assert_eq!(next(&batch), Some(1));
+    }
+
+    #[test]
+    fn new_songs_go_above_the_completed_ones() {
+        let song = |link: &str| Song {
+            link: link.to_owned(),
+            ..Song::default()
+        };
+        let mut batch = Batch::default();
+        add(&mut batch, vec![song("a"), song("b")], false);
+        batch.jobs.iter_mut().for_each(complete);
+        select(&mut batch, &[1, 2], true);
+        assert!(batch.jobs.iter().all(|j| !j.selected));
+        // Pedir otra vez una completada la sube, pendiente.
+        add(&mut batch, vec![song("c"), song("b")], false);
+        let links: Vec<_> = batch.jobs.iter().map(|j| j.song.link.as_str()).collect();
+        assert_eq!(links, ["c", "b", "a"]);
+        assert_eq!(next(&batch), Some(3));
+        // La que está bajando no se toca.
+        batch.jobs[0].status = JobStatus::Downloading;
+        add(&mut batch, vec![song("c")], false);
+        assert_eq!((batch.jobs.len(), batch.jobs[0].id), (3, 3));
+    }
+
+    #[test]
     fn resumes_what_was_interrupted() {
         let mut connection = Connection::open_in_memory().expect("memoria");
         crate::db::migrate(&mut connection).expect("migración");
         let mut batch = Batch::default();
-        add(&mut batch, vec![Song::default(), Song::default()], true).expect("add");
+        add(&mut batch, vec![Song::default(), Song::default()], false);
         batch.running = true;
         batch.jobs[0].status = JobStatus::Converting;
-        assert!(add(&mut batch, vec![Song::default()], true).is_err());
+        assert!(clear(&mut batch).is_err());
         save(&mut connection, &batch).expect("save");
         let loaded = load(&mut connection).expect("load");
         assert!(!loaded.running);

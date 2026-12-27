@@ -10,7 +10,7 @@ pub fn download_state(state: State<'_, AppState>) -> Batch {
     state.downloads.snapshot()
 }
 
-/// Un enlace de Spotify o YouTube sustituye la lista.
+/// Las canciones de un enlace de Spotify o YouTube, encima de las que ya había.
 #[tauri::command]
 pub async fn download_add(state: State<'_, AppState>, input: String) -> AppResult<Batch> {
     let input = input.trim();
@@ -24,30 +24,58 @@ pub async fn download_add(state: State<'_, AppState>, input: String) -> AppResul
     } else {
         return Err(AppError::InvalidInput("enlace no reconocido"));
     };
-    state.downloads.change(|b| batch::add(b, songs, true)).await
+    add(&state, songs, None).await
 }
 
-/// Desde la búsqueda web: se añade al final, ya identificada.
-#[tauri::command]
-pub async fn download_add_track(state: State<'_, AppState>, track: Track) -> AppResult<Batch> {
-    let TrackRef::Stream { video_id } = &track.source else {
-        return Err(AppError::InvalidInput("solo canciones en línea"));
+fn song(track: Track) -> Option<Song> {
+    let TrackRef::Stream { video_id } = track.source else {
+        return None;
     };
-    let song = Song {
-        title: track.title.clone(),
+    Some(Song {
+        title: track.title,
         artist: track.artists.join(", "),
-        album: track.album.clone().unwrap_or_default(),
+        album: track.album.unwrap_or_default(),
         duration_ms: track.duration_ms.unwrap_or(0),
-        cover_url: track.cover_url.clone(),
-        video_id: Some(video_id.clone()),
+        cover_url: track.cover_url,
         link: format!("https://www.youtube.com/watch?v={video_id}"),
+        video_id: Some(video_id),
         origin: Origin::Search,
         ..Song::default()
-    };
-    state
-        .downloads
-        .change(|b| batch::add(b, vec![song], false))
-        .await
+    })
+}
+
+/// Con `options` empieza a bajar; sin ellas, solo queda en la lista.
+async fn add(
+    state: &AppState,
+    songs: Vec<Song>,
+    options: Option<DownloadOptions>,
+) -> AppResult<Batch> {
+    match options {
+        Some(options) => state.downloads.direct(songs, options).await,
+        None => {
+            state
+                .downloads
+                .change(|b| {
+                    batch::add(b, songs, false);
+                    Ok(())
+                })
+                .await
+        }
+    }
+}
+
+/// Canciones en línea, ya identificadas. Las locales se saltan.
+#[tauri::command]
+pub async fn download_tracks(
+    state: State<'_, AppState>,
+    tracks: Vec<Track>,
+    options: Option<DownloadOptions>,
+) -> AppResult<Batch> {
+    let songs: Vec<Song> = tracks.into_iter().filter_map(song).collect();
+    if songs.is_empty() {
+        return Err(AppError::InvalidInput("solo canciones en línea"));
+    }
+    add(&state, songs, options).await
 }
 
 #[tauri::command]
@@ -59,9 +87,7 @@ pub async fn download_select(
     state
         .downloads
         .change(|b| {
-            for job in b.jobs.iter_mut().filter(|j| ids.contains(&j.id)) {
-                job.selected = selected;
-            }
+            batch::select(b, &ids, selected);
             Ok(())
         })
         .await
@@ -123,10 +149,7 @@ pub async fn download_stop(state: State<'_, AppState>) -> AppResult<Batch> {
 
 #[tauri::command]
 pub async fn download_clear(state: State<'_, AppState>) -> AppResult<Batch> {
-    state
-        .downloads
-        .change(|b| batch::add(b, Vec::new(), true))
-        .await
+    state.downloads.change(batch::clear).await
 }
 
 #[tauri::command]
@@ -141,10 +164,11 @@ pub async fn download_history_remove(state: State<'_, AppState>, id: Option<i64>
 }
 
 #[tauri::command]
-pub async fn download_retry(state: State<'_, AppState>, id: i64) -> AppResult<Batch> {
+pub async fn download_retry(
+    state: State<'_, AppState>,
+    id: i64,
+    options: Option<DownloadOptions>,
+) -> AppResult<Batch> {
     let song = state.db.call(move |c| history::song(c, id)).await?;
-    state
-        .downloads
-        .change(|b| batch::add(b, vec![song], false))
-        .await
+    add(&state, vec![song], options).await
 }

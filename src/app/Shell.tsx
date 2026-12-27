@@ -1,12 +1,16 @@
+import { useEffect } from 'react';
 import { RightPanel } from '../components/layout/RightPanel/RightPanel';
 import { Sidebar } from '../components/layout/Sidebar/Sidebar';
 import { TopBar } from '../components/layout/TopBar/TopBar';
 import { ContextMenu } from '../components/ui/ContextMenu/ContextMenu';
 import { Toaster } from '../components/ui/Toast/Toaster';
+import { onDownloadsRequested } from '../features/downloads/startDownload';
+import { useDownloadNotices } from '../features/downloads/useDownloadNotices';
 import { PlayerBar } from '../features/player/PlayerBar';
 import { ProfilePrompt } from '../features/account/ProfilePrompt';
 import { PropertiesDialog } from '../features/library/PropertiesDialog';
 import { usePlayback } from '../features/player/usePlayback';
+import { useLibraryEvents } from '../services/queries/library';
 import { useLinkEvents } from '../services/queries/link';
 import { useOnlineEvents } from '../services/queries/online';
 import { usePartyEvents } from '../services/queries/party';
@@ -25,6 +29,9 @@ export function Shell() {
   useLinkEvents();
   usePartyEvents();
   useOnlineEvents();
+  useLibraryEvents();
+  useDownloadNotices();
+  useEffect(() => onDownloadsRequested(() => useUi.getState().navigate('downloads')), []);
   return (
     <div className={styles.shell} data-player={karaoke ? 'none' : top ? 'top' : 'bottom'}>
       <Sidebar />

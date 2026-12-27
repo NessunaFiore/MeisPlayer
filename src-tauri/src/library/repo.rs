@@ -109,6 +109,12 @@ pub fn exclude(connection: &mut Connection, path: &str) -> AppResult<()> {
     Ok(())
 }
 
+/// Deshace `exclude`.
+pub fn restore(connection: &mut Connection, path: &str) -> AppResult<()> {
+    connection.execute("DELETE FROM excluded WHERE path = ?1", [path])?;
+    Ok(())
+}
+
 pub fn excluded(connection: &mut Connection) -> AppResult<HashSet<String>> {
     let mut statement = connection.prepare("SELECT path FROM excluded")?;
     let rows = statement.query_map([], |r| r.get(0))?;

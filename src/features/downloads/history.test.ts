@@ -32,7 +32,7 @@ describe('historial', () => {
 
   it('pone los fallos arriba y cuenta lo terminado', () => {
     const jobs = (['done', 'failed'] as const).map(
-      (status, id) => ({ id, status, selected: true }) as Job,
+      (status, id) => ({ id, status, selected: status === 'failed' }) as Job,
     );
     expect(failuresFirst(jobs)[0]?.status).toBe('failed');
     expect(finished(jobs)).toEqual({ done: 1, total: 2 });

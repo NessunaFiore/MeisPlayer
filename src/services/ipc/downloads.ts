@@ -12,7 +12,8 @@ export type { AudioFormat, Batch, DownloadOptions, DownloadRecord };
 export const downloads = {
   state: () => call<Batch>('download_state'),
   add: (input: string) => call<Batch>('download_add', { input }),
-  addTrack: (track: Track) => call<Batch>('download_add_track', { track }),
+  /** Con `options` empieza a bajar; sin ellas, solo queda en la lista. */
+  addTracks: (tracks: Track[], options: DownloadOptions | null) => call<Batch>('download_tracks', { tracks, options }),
   select: (ids: number[], selected: boolean) => call<Batch>('download_select', { ids, selected }),
   preview: (id: number) => call<null>('download_preview', { id }),
   start: (options: DownloadOptions) => call<Batch>('download_start', { options }),
@@ -23,7 +24,7 @@ export const downloads = {
   history: () => call<DownloadRecord[]>('download_history'),
   /** Sin `id` vacía todo el historial; los archivos no se tocan. */
   removeHistory: (id: number | null) => call<null>('download_history_remove', { id }),
-  retry: (id: number) => call<Batch>('download_retry', { id }),
+  retry: (id: number, options: DownloadOptions | null) => call<Batch>('download_retry', { id, options }),
   updateTool: () => call<string>('ytdlp_update'),
 };
 

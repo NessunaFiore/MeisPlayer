@@ -5,4 +5,4 @@ import type { Mode } from "./Mode";
 /**
  * Lo que alguien pide. `from` es la canción que veía al pedirlo.
  */
-export type Request = { "t": "add", track: LinkTrack, } | { "t": "remove", id: string, } | { "t": "move", id: string, before: string | null, } | { "t": "next", from: string, } | { "t": "previous", from: string, } | { "t": "jump", id: string, } | { "t": "play" } | { "t": "pause", positionMs: number | null, } | { "t": "seek", positionMs: number, } | { "t": "mode", mode: Mode, player: string | null, } | { "t": "close" };
+export type Request = { "t": "add", track: LinkTrack, end: boolean, } | { "t": "addMany", tracks: Array<LinkTrack>, } | { "t": "remove", id: string, } | { "t": "move", id: string, before: string | null, } | { "t": "next", from: string, } | { "t": "previous", from: string, } | { "t": "jump", id: string, } | { "t": "play" } | { "t": "pause", positionMs: number | null, } | { "t": "seek", positionMs: number, } | { "t": "mode", mode: Mode, player: string | null, } | { "t": "close" };

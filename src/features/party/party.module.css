@@ -1,3 +1,4 @@
+.root { display: contents; }
 .panel { position: fixed; z-index: 20; right: var(--space-4); bottom: calc(var(--size-playerbar) + var(--space-2)); display: grid; gap: var(--space-4); width: min(360px, calc(100vw - 2 * var(--space-4))); max-height: 76vh; overflow-y: auto; padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-raised); color: var(--color-text); box-shadow: var(--shadow-sm); }
 .panel[data-open='true'] { width: min(740px, calc(100vw - 2 * var(--space-4))); }
 .panel[data-below='true'] { bottom: auto; top: calc(var(--size-playerbar) + var(--space-2)); }

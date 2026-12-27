@@ -32,7 +32,7 @@ export function song(raw) {
   };
 }
 
-export const empty = () => ({ mode: 'all', player: null, queue: [], current: null, playing: false, positionMs: 0, at: 0, serial: 0 });
+export const empty = () => ({ mode: 'all', player: null, queue: [], current: null, playing: false, positionMs: 0, at: 0, serial: 0, asked: null });
 
 /** Minuto por el que va ahora. */
 export const position = (state, now) => state.positionMs + (state.playing ? now - state.at : 0);
@@ -59,9 +59,20 @@ export function apply(state, message, who, now) {
       const key = track.videoId ?? track.audiusId;
       if (key && state.queue.slice(Math.max(0, current)).some((i) => (i.track.videoId ?? i.track.audiusId) === key)) return 'dup';
       state.serial += 1;
-      state.queue.push({ id: `s${state.serial}`, track, by: { id: who.id, ...person(who) } });
-      if (state.current === null) jump(state, state.queue.length - 1, now);
+      const item = { id: `s${state.serial}`, track, by: { id: who.id, ...person(who) } };
+      // Suena a continuación, detrás de las que ya se pidieron. Con `end`, después de todas.
+      const last = message.end === true || current < 0;
+      const place = last ? state.queue.length : Math.max(current, at(state.asked)) + 1;
+      state.queue.splice(place, 0, item);
+      if (!last) state.asked = item.id;
+      if (state.current === null) jump(state, place, now);
       return null;
+    }
+    case 'addMany': {
+      if (!Array.isArray(message.tracks)) return 'invalid';
+      const answers = message.tracks.slice(0, 50).map((track) => apply(state, { t: 'add', track }, who, now));
+      // Las repetidas se saltan; solo es un error si no entró ninguna.
+      return answers.includes(null) ? null : (answers.at(-1) ?? 'invalid');
     }
     case 'remove': {
       const index = at(message.id);

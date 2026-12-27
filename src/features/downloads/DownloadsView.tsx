@@ -7,7 +7,6 @@ import { ViewHeader } from '../ViewHeader';
 import { HistoryTab } from './HistoryTab';
 import { LinkTab } from './LinkTab';
 import { ReportsTab } from './ReportsTab';
-import { SpotifyTab } from './SpotifyTab';
 import { WebTab } from './WebTab';
 
 const TABS = {
@@ -15,7 +14,6 @@ const TABS = {
   web: WebTab,
   history: HistoryTab,
   reports: ReportsTab,
-  spotify: SpotifyTab,
 };
 
 type Tab = keyof typeof TABS;

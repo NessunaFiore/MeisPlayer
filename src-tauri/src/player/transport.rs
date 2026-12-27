@@ -70,7 +70,17 @@ impl PlayQueue {
         self.resync();
     }
 
+    /// Detrás de la que suena y de las que ya se pidieron así.
     pub fn play_next(&mut self, tracks: Vec<Track>) {
+        let waits = |tail: &str| {
+            let ids = self.order.ids().iter();
+            ids.skip_while(|id| Some(id.as_str()) != self.queue.current_id())
+                .any(|id| id == tail)
+        };
+        // Si se saltó más allá de ellas, ya no cuentan.
+        if !self.queue.next_tail().is_some_and(waits) {
+            self.queue.forget_next_tail();
+        }
         let (ids, anchor) = self.queue.insert_next(tracks);
         self.order.insert_after(ids, anchor.as_deref());
         self.resync();

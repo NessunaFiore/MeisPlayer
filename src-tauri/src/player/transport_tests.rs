@@ -97,6 +97,18 @@ fn play_next_keeps_consecutive_order_even_when_shuffled() {
 }
 
 #[test]
+fn play_next_forgets_what_was_skipped() {
+    let mut q = list(4);
+    q.play_next(vec![track(10)]);
+    let last = q.queue().ids().pop().expect("última");
+    q.move_item(&last, 2);
+    q.jump(&last);
+    q.play_next(vec![track(11)]);
+    q.advance(true);
+    assert_eq!(title(&q), "t11");
+}
+
+#[test]
 fn play_now_goes_first_even_after_play_next() {
     let mut q = list(3);
     q.play_next(vec![track(10)]);

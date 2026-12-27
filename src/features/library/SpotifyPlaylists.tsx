@@ -57,7 +57,7 @@ export function SpotifyPlaylists() {
       {status && !status.hasKeys && (
         <>
           <p className={styles.muted}>{t('spotify.needKeys')}</p>
-          <Button onClick={() => navigate('downloads')}>{t('nav.downloads')}</Button>
+          <Button onClick={() => navigate('settings')}>{t('nav.settings')}</Button>
         </>
       )}
       {status?.hasKeys && !status.authorized && <Button onClick={() => void connect()}>{t('spotify.connect')}</Button>}

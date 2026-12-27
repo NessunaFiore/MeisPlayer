@@ -19,7 +19,7 @@ export const queue = {
   replace: (tracks: Track[], startIndex: number) =>
     call<null>('queue_replace', { tracks, startIndex, autoplay: true }),
   playNow: (track: Track) => call<null>('queue_play_now', { track }),
-  playNext: (tracks: Track[]) => call<null>('queue_play_next', { tracks }),
+  /** Suenan a continuación. */
   add: (tracks: Track[]) => call<null>('queue_add', { tracks }),
   remove: (itemId: string) => call<null>('queue_remove', { itemId }),
   move: (itemId: string, toIndex: number) => call<null>('queue_move', { itemId, toIndex }),

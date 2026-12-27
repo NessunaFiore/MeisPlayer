@@ -1,4 +1,5 @@
 import { ListMusic, MicVocal, PictureInPicture2, Volume2, VolumeX, X } from 'lucide-react';
+import type { MouseEvent } from 'react';
 import { CoverImage } from '../../components/ui/CoverImage/CoverImage';
 import { IconButton } from '../../components/ui/IconButton/IconButton';
 import { Marquee } from '../../components/ui/Marquee/Marquee';
@@ -8,6 +9,7 @@ import { useTint } from '../../hooks/useTint';
 import { useT } from '../../i18n';
 import { mini } from '../../services/ipc/mini';
 import { player, queue } from '../../services/ipc/player';
+import { useMenu } from '../../stores/menu';
 import { usePlayer } from '../../stores/player';
 import { useUi } from '../../stores/ui';
 import { DevicesButton } from '../link/DevicesButton';
@@ -16,6 +18,7 @@ import { Equalizer } from './Equalizer';
 import { errorKey } from './errorKey';
 import styles from './PlayerBar.module.css';
 import { SeekBar } from './SeekBar';
+import { trackActions } from './trackActions';
 import { TransportControls } from './TransportControls';
 
 /** En Biblioteca va arriba, como en v5; en el resto de pestañas, abajo. */
@@ -28,9 +31,13 @@ export function PlayerBar({ top = false }: { top?: boolean }) {
   const { panel, togglePanel, navigate } = useUi();
   const silent = volume === 0;
   const tint = useTint(item?.track.coverUrl, top ? 'top' : 'bar');
+  const menu = (event: MouseEvent) => {
+    event.preventDefault();
+    if (item) useMenu.getState().open(event.clientX, event.clientY, trackActions(item.track, t));
+  };
   return (
     <footer className={styles.bar} {...tint}>
-      <div className={styles.now}>
+      <div className={styles.now} onContextMenu={menu}>
         {item && (
           <>
             <button type="button" className={styles.open} aria-label={t('nav.lyrics')} onClick={() => navigate('lyrics')}>

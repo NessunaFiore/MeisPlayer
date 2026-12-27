@@ -10,19 +10,31 @@ export function useSongs() {
 
 type Progress = { scanned: number; total: number; done: boolean; failed: number };
 
-/** Avance del escaneo; las canciones se vuelven a pedir conforme llegan. */
-export function useScanProgress() {
+/** Al terminar de leer una carpeta o una descarga, la biblioteca se vuelve a pedir. */
+export function useLibraryEvents() {
   const client = useQueryClient();
+  useEffect(
+    () =>
+      subscribe<Progress>('library://scan', (next) => {
+        if (!next.done) return;
+        void client.invalidateQueries({ queryKey: ['songs'] });
+        void client.invalidateQueries({ queryKey: ['folders'] });
+      }),
+    [client],
+  );
+}
+
+/** Avance del escaneo. */
+export function useScanProgress() {
   const [progress, setProgress] = useState<Progress | null>(null);
   const push = useToasts((s) => s.push);
   useEffect(
     () =>
       subscribe<Progress>('library://scan', (next) => {
         setProgress(next.done ? null : next);
-        if (next.done) void client.invalidateQueries({ queryKey: ['songs'] });
         if (next.failed > 0) push('error', 'library.unreadable', { count: String(next.failed) });
       }),
-    [client, push],
+    [push],
   );
   return progress;
 }

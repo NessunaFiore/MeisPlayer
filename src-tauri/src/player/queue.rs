@@ -66,6 +66,10 @@ impl Queue {
         ids
     }
 
+    pub fn next_tail(&self) -> Option<&str> {
+        self.next_tail.as_deref()
+    }
+
     pub fn forget_next_tail(&mut self) {
         self.next_tail = None;
     }

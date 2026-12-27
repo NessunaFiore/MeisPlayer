@@ -2,4 +2,8 @@
 import type { DownloadOptions } from "./DownloadOptions";
 import type { Job } from "./Job";
 
-export type Batch = { jobs: Array<Job>, options: DownloadOptions, running: boolean, paused: boolean, };
+export type Batch = { jobs: Array<Job>, options: DownloadOptions, running: boolean, paused: boolean, 
+/**
+ * La descarga en curso solo incluye las pedidas directamente.
+ */
+direct: boolean, };

@@ -48,7 +48,7 @@ export function PartyPanel({ status, online, below, onClose }: Props) {
           </div>
           <div className={styles.queue}>
             <strong>{t('player.queue')}</strong>
-            <QueuePanel by={status.by} />
+            <QueuePanel />
           </div>
         </div>
       ) : (

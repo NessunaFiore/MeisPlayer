@@ -11,6 +11,7 @@ import own from '../explore/explore.module.css';
 import styles from '../view.module.css';
 import { NameForm } from './NameForm';
 import { PlaylistDetail } from './PlaylistDetail';
+import { collectionMenu, playCollection, playSaved, savedMenu } from './playlistMenu';
 import { SpotifyPlaylists } from './SpotifyPlaylists';
 
 /** Listas guardadas y, con sesión, las de la cuenta para abrirlas e importarlas. */
@@ -49,6 +50,8 @@ export function PlaylistsTab() {
               tone={toneOf(list.name)}
               src={list.coverUrl ?? undefined}
               onClick={() => showLibrary('playlists', String(list.id))}
+              onPlay={() => playSaved(list)}
+              onContextMenu={(event) => savedMenu(event, list, t)}
             />
           ))}
         </CardGrid>
@@ -69,6 +72,8 @@ export function PlaylistsTab() {
                   navigate('explore');
                   open(collection);
                 }}
+                onPlay={() => playCollection(collection)}
+                onContextMenu={(event) => collectionMenu(event, collection, t)}
               />
             ))}
           </CardGrid>

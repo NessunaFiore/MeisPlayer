@@ -52,6 +52,7 @@ export function GroupsTab({ kind, songs }: { kind: 'albums' | 'artists'; songs: 
             round={kind === 'artists'}
             src={(kind === 'artists' ? photos[g.title] : undefined) ?? g.coverUrl ?? undefined}
             onClick={() => showLibrary(kind, g.key)}
+            onPlay={() => void queue.replace(g.tracks, 0)}
           />
         ))}
       </CardGrid>
