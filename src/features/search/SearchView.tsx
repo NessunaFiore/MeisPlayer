@@ -13,6 +13,7 @@ import { useMenu } from '../../stores/menu';
 import { usePlayer } from '../../stores/player';
 import { useUi } from '../../stores/ui';
 import type { Track } from '../../types/generated/Track';
+import { CollectionView } from '../explore/CollectionView';
 import own from '../explore/explore.module.css';
 import { SectionRow } from '../explore/SectionRow';
 import { trackActions } from '../player/trackActions';
@@ -21,7 +22,7 @@ import { ViewHeader } from '../ViewHeader';
 
 const TYPING_PAUSE_MS = 400;
 
-export function SearchView() {
+function Results() {
   const t = useT();
   const typed = useUi((s) => s.query.trim());
   const [query, setQuery] = useState(typed);
@@ -74,4 +75,9 @@ export function SearchView() {
       )}
     </div>
   );
+}
+
+export function SearchView() {
+  const collection = useUi((s) => s.opened.at(-1));
+  return collection ? <CollectionView key={collection.id + (collection.params ?? '')} collection={collection} /> : <Results />;
 }
