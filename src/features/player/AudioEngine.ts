@@ -73,6 +73,8 @@ export class AudioEngine {
     const element = this.active;
     element.currentTime = startMs / 1000;
     if (autoplay) this.start(element);
+    // Ya estaba preparada: no volverá a avisar de su duración.
+    else if (preloaded && element.readyState > 0) this.report('paused');
   }
 
   private preload(url: string): void {
@@ -113,6 +115,8 @@ export class AudioEngine {
       element.addEventListener(name, () => {
         if (element === this.active && element.hasAttribute('src')) handler();
       });
+    // En pausa también se sabe ya cuánto dura.
+    on('loadedmetadata', () => this.report(element.paused ? 'paused' : 'loading'));
     on('playing', () => this.report('playing'));
     on('waiting', () => this.report('loading'));
     on('seeked', () => this.report(element.paused ? 'paused' : 'playing'));

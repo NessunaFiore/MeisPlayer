@@ -1,11 +1,16 @@
 //! Secciones "para ti" calculadas solo con el historial local.
 
+use std::collections::HashSet;
+
 use rusqlite::Connection;
 
 use crate::error::AppResult;
 use crate::model::{Collection, CollectionKind, Entry, Section, Track, TrackRef};
 
 const SHOWN: u32 = 12;
+/// Artistas de cada origen: los más escuchados y los de la biblioteca.
+const EACH: usize = 15;
+pub const ARTISTS: &str = "explore.topArtists";
 
 fn tracks(connection: &Connection, order: &str) -> AppResult<Vec<Track>> {
     // `order` es siempre una constante de este módulo.
@@ -43,33 +48,54 @@ fn mix(track: Track) -> Option<Entry> {
     })
 }
 
+fn names(connection: &Connection, sql: &str) -> AppResult<Vec<String>> {
+    let mut statement = connection.prepare(sql)?;
+    let rows = statement.query_map([EACH * 2], |r| r.get(0))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Primero los más escuchados; después, los que tienen más canciones en la biblioteca.
 fn top_artists(connection: &Connection) -> AppResult<Vec<Entry>> {
-    let mut statement = connection.prepare(
+    let heard = names(
+        connection,
         "SELECT artist FROM play_history WHERE artist <> ''
          GROUP BY artist ORDER BY count(*) DESC, max(id) DESC LIMIT ?1",
     )?;
-    let rows = statement.query_map([SHOWN], |r| r.get::<_, String>(0))?;
-    let mut artists = Vec::new();
-    for row in rows {
-        let name = row?;
-        artists.push(Entry::Collection {
-            collection: Collection {
-                id: name.clone(),
-                params: None,
-                kind: CollectionKind::Search,
-                title: name,
-                subtitle: String::new(),
-                cover_url: None,
-            },
-        });
+    let owned = names(
+        connection,
+        "SELECT artist FROM tracks WHERE artist <> ''
+         GROUP BY artist ORDER BY count(*) DESC, artist LIMIT ?1",
+    )?;
+    let mut seen = HashSet::new();
+    let mut found = Vec::new();
+    for source in [heard, owned] {
+        let new = source
+            .into_iter()
+            .filter(|name| seen.insert(name.trim().to_lowercase()))
+            .take(EACH);
+        found.extend(new);
     }
-    Ok(artists)
+    Ok(found.into_iter().map(artist).collect())
+}
+
+fn artist(name: String) -> Entry {
+    Entry::Collection {
+        collection: Collection {
+            id: name.clone(),
+            params: None,
+            kind: CollectionKind::Search,
+            title: name,
+            subtitle: String::new(),
+            cover_url: None,
+        },
+    }
 }
 
 pub fn sections(connection: &mut Connection) -> AppResult<Vec<Section>> {
     let recent = tracks(connection, "max(id) DESC")?;
     let frequent = tracks(connection, "count(*) DESC, max(id) DESC")?;
     let all = [
+        section(ARTISTS, top_artists(connection)?),
         section(
             "explore.listenAgain",
             recent
@@ -81,7 +107,6 @@ pub fn sections(connection: &mut Connection) -> AppResult<Vec<Section>> {
             "explore.mixes",
             frequent.into_iter().filter_map(mix).collect(),
         ),
-        section("explore.topArtists", top_artists(connection)?),
     ];
     Ok(all.into_iter().filter(|s| !s.items.is_empty()).collect())
 }
@@ -123,11 +148,27 @@ mod tests {
                 .collect();
             assert_eq!(
                 keys,
-                ["explore.listenAgain", "explore.mixes", "explore.topArtists"]
+                ["explore.topArtists", "explore.listenAgain", "explore.mixes"]
             );
-            assert_eq!(found[0].items.len(), 2);
-            assert!(matches!(&found[2].items[0],
+            assert_eq!(found[1].items.len(), 2);
+            assert!(matches!(&found[0].items[0],
                 Entry::Collection { collection } if collection.title == "Ana"));
+            // Los de la biblioteca van detrás, sin repetir y con más canciones primero.
+            for (path, artist) in [("1", "ana"), ("2", "Carla"), ("3", "Dora"), ("4", "Dora")] {
+                c.execute(
+                    "INSERT INTO tracks VALUES(?1, '', '', ?2, '', '', 0, 0, 0, '')",
+                    [path, artist],
+                )?;
+            }
+            let titles: Vec<_> = top_artists(c)?
+                .into_iter()
+                .filter_map(|e| match e {
+                    Entry::Collection { collection } => Some(collection.title),
+                    Entry::Track { .. } => None,
+                })
+                .collect();
+            assert_eq!(titles, ["Ana", "Beto", "Dora", "Carla"]);
+            c.execute("DELETE FROM tracks", [])?;
             clear(c)?;
             assert_eq!(count(c)?, 0);
             assert!(sections(c)?.is_empty());

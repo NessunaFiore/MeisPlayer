@@ -1,5 +1,10 @@
 # Cambios
 
+## 6.2.1
+- Explorar empieza por «Tus artistas»: los que más escuchas y los de tu biblioteca, también con la cuenta iniciada.
+- Las fotos de artista salen en Explorar, se buscan también para los que escuchas en línea y ya no se quedan sin imagen si una falla.
+- Party online: la duración de la canción ya no se queda en 0:00.
+
 ## 6.2.0
 - Vincular con MeisPlayer de Android por la red Wi-Fi, sin servidores: ver y controlar lo que suena en el otro dispositivo y pasar la música de uno a otro. Se vincula una vez, escaneando un QR o con un código, en Configuración > Vincular con el teléfono.
 - Party en casa: los invitados escanean un QR y, desde una página web en la misma red Wi-Fi, ven qué suena, buscan, agregan, ordenan y quitan canciones.

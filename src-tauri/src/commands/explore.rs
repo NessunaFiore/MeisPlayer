@@ -2,24 +2,34 @@ use tauri::State;
 
 use crate::app::AppState;
 use crate::error::{AppError, AppResult};
+use crate::history::ARTISTS;
 use crate::model::{Entry, Page, Section, Track, TrackRef};
 
-/// Con cuenta: el inicio tal cual. Sin cuenta: historial local y novedades.
+/// Primero, «Tus artistas». Después, con cuenta: el inicio tal cual; sin cuenta: historial local y novedades.
 #[tauri::command]
 pub async fn explore_home(state: State<'_, AppState>) -> AppResult<Page> {
     let status = state.session.status();
-    if status.connected && !status.expired {
-        return state.innertube.home().await;
-    }
-    let mut local = state.db.call(crate::history::sections).await?;
-    match state.innertube.explore().await {
-        Ok(page) => local.extend(page.sections),
+    let mut sections = state.db.call(crate::history::sections).await?;
+    let connected = status.connected && !status.expired;
+    let remote = if connected {
+        state.innertube.home().await
+    } else {
+        state.innertube.explore().await
+    };
+    match remote {
+        Ok(page) => {
+            if connected {
+                // El inicio de la cuenta ya trae lo suyo.
+                sections.retain(|s| s.title_key.as_deref() == Some(ARTISTS));
+            }
+            sections.extend(page.sections);
+        }
         // Sin conexión queda al menos el historial.
-        Err(error) if local.is_empty() => return Err(error),
+        Err(error) if sections.is_empty() => return Err(error),
         Err(error) => tracing::warn!(%error, "Explorar sin datos remotos"),
     }
     Ok(Page {
-        sections: local,
+        sections,
         ..Page::default()
     })
 }

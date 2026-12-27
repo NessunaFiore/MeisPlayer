@@ -8,6 +8,7 @@ import { toneOf } from '../../hooks/tone';
 import { useReport } from '../../hooks/useReport';
 import { useT } from '../../i18n';
 import { online } from '../../services/ipc/online';
+import { usePlayer } from '../../stores/player';
 import { useToasts } from '../../stores/toast';
 import type { OnlineStatus } from '../../types/generated/OnlineStatus';
 import type { Request } from '../../types/generated/Request';
@@ -78,7 +79,9 @@ function People({ status, room, ask }: { status: OnlineStatus; room: RoomState; 
 
 function Now({ room, item, ask }: { room: RoomState; item: RoomItem; ask: Ask }) {
   const t = useT();
-  const length = item.track.durationMs ?? 0;
+  // Algunas canciones de YouTube llegan sin duración: la da el audio de aquí.
+  const heard = usePlayer((s) => s.player.durationMs);
+  const length = item.track.durationMs ?? heard ?? 0;
   const position = Math.min(usePosition(room), length || Infinity);
   return (
     <>

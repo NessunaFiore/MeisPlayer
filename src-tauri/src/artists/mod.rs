@@ -18,7 +18,7 @@ use crate::innertube::Client;
 use crate::library::covers;
 
 /// Para no competir con el arranque de la aplicación.
-const START_DELAY: Duration = Duration::from_secs(45);
+const START_DELAY: Duration = Duration::from_secs(15);
 /// Entre una búsqueda y la siguiente: con cientos de artistas, a propósito despacio.
 const PAUSE: Duration = Duration::from_secs(3);
 const CHECK_EVERY: Duration = Duration::from_secs(15 * 60);
@@ -123,7 +123,12 @@ impl Photos {
         let Some(url) = find::photo_url(&self.innertube, name).await? else {
             return Ok(None);
         };
-        let response = self.http.get(&url).send().await?.error_for_status()?;
+        let response = self.http.get(&url).send().await?;
+        // Una imagen retirada no debe detener la búsqueda de las demás.
+        if matches!(response.status().as_u16(), 400 | 403 | 404 | 410) {
+            return Ok(None);
+        }
+        let response = response.error_for_status()?;
         let bytes = response.bytes().await?;
         let file = format!("{:016x}.jpg", fastrand::u64(..));
         let (raw, target) = (self.dir.join(format!("{file}.src")), self.dir.join(&file));

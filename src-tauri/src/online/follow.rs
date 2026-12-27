@@ -37,7 +37,11 @@ impl Session {
             let id = format!("s{}", n + 1);
             self.found.insert(id.clone(), Some(item.track.clone()));
             self.mirror.items.push((id, item.item_id.clone()));
-            let track = outgoing(&item.track);
+            let mut track = outgoing(&item.track);
+            if n == 0 {
+                // La que suena ya sabe cuánto dura, aunque sus datos no lo digan.
+                track.duration_ms = track.duration_ms.or(state.duration_ms);
+            }
             self.outbox.push(Request::Add { track });
         }
         self.starting = self.mirror.items.len();

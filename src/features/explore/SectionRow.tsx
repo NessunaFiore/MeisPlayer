@@ -4,6 +4,7 @@ import { useT } from '../../i18n';
 import type { MessageKey } from '../../i18n/keys';
 import { useUi } from '../../stores/ui';
 import type { Section } from '../../types/generated/Section';
+import { useArtistPhotos } from '../library/useArtistPhotos';
 import { EntryCard } from './EntryCard';
 import styles from './explore.module.css';
 import { tracksOf } from './tracksOf';
@@ -12,6 +13,8 @@ export function SectionRow({ section }: { section: Section }) {
   const t = useT();
   const open = useUi((s) => s.open);
   const title = section.titleKey ? t(section.titleKey as MessageKey) : section.title;
+  const artists = section.items.some((e) => e.type === 'collection' && e.collection.kind === 'search');
+  const photos = useArtistPhotos(0, artists);
   const moods = section.items.flatMap((e) =>
     e.type === 'collection' && e.collection.kind === 'mood' ? [e.collection] : [],
   );
@@ -35,7 +38,12 @@ export function SectionRow({ section }: { section: Section }) {
   return (
     <Carousel title={title}>
       {section.items.map((entry, index) => (
-        <EntryCard key={index} entry={entry} siblings={siblings} />
+        <EntryCard
+          key={index}
+          entry={entry}
+          siblings={siblings}
+          photo={entry.type === 'collection' ? photos[entry.collection.title] : undefined}
+        />
       ))}
     </Carousel>
   );

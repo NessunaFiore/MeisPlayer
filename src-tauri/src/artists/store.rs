@@ -12,15 +12,20 @@ pub const REFRESH_S: i64 = 90 * 24 * 3600;
 pub const RETRY_S: i64 = 30 * 24 * 3600;
 const BATCH: usize = 40;
 
-/// Artistas de la biblioteca sin foto guardada o con la comprobación vencida.
+/// Artistas de la biblioteca o escuchados en línea sin foto guardada o con la comprobación vencida.
+/// Los más escuchados van primero: son los que se ven en Explorar.
 pub fn pending(connection: &mut Connection, now: i64) -> AppResult<Vec<String>> {
     let mut statement = connection.prepare(
-        "SELECT t.artist FROM (SELECT DISTINCT artist FROM tracks WHERE artist <> '') t
+        "SELECT t.artist FROM (
+             SELECT artist, max(plays) AS plays FROM (
+                 SELECT DISTINCT artist, 0 AS plays FROM tracks
+                 UNION ALL SELECT artist, count(*) FROM play_history GROUP BY artist)
+             WHERE artist <> '' GROUP BY artist) t
          LEFT JOIN artist_photos p ON p.name = t.artist
          WHERE p.name IS NULL
             OR (p.file IS NOT NULL AND p.checked_at < ?1)
             OR (p.file IS NULL AND p.checked_at < ?2)
-         ORDER BY p.name IS NOT NULL, t.artist LIMIT ?3",
+         ORDER BY p.name IS NOT NULL, t.plays DESC, t.artist LIMIT ?3",
     )?;
     let rows = statement.query_map(params![now - REFRESH_S, now - RETRY_S, BATCH as i64], |r| {
         r.get(0)
@@ -69,6 +74,7 @@ mod tests {
         connection
             .execute_batch(
                 "CREATE TABLE tracks(path TEXT PRIMARY KEY, artist TEXT NOT NULL);
+                 CREATE TABLE play_history(id INTEGER PRIMARY KEY, artist TEXT NOT NULL);
                  CREATE TABLE artist_photos(name TEXT PRIMARY KEY, file TEXT, checked_at INTEGER NOT NULL);
                  INSERT INTO tracks VALUES('a', 'Ana'), ('b', 'Ana'), ('c', 'Beto'), ('d', '');",
             )
@@ -92,6 +98,19 @@ mod tests {
         assert_eq!(
             pending(&mut db, now + REFRESH_S + 1).expect("lista"),
             ["Ana", "Beto"]
+        );
+    }
+
+    #[test]
+    fn also_asks_for_artists_heard_online_and_starts_with_the_most_played() {
+        let mut db = database();
+        db.execute_batch(
+            "INSERT INTO play_history(artist) VALUES('Beto'), ('Carla'), ('Carla'), ('');",
+        )
+        .expect("historial");
+        assert_eq!(
+            pending(&mut db, 1).expect("lista"),
+            ["Carla", "Beto", "Ana"]
         );
     }
 

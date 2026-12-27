@@ -11,7 +11,7 @@ import type { Track } from '../../types/generated/Track';
 import { trackActions } from '../player/trackActions';
 
 /** Una canción suena con el resto de su sección; una colección se abre. */
-export function EntryCard({ entry, siblings }: { entry: Entry; siblings: Track[] }) {
+export function EntryCard({ entry, siblings, photo }: { entry: Entry; siblings: Track[]; photo?: string }) {
   const t = useT();
   const openMenu = useMenu((s) => s.open);
   const { open, navigate, setQuery } = useUi();
@@ -50,7 +50,7 @@ export function EntryCard({ entry, siblings }: { entry: Entry; siblings: Track[]
       subtitle={collection.subtitle}
       tone={toneOf(collection.id)}
       round={collection.kind === 'artist' || collection.kind === 'search'}
-      src={collection.coverUrl ?? undefined}
+      src={collection.coverUrl ?? photo}
       onClick={choose}
     />
   );
