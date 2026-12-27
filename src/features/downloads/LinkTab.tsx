@@ -1,13 +1,14 @@
-import { useState, type FormEvent } from 'react';
+import type { FormEvent } from 'react';
 import { Button } from '../../components/ui/Button/Button';
 import { Input } from '../../components/ui/Input/Input';
-import { Skeleton } from '../../components/ui/Skeleton/Skeleton';
 import { useReport } from '../../hooks/useReport';
 import { useT } from '../../i18n';
 import { downloads, spotify } from '../../services/ipc/downloads';
+import { useLinkReader } from '../../stores/linkReader';
 import { useBatch, useSetBatch, useSpotifyStatus } from '../../services/queries/downloads';
 import { BatchControls } from './BatchControls';
 import { JobList } from './JobList';
+import { searchingKey } from './linkKind';
 import { spotifyErrorKey } from '../settings/spotifyError';
 import styles from './Downloads.module.css';
 
@@ -18,17 +19,14 @@ export function LinkTab() {
   const setBatch = useSetBatch();
   const batch = useBatch();
   const account = useSpotifyStatus();
-  const [input, setInput] = useState('');
-  const [reading, setReading] = useState(false);
-  const [offerPublic, setOfferPublic] = useState(false);
+  const { input, reading, offerPublic } = useLinkReader();
+  const set = useLinkReader.setState;
   const read = async () => {
-    setReading(true);
-    setOfferPublic(false);
+    set({ reading: true, offerPublic: false });
     const done = await (input.includes('spotify') ? reportSpotify : report)(downloads.add(input).then(setBatch));
-    setReading(false);
-    if (done) setInput('');
     // Si falla el modo API, se puede seguir sin claves.
-    else setOfferPublic(account.data?.mode === 'api' && input.includes('spotify'));
+    if (done) set({ reading: false, input: '' });
+    else set({ reading: false, offerPublic: account.data?.mode === 'api' && input.includes('spotify') });
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -47,7 +45,8 @@ export function LinkTab() {
           placeholder={t('downloads.paste')}
           aria-label={t('downloads.url')}
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          readOnly={reading}
+          onChange={(e) => set({ input: e.target.value })}
         />
         <Button type="submit" variant="primary" disabled={reading}>
           {t('downloads.fetch')}
@@ -55,11 +54,9 @@ export function LinkTab() {
         {offerPublic && <Button onClick={() => void withoutKeys()}>{t('spotify.usePublic')}</Button>}
       </form>
       {batch.data && <BatchControls batch={batch.data} />}
-      {reading || !batch.data ? (
-        <Skeleton shape="row" count={6} label={t('state.loading')} />
-      ) : (
-        <JobList batch={batch.data} />
-      )}
+      {reading && <span className={styles.muted} role="status">{t(searchingKey(input))}</span>}
+      {/* Lo nuevo entra arriba: mientras se lee el enlace, la lista de siempre sigue a la vista. */}
+      {batch.data && (!reading || batch.data.jobs.length > 0) && <JobList batch={batch.data} />}
     </>
   );
 }

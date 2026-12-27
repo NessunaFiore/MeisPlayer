@@ -39,13 +39,6 @@ pub async fn session_import_browser(
     Ok(())
 }
 
-#[tauri::command]
-pub async fn session_import_v5(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
-    state.session.import_v5()?;
-    refresh_account(&app).await;
-    Ok(())
-}
-
 /// Comprueba contra el origen que las cookies siguen sirviendo.
 #[tauri::command]
 pub async fn session_validate(state: State<'_, AppState>) -> AppResult<SessionStatus> {

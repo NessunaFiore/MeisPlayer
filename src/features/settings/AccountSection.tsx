@@ -36,6 +36,8 @@ export function AccountSection({ settings }: { settings: Settings }) {
     enabled: !!status?.connected && !status.expired,
     retry: 1,
   });
+  /** Con la sesión en marcha sobran las otras formas de entrar. */
+  const signedOut = !!status && (!status.connected || status.expired);
   const act = async (action: Promise<unknown>) => {
     setBusy(true);
     await report(action);
@@ -82,22 +84,21 @@ export function AccountSection({ settings }: { settings: Settings }) {
           <span className={styles.muted}>{t('settings.youtubeHistoryHint')}</span>
         </>
       )}
-      <span className={styles.muted}>{t('account.fallback')}</span>
-      <div className={styles.row}>
-        <Select label={t('account.browser')} value={browser} options={BROWSERS} onChange={setBrowser} />
-        <Button disabled={busy} onClick={() => void act(session.importBrowser(browser))}>
-          {t('account.fromBrowser')}
-        </Button>
-        <Button disabled={busy} onClick={() => void act(session.importFile())}>
-          {t('account.fromFile')}
-        </Button>
-        {status?.legacyAvailable && (
-          <Button disabled={busy} onClick={() => void act(session.importV5())}>
-            {t('account.fromV5')}
-          </Button>
-        )}
-      </div>
-      <span className={styles.notice}>{t('account.terms')}</span>
+      {signedOut && (
+        <>
+          <span className={styles.muted}>{t('account.fallback')}</span>
+          <div className={styles.row}>
+            <Select label={t('account.browser')} value={browser} options={BROWSERS} onChange={setBrowser} />
+            <Button disabled={busy} onClick={() => void act(session.importBrowser(browser))}>
+              {t('account.fromBrowser')}
+            </Button>
+            <Button disabled={busy} onClick={() => void act(session.importFile())}>
+              {t('account.fromFile')}
+            </Button>
+          </div>
+          <span className={styles.notice}>{t('account.terms')}</span>
+        </>
+      )}
     </section>
   );
 }

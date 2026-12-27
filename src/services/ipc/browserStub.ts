@@ -15,17 +15,18 @@ const defaults: Settings = {
   youtubeMusicEnabled: true,
   autoQueue: true,
   historyEnabled: true,
-  youtubeHistory: false,
+  youtubeHistory: true,
   autoRenewSession: true,
   lyricsOnline: false,
   closeToTray: true,
   notifications: true,
-  discord: false,
+  discord: true,
   discordHideTitle: false,
   discordLyrics: false,
   linkEnabled: false,
   glass: 0,
   autoUpdateCheck: true,
+  autoUpdate: true,
 };
 
 function read(): Settings {
@@ -74,7 +75,7 @@ export function stubCall(command: string, args?: Record<string, unknown>): unkno
     case 'online_status':
       return { code: null, qr: null, me: null, host: false, connected: false, room: null };
     case 'session_status':
-      return { connected: false, accountName: null, photoUrl: null, expired: false, profileChosen: false, legacyAvailable: false };
+      return { connected: false, accountName: null, photoUrl: null, expired: false, profileChosen: false };
     case 'explore_home':
       return { title: null, subtitle: null, coverUrl: null, sections: [] };
     default:

@@ -1,12 +1,12 @@
 import { Select } from '../../components/ui/Select/Select';
 import { ErrorState } from '../../components/ui/StateView/StateView';
 import { useT } from '../../i18n';
-import { UpdateSection } from '../about/UpdateSection';
 import { ToolSection } from './ToolSection';
 import { useSettings } from '../../services/queries/settings';
 import styles from '../view.module.css';
 import { ViewHeader } from '../ViewHeader';
 import { DiagnosticsSection } from './DiagnosticsSection';
+import { DiscordSection } from './DiscordSection';
 import { EasterEgg } from './EasterEgg';
 import { IntegrationsSection } from './IntegrationsSection';
 import { AccountSection } from './AccountSection';
@@ -39,12 +39,12 @@ export function SettingsView() {
             />
           </section>
           <AccountSection settings={settings.data} />
+          <SpotifySection />
+          <DiscordSection settings={settings.data} />
           <LinkSection settings={settings.data} />
           <StreamingSection settings={settings.data} />
-          <SpotifySection />
           <IntegrationsSection settings={settings.data} />
           <PrivacySection settings={settings.data} />
-          <UpdateSection />
           <ToolSection />
           <DiagnosticsSection />
           <EasterEgg />

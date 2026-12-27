@@ -20,6 +20,10 @@
 .shell[data-player='top'] .workspace > header { position: absolute; top: var(--space-2); right: 0; z-index: 1; }
 .shell[data-player='top'] .workspace[data-panel] > header { right: var(--size-panel); }
 .shell[data-player='top'] .main { padding-top: var(--space-4); }
+/* Karaoke ocupa todo: la foto de perfil va encima, sin fila propia. */
+.shell[data-player='none'] .workspace { position: relative; }
+.shell[data-player='none'] .workspace > header { position: absolute; top: 0; right: 0; z-index: 1; }
+.shell[data-player='none'] .main { padding: 0; }
 .content { position: relative; display: flex; flex: 1; min-height: 0; }
 .main { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding: var(--space-5) var(--space-6); }
 @media (max-width: 1100px) {

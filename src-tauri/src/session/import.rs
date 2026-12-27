@@ -6,8 +6,7 @@ use std::time::Duration;
 use serde::Deserialize;
 
 use super::cookie_file::CookieFile;
-use super::cookies::{Cookie, Jar};
-use super::vault;
+use super::cookies::Jar;
 use crate::error::{AppError, AppResult};
 
 #[derive(Debug, Clone, Copy, Deserialize, ts_rs::TS)]
@@ -57,35 +56,5 @@ pub async fn from_browser(browser: Browser, temp: &Path) -> AppResult<Jar> {
                 "no se pudieron leer las cookies del navegador",
             ))
         }
-    }
-}
-
-#[derive(Deserialize)]
-struct LegacySession {
-    #[serde(default)]
-    cookies: Vec<Cookie>,
-}
-
-/// `yt_session.bin` de la versión 5: solo se lee.
-pub fn from_v5(path: &Path) -> AppResult<Jar> {
-    let session: LegacySession = serde_json::from_slice(&vault::read(path)?)?;
-    Ok(Jar::new(session.cookies))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn imports_a_v5_session_without_touching_it() {
-        let path = std::env::temp_dir().join(format!("meis-v5-{}.bin", std::process::id()));
-        let json = r#"{"user_agent":"x","cookies":[
-            {"name":"SAPISID","value":"a","domain":".youtube.com","path":"/","secure":true,"expires":1.9e9},
-            {"name":"SID","value":"b","domain":".youtube.com"}]}"#;
-        vault::write(&path, json.as_bytes()).expect("write");
-        let before = std::fs::read(&path).expect("raw");
-        assert!(from_v5(&path).expect("jar").is_signed_in());
-        assert_eq!(std::fs::read(&path).expect("raw"), before);
-        std::fs::remove_file(path).expect("clean");
     }
 }

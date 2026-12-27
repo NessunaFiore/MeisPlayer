@@ -24,12 +24,6 @@ fn folder() -> Option<PathBuf> {
     Some(local.join("Programs").join("Mei's Player"))
 }
 
-pub fn uninstaller() -> Option<PathBuf> {
-    folder()
-        .map(|dir| dir.join("unins000.exe"))
-        .filter(|file| file.is_file())
-}
-
 #[derive(Default, PartialEq)]
 struct Old {
     language: Option<Language>,

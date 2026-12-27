@@ -4,10 +4,21 @@ use serde_json::json;
 
 use super::client::Client;
 use super::parse::{collect, panel_track};
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::model::Track;
 
 impl Client {
+    /// Título, artista y duración de un vídeo concreto.
+    pub async fn video(&self, id: &str) -> AppResult<Track> {
+        let response = self.post("next", json!({ "videoId": id }), true).await?;
+        let mut rows = Vec::new();
+        collect(&response, &["playlistPanelVideoRenderer"], &mut rows);
+        rows.into_iter()
+            .find(|(_, row)| row["videoId"] == id)
+            .and_then(|(_, row)| panel_track(row))
+            .ok_or(AppError::NotFound)
+    }
+
     /// `playlist` es `RDAMVM<video>` para una canción o el id de una mezcla.
     pub async fn radio(&self, playlist: &str) -> AppResult<Vec<Track>> {
         let mut body = json!({

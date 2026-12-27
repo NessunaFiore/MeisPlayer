@@ -82,11 +82,6 @@ impl DataDir {
         self.0.join("tmp")
     }
 
-    /// Sesión de la versión 5 (solo lectura).
-    pub fn legacy_session(&self) -> PathBuf {
-        self.0.join("yt_session.bin")
-    }
-
     /// Perfil de WebView2 de la ventana de inicio de sesión.
     pub fn login_profile(&self) -> PathBuf {
         self.0.join("webview-login")

@@ -22,7 +22,6 @@ mod spotify_import;
 mod system;
 mod system_integration;
 mod update;
-mod v5;
 mod windows;
 
 pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
@@ -58,6 +57,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         audio::audio_ended,
         audio::audio_failed,
         search::search_tracks,
+        search::search_collections,
         search::stream_warm,
         cache::cache_stats,
         cache::cache_clear,
@@ -65,7 +65,6 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         session::session_login_open,
         session::session_import_file,
         session::session_import_browser,
-        session::session_import_v5,
         session::session_validate,
         session::session_logout,
         session::session_profiles,
@@ -128,8 +127,6 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         windows::mini_close,
         system_integration::autostart_get,
         system_integration::autostart_set,
-        v5::v5_installed,
-        v5::v5_uninstall,
         link::link_status,
         link::link_pair,
         link::link_forget,
@@ -146,6 +143,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         party::party_stop,
         party::party_open,
         update::update_check,
+        update::update_download,
         update::update_install,
     ]
 }

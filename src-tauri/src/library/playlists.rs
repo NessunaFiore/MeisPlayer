@@ -168,7 +168,8 @@ pub fn toggle_favorite(connection: &mut Connection, track: Track) -> AppResult<b
     Ok(marked.is_none())
 }
 
-/// Crea o actualiza la copia de una lista de la cuenta.
+/// Crea o actualiza la copia de una lista remota: primero las suyas, en su orden, y detrás
+/// las que ya había en la copia, para no perder las añadidas a mano.
 pub fn import(
     connection: &mut Connection,
     remote_id: &str,
@@ -185,7 +186,9 @@ pub fn import(
         [remote_id],
         |r| r.get(0),
     )?;
-    replace(connection, id, tracks)
+    let mut all = tracks.to_vec();
+    all.extend(self::tracks(connection, id)?);
+    replace(connection, id, &all)
 }
 
 /// Suma una canción a la copia de una lista remota; la crea si no existe. Si ya estaba, no cambia nada.

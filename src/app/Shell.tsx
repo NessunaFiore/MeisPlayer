@@ -36,7 +36,7 @@ export function Shell() {
     <div className={styles.shell} data-player={karaoke ? 'none' : top ? 'top' : 'bottom'}>
       <Sidebar />
       <div className={styles.workspace} data-panel={panel ?? undefined}>
-        <TopBar minimal={karaoke} />
+        <TopBar floating={karaoke} />
         <div className={styles.content}>
           <main className={styles.main}>
             <ViewOutlet />

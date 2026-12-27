@@ -7,11 +7,9 @@ import { ViewHeader } from '../ViewHeader';
 import { HistoryTab } from './HistoryTab';
 import { LinkTab } from './LinkTab';
 import { ReportsTab } from './ReportsTab';
-import { WebTab } from './WebTab';
 
 const TABS = {
   url: LinkTab,
-  web: WebTab,
   history: HistoryTab,
   reports: ReportsTab,
 };

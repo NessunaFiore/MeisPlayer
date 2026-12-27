@@ -79,7 +79,7 @@ fn reliable(song: &Song, title: &str, duration_ms: Option<u32>) -> bool {
 }
 
 /// Carátula a 544 px en lugar de la miniatura de la lista.
-fn larger(url: &str) -> String {
+pub(super) fn larger(url: &str) -> String {
     match url.rsplit_once("=w") {
         Some((base, _)) => format!("{base}=w544-h544-l90-rj"),
         None => url.to_owned(),

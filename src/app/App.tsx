@@ -13,7 +13,7 @@ function Root() {
   const settings = useSettings();
   useSettingsSync();
   useTheme(settings.data);
-  useUpdateNotice(!!settings.data?.autoUpdateCheck && !isMiniWindow());
+  useUpdateNotice(isMiniWindow() ? undefined : settings.data);
   if (settings.isPending) return null;
   if (isMiniWindow()) return <MiniApp />;
   return (

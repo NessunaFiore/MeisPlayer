@@ -48,4 +48,8 @@ glass: number,
 /**
  * Buscar una versión nueva al abrir.
  */
-autoUpdateCheck: boolean, };
+autoUpdateCheck: boolean, 
+/**
+ * Descargarla también; instalarla se decide con un botón.
+ */
+autoUpdate: boolean, };

@@ -26,8 +26,6 @@ pub struct SessionStatus {
     pub expired: bool,
     /// Ya se eligió con qué canal usar la cuenta.
     pub profile_chosen: bool,
-    /// Hay una sesión de la versión 5 que se puede importar.
-    pub legacy_available: bool,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -54,7 +52,6 @@ pub struct SessionManager {
     last_profile: PathBuf,
     /// Avisa de que la sesión dejó de valer.
     pub rejected: Notify,
-    legacy: PathBuf,
     temp: PathBuf,
     state: Mutex<State>,
     sink: Arc<dyn EventSink>,
@@ -73,7 +70,6 @@ impl SessionManager {
         });
         Self {
             file,
-            legacy: data.legacy_session(),
             temp,
             state: Mutex::new(State {
                 stored: stored.flatten(),
@@ -98,7 +94,6 @@ impl SessionManager {
             expired: state.expired,
             profile_chosen: state.settling
                 || state.stored.as_ref().is_some_and(|s| s.profile.is_some()),
-            legacy_available: self.legacy.exists(),
         }
     }
 
@@ -271,10 +266,6 @@ impl SessionManager {
 
     pub async fn import_browser(&self, browser: Browser) -> AppResult<()> {
         self.sign_in(import::from_browser(browser, &self.temp).await?)
-    }
-
-    pub fn import_v5(&self) -> AppResult<()> {
-        self.sign_in(import::from_v5(&self.legacy)?)
     }
 }
 

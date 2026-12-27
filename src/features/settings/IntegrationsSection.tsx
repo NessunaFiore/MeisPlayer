@@ -28,14 +28,6 @@ export function IntegrationsSection({ settings }: { settings: Settings }) {
           <Slider min={0} max={100} step={5} value={settings.glass} label={t('settings.glass', { value: String(settings.glass) })} onChange={(glass) => save({ glass })} />
         </>
       )}
-      <h2>Discord</h2>
-      <Toggle label={t('settings.discord')} checked={settings.discord} onChange={(discord) => save({ discord })} />
-      {settings.discord && (
-        <>
-          <Toggle label={t('settings.discordHide')} checked={settings.discordHideTitle} onChange={(discordHideTitle) => save({ discordHideTitle })} />
-          <Toggle label={t('settings.discordLyrics')} checked={settings.discordLyrics} onChange={(discordLyrics) => save({ discordLyrics })} />
-        </>
-      )}
     </section>
   );
 }

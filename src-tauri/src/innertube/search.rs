@@ -1,4 +1,4 @@
-//! Búsqueda de canciones en YouTube Music.
+//! Búsqueda de canciones, artistas, álbumes y listas en YouTube Music.
 
 use serde_json::{json, Value};
 
@@ -11,6 +11,8 @@ use crate::model::{Collection, CollectionKind, Entry, Track};
 const SONGS_FILTER: &str = "EgWKAQIIAWoMEA4QChADEAQQCRAF";
 /// Filtro "Artistas".
 const ARTISTS_FILTER: &str = "EgWKAQIgAWoMEA4QChADEAQQCRAF";
+const ALBUMS_FILTER: &str = "EgWKAQIYAWoKEAkQChAFEAMQBA==";
+const PLAYLISTS_FILTER: &str = "EgeKAQQoAEABagoQCRAKEAUQAxAE";
 
 impl Client {
     pub async fn search_songs(&self, query: &str) -> AppResult<Vec<Track>> {
@@ -21,14 +23,32 @@ impl Client {
 
 impl Client {
     pub async fn search_artists(&self, query: &str) -> AppResult<Vec<Collection>> {
-        let body = json!({ "query": query, "params": ARTISTS_FILTER });
+        self.search_kind(query, ARTISTS_FILTER, CollectionKind::Artist)
+            .await
+    }
+
+    pub async fn search_albums(&self, query: &str) -> AppResult<Vec<Collection>> {
+        self.search_kind(query, ALBUMS_FILTER, CollectionKind::Album)
+            .await
+    }
+
+    pub async fn search_playlists(&self, query: &str) -> AppResult<Vec<Collection>> {
+        self.search_kind(query, PLAYLISTS_FILTER, CollectionKind::Playlist)
+            .await
+    }
+
+    async fn search_kind(
+        &self,
+        query: &str,
+        filter: &str,
+        kind: CollectionKind,
+    ) -> AppResult<Vec<Collection>> {
+        let body = json!({ "query": query, "params": filter });
         let response = self.post("search", body, false).await?;
         Ok(entries(&response)
             .into_iter()
             .filter_map(|entry| match entry {
-                Entry::Collection { collection } if collection.kind == CollectionKind::Artist => {
-                    Some(collection)
-                }
+                Entry::Collection { collection } if collection.kind == kind => Some(collection),
                 _ => None,
             })
             .collect())

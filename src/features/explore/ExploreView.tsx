@@ -30,6 +30,12 @@ function Home() {
   });
   return (
     <div className={styles.view}>
+      {status?.connected && status.accountName && (
+        <div className={own.welcome}>
+          <AccountAvatar className={own.avatar} />
+          <p>{t('account.welcome', { name: status.accountName })}</p>
+        </div>
+      )}
       <div className={styles.head}>
         <ViewHeader title="nav.explore" />
         <Button onClick={() => void home.refetch()}>
@@ -37,12 +43,6 @@ function Home() {
           {t('explore.refresh')}
         </Button>
       </div>
-      {status?.connected && status.accountName && (
-        <div className={own.welcome}>
-          <AccountAvatar className={own.avatar} />
-          <p>{t('account.welcome', { name: status.accountName })}</p>
-        </div>
-      )}
       {status?.expired && (
         <div className={own.banner} role="alert">
           <span>{t('account.expired')}</span>

@@ -8,7 +8,7 @@ import { updates } from '../../services/ipc/update';
 import { useSettings } from '../../services/queries/settings';
 import styles from '../view.module.css';
 import { useSaveSettings } from '../settings/useSaveSettings';
-import { useUpdate } from './useUpdate';
+import { useInstall, useReadyUpdate, useUpdate } from './useUpdate';
 
 export function UpdateSection() {
   const t = useT();
@@ -17,18 +17,20 @@ export function UpdateSection() {
   const settings = useSettings().data;
   const check = useUpdate(false);
   const [percent, setPercent] = useState<number | null>(null);
-  const [installing, setInstalling] = useState(false);
+  const { busy: installing, setBusy } = useInstall();
+  const ready = useReadyUpdate(false);
   useEffect(() => subscribe<number | null>('update://progress', setPercent), []);
   const version = check.data?.version;
   const install = () => {
-    setInstalling(true);
-    void report(updates.install().finally(() => setInstalling(false)));
+    setBusy(true);
+    void report(updates.install().finally(() => setBusy(false)));
   };
   const status = () => {
-    if (installing && percent === 100) return t('update.restarting');
-    if (installing) return t('update.downloading', { percent: String(percent ?? 0) });
+    if (installing && (percent === 100 || ready.data)) return t('update.restarting');
+    if (installing || ready.isFetching) return t('update.downloading', { percent: String(percent ?? 0) });
     if (check.isFetching) return t('state.loading');
     if (check.isError) return t('update.failed');
+    if (ready.data) return t('update.ready', { version: ready.data.version });
     if (version) return t('update.available', { version });
     return check.isFetched ? t('update.latest') : '';
   };
@@ -42,7 +44,13 @@ export function UpdateSection() {
         <Button disabled={check.isFetching} onClick={() => void check.refetch()}>{t('update.check')}</Button>
       )}
       {settings && (
-        <Toggle label={t('update.auto')} checked={settings.autoUpdateCheck} onChange={(autoUpdateCheck) => save({ autoUpdateCheck })} />
+        <>
+          <Toggle label={t('update.automatic')} checked={settings.autoUpdate} onChange={(autoUpdate) => save({ autoUpdate })} />
+          <span className={styles.muted}>{t('update.automaticHint')}</span>
+          {!settings.autoUpdate && (
+            <Toggle label={t('update.auto')} checked={settings.autoUpdateCheck} onChange={(autoUpdateCheck) => save({ autoUpdateCheck })} />
+          )}
+        </>
       )}
     </section>
   );

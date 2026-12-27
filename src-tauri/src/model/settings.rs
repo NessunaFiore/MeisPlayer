@@ -78,6 +78,8 @@ pub struct Settings {
     pub glass: u8,
     /// Buscar una versión nueva al abrir.
     pub auto_update_check: bool,
+    /// Descargarla también; instalarla se decide con un botón.
+    pub auto_update: bool,
 }
 
 impl Settings {
@@ -100,18 +102,18 @@ impl Default for Settings {
             youtube_music_enabled: true,
             auto_queue: true,
             history_enabled: true,
-            // Escribe en la cuenta de quien la usa: se activa a propósito.
-            youtube_history: false,
+            youtube_history: true,
             auto_renew_session: true,
             lyrics_online: false,
             close_to_tray: true,
             notifications: true,
-            discord: false,
+            discord: true,
             discord_hide_title: false,
             discord_lyrics: false,
             link_enabled: false,
             glass: 0,
             auto_update_check: true,
+            auto_update: true,
         }
     }
 }
@@ -162,4 +164,6 @@ pub struct SettingsPatch {
     pub glass: Option<u8>,
     #[ts(optional)]
     pub auto_update_check: Option<bool>,
+    #[ts(optional)]
+    pub auto_update: Option<bool>,
 }

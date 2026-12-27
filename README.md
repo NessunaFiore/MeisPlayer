@@ -7,6 +7,14 @@
 
 **[English](#english) | [Español](#español)**
 
+### 🌐 [meisplayer.pages.dev](https://meisplayer.pages.dev)
+
+> [!IMPORTANT]
+
+> **Español:** [meisplayer.pages.dev](https://meisplayer.pages.dev) es nuestra única página oficial. MeisPlayer es gratis: si alguien te lo vende, no lo compres ni lo instales, porque no es una copia oficial y podría estar modificada. Descárgalo solo desde nuestra página o desde las Releases de NessunaFiore en GitHub.
+>
+> **English:** [meisplayer.pages.dev](https://meisplayer.pages.dev) is our only official website. MeisPlayer is free: if someone tries to sell it to you, don't buy or install it, because it isn't an official copy and could have been modified. Only download it from our website or from the NessunaFiore Releases on GitHub.
+
 ## Capturas / Screenshots
 
 
@@ -68,7 +76,7 @@ Run all checks with `npm run check` and build the installer with `scripts/releas
 
 Aplicación de código abierto para Windows que une un reproductor de tu biblioteca local, streaming de YouTube Music y un descargador para conservación digital personal. La versión 6 está reescrita en Rust (Tauri 2) y React.
 
-*Versión móvil: [Mei's Player (Android)](https://github.com/NessunaFiore/MeisPlayerAndroid)*
+*Versión móvil: [Mei's Player (Android)](https://github.com/NessunaFiore/MeisPlayer-Android)*
 
 ### Funciones
 - **Biblioteca:** carpetas o archivos sueltos; canciones, álbumes, artistas y listas.

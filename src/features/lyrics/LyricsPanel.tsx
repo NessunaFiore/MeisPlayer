@@ -1,5 +1,4 @@
 import { useEffect, useState, type DragEvent } from 'react';
-import { Skeleton } from '../../components/ui/Skeleton/Skeleton';
 import { EmptyState } from '../../components/ui/StateView/StateView';
 import { useReport } from '../../hooks/useReport';
 import { useTint } from '../../hooks/useTint';
@@ -73,7 +72,8 @@ export function LyricsPanel({ bare = false, plain = false }: { bare?: boolean; p
         onSave={save}
         onFull={() => setFull(!full)}
       />}
-      {loading && <Skeleton shape="row" count={5} label={t('state.loading')} />}
+      {/* Se busca en silencio: la letra aparece sola al llegar. */}
+      {loading && <div role="status" aria-label={t('state.loading')} />}
       {!loading && !doc && <EmptyState text={t('lyrics.none')} />}
       {doc && <LyricsLines doc={doc} />}
     </div>

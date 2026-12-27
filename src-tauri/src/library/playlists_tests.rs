@@ -26,7 +26,9 @@ async fn favorites_stay_first_and_lists_can_be_edited() {
         import(c, "VL1", "Alfa", &[track("b")])?;
         let lists = list(c, Path::new(""))?;
         assert!(lists[0].favorites && lists.len() == 2);
-        assert_eq!(lists[1].tracks, 1);
+        // Las que ya estaban se quedan detrás.
+        assert_eq!(lists[1].tracks, 2);
+        assert_eq!(tracks(c, lists[1].id)?[0].title, "b");
 
         let id = create(c, " Mía ")?;
         add(c, id, vec![track("a"), track("b"), track("a")])?;

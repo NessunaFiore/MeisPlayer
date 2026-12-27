@@ -9,7 +9,6 @@ export const session = {
   status: () => call<SessionStatus>('session_status'),
   openLogin: () => call<null>('session_login_open'),
   importBrowser: (browser: Browser) => call<null>('session_import_browser', { browser }),
-  importV5: () => call<null>('session_import_v5'),
   validate: () => call<SessionStatus>('session_validate'),
   logout: () => call<null>('session_logout'),
   profiles: () => call<Profile[]>('session_profiles'),

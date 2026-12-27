@@ -18,13 +18,20 @@ pub async fn download_add(state: State<'_, AppState>, input: String) -> AppResul
     let input = input.trim();
     let tools = &state.downloads.tools;
     let (songs, list) = if let Some(resource) = crate::spotify::parse(input) {
-        let songs = crate::spotify::songs(&tools.http, &state.spotify, &resource).await?;
-        let list = crate::spotify::list_of(&tools.http, &state.spotify, &resource).await;
-        (songs, list)
+        let (songs, list) = tokio::join!(
+            crate::spotify::songs(&tools.http, &state.spotify, &resource),
+            crate::spotify::list_of(&tools.http, &state.spotify, &resource),
+        );
+        (songs?, list)
     } else if links::is_youtube(input) {
-        let cookies = tools.session.cookie_file()?;
-        let jar = cookies.as_ref().map(|c| c.path());
-        links::youtube(&tools.ytdlp, input, jar).await?
+        match links::quick(&state.innertube, input).await {
+            Some(found) => found,
+            None => {
+                let cookies = tools.session.cookie_file()?;
+                let jar = cookies.as_ref().map(|c| c.path());
+                links::youtube(&tools.ytdlp, input, jar).await?
+            }
+        }
     } else {
         return Err(AppError::InvalidInput("enlace no reconocido"));
     };

@@ -4,8 +4,4 @@ export type SessionStatus = { connected: boolean, accountName: string | null, ph
 /**
  * Ya se eligió con qué canal usar la cuenta.
  */
-profileChosen: boolean, 
-/**
- * Hay una sesión de la versión 5 que se puede importar.
- */
-legacyAvailable: boolean, };
+profileChosen: boolean, };

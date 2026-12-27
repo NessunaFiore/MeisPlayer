@@ -10,6 +10,8 @@ use crate::model::{Collection, CollectionKind, Entry, Page};
 /// Límite de peticiones de continuación por página.
 const HOME_PAGES: usize = 3;
 const LIST_PAGES: usize = 10;
+/// Canciones más escuchadas en la página de un artista.
+const ARTIST_SONGS: usize = 10;
 
 impl Client {
     async fn browse_raw(&self, id: &str, params: Option<&str>) -> AppResult<Value> {
@@ -54,6 +56,10 @@ impl Client {
     pub async fn collection(&self, id: &str, params: Option<&str>) -> AppResult<Page> {
         let response = self.browse_raw(id, params).await?;
         let mut result = page(&response);
+        if let Some(list) = artist_songs(&response) {
+            self.more_songs(&mut result, &list).await;
+            return Ok(result);
+        }
         let mut token = continuation(&response);
         for _ in 0..LIST_PAGES {
             let (Some(current), Some(section)) = (token, result.sections.first_mut()) else {
@@ -66,6 +72,25 @@ impl Client {
             token = continuation(&more);
         }
         Ok(result)
+    }
+
+    /// La página de un artista solo trae cinco canciones; el resto está en su lista larga.
+    async fn more_songs(&self, artist: &mut Page, list: &str) {
+        match self.browse_raw(list, None).await {
+            Ok(response) => {
+                let mut songs = entries(&response);
+                songs.retain(|entry| matches!(entry, Entry::Track { .. }));
+                songs.truncate(ARTIST_SONGS);
+                let top = artist
+                    .sections
+                    .iter_mut()
+                    .find(|section| matches!(section.items.first(), Some(Entry::Track { .. })));
+                if let Some(top) = top.filter(|top| top.items.len() < songs.len()) {
+                    top.items = songs;
+                }
+            }
+            Err(error) => tracing::warn!(code = error.code(), "artista con solo cinco canciones"),
+        }
     }
 
     pub async fn library_playlists(&self) -> AppResult<Vec<Collection>> {
@@ -93,9 +118,31 @@ fn is_mood(entry: &Entry) -> bool {
     matches!(entry, Entry::Collection { collection } if collection.kind == CollectionKind::Mood)
 }
 
+/// Lista con todas las canciones, solo en la página de un artista.
+fn artist_songs(response: &Value) -> Option<String> {
+    first(response, "musicShelfRenderer")?["bottomEndpoint"]["browseEndpoint"]["browseId"]
+        .as_str()
+        .filter(|id| id.starts_with("VL"))
+        .map(str::to_owned)
+}
+
 fn continuation(response: &Value) -> Option<String> {
     first(response, "continuationItemRenderer")?["continuationEndpoint"]["continuationCommand"]
         ["token"]
         .as_str()
         .map(str::to_owned)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_an_artist_page_has_a_longer_song_list() {
+        let shelf = |bottom: Value| json!({ "a": { "musicShelfRenderer": bottom } });
+        let artist =
+            shelf(json!({ "bottomEndpoint": { "browseEndpoint": { "browseId": "VLOLAK1" } } }));
+        assert_eq!(artist_songs(&artist).as_deref(), Some("VLOLAK1"));
+        assert_eq!(artist_songs(&shelf(json!({ "contents": [] }))), None);
+    }
 }

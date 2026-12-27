@@ -1,19 +1,19 @@
-import { ListMusic, MicVocal, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
+import { UpdateButton } from '../../../features/about/UpdateButton';
 import { ProfileButton } from '../../../features/account/ProfileButton';
 import { useT } from '../../../i18n';
 import { useUi } from '../../../stores/ui';
-import { IconButton } from '../../ui/IconButton/IconButton';
 import { Input } from '../../ui/Input/Input';
 import styles from './TopBar.module.css';
 
-/** `minimal`: en Karaoke solo queda el perfil. */
-export function TopBar({ minimal = false }: { minimal?: boolean }) {
+/** `floating`: en Karaoke va encima de la letra. */
+export function TopBar({ floating = false }: { floating?: boolean }) {
   const t = useT();
-  const { view, query, panel, setQuery, navigate, togglePanel } = useUi();
+  const { view, query, setQuery, navigate } = useUi();
   // Solo busca en streaming: la biblioteca y las descargas tienen sus propios campos.
   const searchable = view === 'explore' || view === 'search';
   return (
-    <header className={styles.bar}>
+    <header className={styles.bar} data-floating={floating || undefined}>
       {searchable && (
         <label className={styles.search}>
           <Search size={16} aria-hidden />
@@ -30,13 +30,10 @@ export function TopBar({ minimal = false }: { minimal?: boolean }) {
           />
         </label>
       )}
-      <ProfileButton />
-      {!minimal && (
-        <>
-          <IconButton icon={ListMusic} label={t('player.queue')} active={panel === 'queue'} onClick={() => togglePanel('queue')} />
-          <IconButton icon={MicVocal} label={t('player.lyrics')} active={panel === 'lyrics'} onClick={() => togglePanel('lyrics')} />
-        </>
-      )}
+      <div className={styles.account}>
+        <UpdateButton />
+        <ProfileButton />
+      </div>
     </header>
   );
 }

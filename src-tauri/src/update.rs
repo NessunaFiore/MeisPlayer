@@ -1,12 +1,12 @@
 //! Actualización desde la última publicación de GitHub: basta con subir el instalador.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use futures_util::StreamExt;
 use serde::Deserialize;
 use sha1::Digest as _;
 use sha2::Sha256;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::error::{AppError, AppResult};
 
@@ -92,13 +92,44 @@ pub async fn newer(http: &reqwest::Client) -> AppResult<Option<Installer>> {
     Ok(pick(release, env!("CARGO_PKG_VERSION")))
 }
 
-/// Descarga a la carpeta temporal y comprueba que llegó entero.
+/// La descarga automática y el botón pueden coincidir: una espera a la otra.
+static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+fn hex(hash: Sha256) -> String {
+    hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Si ya se descargó antes y sigue intacto. Sin huella publicada no se puede saber.
+async fn intact(path: &Path, installer: &Installer) -> bool {
+    let Some(expected) = &installer.digest else {
+        return false;
+    };
+    let Ok(mut file) = tokio::fs::File::open(path).await else {
+        return false;
+    };
+    let mut hash = Sha256::new();
+    let mut buffer = vec![0; 1 << 16];
+    loop {
+        match file.read(&mut buffer).await {
+            Ok(0) => return *expected == format!("sha256:{}", hex(hash)),
+            Ok(n) => hash.update(&buffer[..n]),
+            Err(_) => return false,
+        }
+    }
+}
+
+/// Descarga a la carpeta temporal y comprueba que llegó entero. Si ya estaba, no la repite.
 pub async fn download(
     http: &reqwest::Client,
     installer: &Installer,
     progress: impl Fn(u64),
 ) -> AppResult<PathBuf> {
     let path = std::env::temp_dir().join(format!("MeisPlayer-{}-setup.exe", installer.version));
+    let _turn = ONE_AT_A_TIME.lock().await;
+    if intact(&path, installer).await {
+        progress(100);
+        return Ok(path);
+    }
     let response = http
         .get(&installer.url)
         .header("User-Agent", "MeisPlayer")
@@ -119,7 +150,7 @@ pub async fn download(
     }
     file.flush().await.map_err(failed)?;
     drop(file);
-    let hex: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    let hex = hex(hash);
     let damaged = installer
         .digest
         .as_ref()
@@ -155,6 +186,26 @@ mod tests {
         assert!(pick(release("V6.0", &url), "6.0.0").is_none());
         assert!(pick(release("v5.0", &url), "6.0.0").is_none());
         assert!(pick(release("beta", &url), "6.0.0").is_none());
+    }
+
+    #[tokio::test]
+    async fn no_repite_una_descarga_intacta() {
+        let path = std::env::temp_dir().join(format!("meis-update-{}.exe", std::process::id()));
+        std::fs::write(&path, b"hola").expect("archivo");
+        let mut hash = Sha256::new();
+        hash.update(b"hola");
+        let mut installer = Installer {
+            version: "9.0".to_owned(),
+            url: String::new(),
+            size: 4,
+            digest: Some(format!("sha256:{}", hex(hash))),
+        };
+        assert!(intact(&path, &installer).await);
+        std::fs::write(&path, b"holo").expect("archivo");
+        assert!(!intact(&path, &installer).await);
+        installer.digest = None;
+        assert!(!intact(&path, &installer).await);
+        std::fs::remove_file(path).expect("limpiar");
     }
 
     #[test]

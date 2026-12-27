@@ -18,12 +18,14 @@ type Props = {
   onPlay: (row: Track, index: number) => void;
   onMenu?: (event: MouseEvent, row: Track) => void;
   numbered?: boolean;
+  /** Se desplaza con la página, sin barra propia. Solo para listas cortas. */
+  flow?: boolean;
   favorites: string[];
   onFavorite: (row: Track) => void;
 };
 
 /** Lista virtualizada: solo existen en el DOM las filas visibles. */
-export function TrackTable({ rows, activeId, onPlay, onMenu, numbered, favorites, onFavorite }: Props) {
+export function TrackTable({ rows, activeId, onPlay, onMenu, numbered, flow, favorites, onFavorite }: Props) {
   const t = useT();
   const loved = useMemo(() => new Set(favorites), [favorites]);
   const scroller = useRef<HTMLDivElement>(null);
@@ -31,11 +33,11 @@ export function TrackTable({ rows, activeId, onPlay, onMenu, numbered, favorites
     count: rows.length,
     getScrollElement: () => scroller.current,
     estimateSize: () => ROW_HEIGHT,
-    overscan: 8,
+    overscan: flow ? rows.length : 8,
   });
 
   return (
-    <div className={`${styles.table} ${numbered ? styles.numbered : ''}`} style={{ '--number-width': `${String(rows.length).length + 0.5}ch` } as CSSProperties}>
+    <div className={`${styles.table} ${numbered ? styles.numbered : ''} ${flow ? styles.flow : ''}`} style={{ '--number-width': `${String(rows.length).length + 0.5}ch` } as CSSProperties}>
       <div className={`${styles.row} ${styles.head}`}>
         {numbered && <span>#</span>}
         <span />
