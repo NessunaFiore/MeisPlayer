@@ -96,6 +96,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         history::history_count,
         history::history_clear,
         downloads::download_state,
+        downloads::download_has,
         downloads::download_add,
         downloads::download_tracks,
         downloads::download_select,

@@ -43,6 +43,14 @@ fn keeps_the_order_of_home_shelves_and_item_kinds() {
 }
 
 #[test]
+fn an_album_uses_its_own_cover_and_not_the_artist_photo() {
+    let photo = |url: &str| json!({ "musicThumbnailRenderer": { "thumbnail": { "thumbnails": [{ "url": url }] } } });
+    let response = json!({ "header": { "musicResponsiveHeaderRenderer": {
+        "straplineThumbnail": photo("artista"), "thumbnail": photo("disco") } } });
+    assert_eq!(page(&response).cover_url.as_deref(), Some("disco"));
+}
+
+#[test]
 fn completes_album_rows_from_the_header() {
     let column = |name: &str, text: &str| json!({ name: { "text": words(text) } });
     let response = json!({

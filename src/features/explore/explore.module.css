@@ -1,4 +1,4 @@
-.scroll { display: flex; flex-direction: column; gap: var(--space-5); flex: 1; min-height: 0; overflow-y: auto; }
+.scroll { display: flex; flex-direction: column; gap: var(--space-5); flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: none; }
 .scroll > * { flex-shrink: 0; }
 .heading { font-size: var(--text-lg); font-weight: var(--weight-bold); margin-bottom: var(--space-3); }
 .moods { display: flex; flex-wrap: wrap; gap: var(--space-2); }

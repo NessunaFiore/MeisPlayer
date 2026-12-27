@@ -12,6 +12,8 @@ export type { AudioFormat, Batch, DownloadOptions, DownloadRecord };
 
 export const downloads = {
   state: () => call<Batch>('download_state'),
+  /** Ya está descargada y su archivo sigue ahí. */
+  has: (videoId: string) => call<boolean>('download_has', { videoId }),
   add: (input: string) => call<Batch>('download_add', { input }),
   /** Con `options` empieza a bajar; sin ellas, solo queda en la lista. */
   addTracks: (tracks: Track[], list: ListRef | null, options: DownloadOptions | null) =>

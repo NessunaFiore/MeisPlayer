@@ -3,6 +3,7 @@ import type { MessageKey } from '../../i18n/keys';
 import { playlists } from '../../services/ipc/explore';
 import { library } from '../../services/ipc/library';
 import { queryClient } from '../../services/queries/client';
+import { favoriteLabel, isFavorite } from '../../services/queries/favorites';
 import { useMenu, type MenuEntry } from '../../stores/menu';
 import { useToasts } from '../../stores/toast';
 import { useUi } from '../../stores/ui';
@@ -36,10 +37,12 @@ async function chooseList(track: Track, t: T, x: number, y: number) {
 /** Lo que se puede hacer con una canción respecto a la biblioteca y las listas. */
 export function libraryActions(track: Track, t: T): MenuEntry[] {
   const { showLibrary } = useUi.getState();
+  const loved = isFavorite(track.id);
   const entries: MenuEntry[] = [
     {
-      label: t('menu.favorite'),
+      label: t(favoriteLabel(loved)),
       icon: Heart,
+      filled: loved,
       run: () => void apply(playlists.toggleFavorite(track), 'playlists'),
     },
     {

@@ -49,7 +49,7 @@ pub fn page(response: &Value) -> Page {
         subtitle: header
             .map(|h| text(&h["straplineTextOne"]))
             .filter(|t| !t.is_empty()),
-        cover_url: header.and_then(cover),
+        cover_url: header.and_then(header_cover),
         sections: shelves
             .into_iter()
             .map(|(_, shelf)| Section {
@@ -62,6 +62,11 @@ pub fn page(response: &Value) -> Page {
     };
     fill_from_header(&mut page);
     page
+}
+
+/// La cabecera de un álbum trae también la foto del artista: manda la portada.
+fn header_cover(header: &Value) -> Option<String> {
+    cover(&header["thumbnail"]).or_else(|| cover(header))
 }
 
 /// Las filas de un álbum no repiten portada, artista ni nombre del disco.

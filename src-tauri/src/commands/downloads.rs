@@ -12,6 +12,11 @@ pub fn download_state(state: State<'_, AppState>) -> Batch {
     state.downloads.snapshot()
 }
 
+#[tauri::command]
+pub fn download_has(state: State<'_, AppState>, video_id: String) -> bool {
+    state.downloads.has(&video_id)
+}
+
 /// Las canciones de un enlace de Spotify o YouTube, encima de las que ya había.
 #[tauri::command]
 pub async fn download_add(state: State<'_, AppState>, input: String) -> AppResult<Batch> {

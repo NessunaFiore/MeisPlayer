@@ -2,6 +2,7 @@ import { Download, ListStart, Play, Radio, Share2 } from 'lucide-react';
 import { downloadTracks } from '../downloads/startDownload';
 import { libraryActions } from '../library/trackMenu';
 import type { MessageKey } from '../../i18n/keys';
+import { downloads } from '../../services/ipc/downloads';
 import { explore } from '../../services/ipc/explore';
 import { queue } from '../../services/ipc/player';
 import type { MenuEntry } from '../../stores/menu';
@@ -17,17 +18,19 @@ export function trackActions(track: Track, t: T): MenuEntry[] {
     { label: t('menu.addToQueue'), icon: ListStart, run: () => void queue.add([track]) },
   ];
   if (track.ref.kind === 'stream') {
+    const { videoId } = track.ref;
     entries.push({
       label: t('menu.startRadio'),
       icon: Radio,
       run: () =>
         void explore.startRadio(track).catch(() => useToasts.getState().push('error', 'error.network')),
     });
-    const link = `https://www.youtube.com/watch?v=${track.ref.videoId}`;
+    const link = `https://www.youtube.com/watch?v=${videoId}`;
     entries.push({
       label: t('menu.download'),
       icon: Download,
       run: () => downloadTracks([track]),
+      unless: () => downloads.has(videoId),
     });
     entries.push({
       label: t('menu.share'),

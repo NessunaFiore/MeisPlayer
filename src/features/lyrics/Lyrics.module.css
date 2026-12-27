@@ -3,7 +3,7 @@
 .full { position: fixed; inset: 0; z-index: var(--z-panel); border-radius: 0; }
 .toolbar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-1); padding: var(--space-2); }
 .sync { display: flex; align-items: center; font-size: var(--text-xs); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
-.lines { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 10vh var(--space-4); line-height: 1.5; }
+.lines { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: none; padding: 10vh var(--space-4); line-height: 1.5; }
 .lines li { padding: var(--space-1) 0; }
 .lines button { width: 100%; text-align: inherit; font: inherit; color: inherit; transition: opacity var(--motion-base) var(--ease); }
 .lines[data-dim='true'] li:not([aria-current='true']) { opacity: 0.45; }

@@ -43,7 +43,7 @@ export function ContextMenu() {
 
   return (
     <div ref={ref} className={styles.menu} role="menu" onKeyDown={keys}>
-      {menu.entries.map(({ label, icon: Icon, run }, index) => (
+      {menu.entries.map(({ label, icon: Icon, run, filled }, index) => (
         <button
           key={index}
           type="button"
@@ -54,7 +54,7 @@ export function ContextMenu() {
             run();
           }}
         >
-          <Icon size={16} aria-hidden />
+          <Icon size={16} className={filled ? styles.filled : undefined} aria-hidden />
           {label}
         </button>
       ))}

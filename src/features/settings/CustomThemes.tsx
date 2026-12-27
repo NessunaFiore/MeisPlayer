@@ -20,6 +20,7 @@ export function CustomThemes() {
           <TurntableThumb />
         </span>
         <strong>{t('theme.vinyl')}</strong>
+        <small>{t('theme.vinylOnly')}</small>
         <small>{t('settings.skinHint')}</small>
       </button>
     </section>

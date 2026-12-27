@@ -62,6 +62,16 @@ export const playCollection = (collection: Collection) =>
 export const listOf = ({ kind, id, title }: Collection): ListRef | null =>
   kind === 'playlist' || kind === 'mix' ? { id, name: title } : null;
 
+/** Se guarda en la biblioteca sin descargarla. */
+export const canSave = ({ kind }: Collection) => kind === 'playlist' || kind === 'album';
+
+export const saveCollection = (collection: Collection) =>
+  void attempt(async () => {
+    await playlists.import(collection.id, collection.title);
+    useToasts.getState().push('info', 'toast.imported');
+    await queryClient.invalidateQueries({ queryKey: ['playlists'] });
+  });
+
 /** Clic derecho en una lista guardada. */
 export const savedMenu = (event: MouseEvent, list: PlaylistSummary, t: T) =>
   show(event, [
@@ -77,15 +87,10 @@ export function collectionMenu(event: MouseEvent, collection: Collection, t: T, 
     useToasts.getState().push('info', 'toast.preparing');
     return songsOf(collection);
   };
-  const save = async () => {
-    await playlists.import(collection.id, collection.title);
-    useToasts.getState().push('info', 'toast.imported');
-    await queryClient.invalidateQueries({ queryKey: ['playlists'] });
-  };
   show(event, [
     { label: t('menu.playNow'), icon: Play, run: () => playCollection(collection) },
     { label: t('menu.addToQueue'), icon: ListStart, run: () => void attempt(async () => enqueue(await songs())) },
     { label: t('menu.download'), icon: Download, run: () => void attempt(async () => downloadTracks(await songs(), listOf(collection))) },
-    ...(collection.kind === 'playlist' && !inLibrary ? [{ label: t('playlists.import'), icon: ListPlus, run: () => void attempt(save) }] : []),
+    ...(canSave(collection) && !inLibrary ? [{ label: t('playlists.import'), icon: ListPlus, run: () => saveCollection(collection) }] : []),
   ]);
 }

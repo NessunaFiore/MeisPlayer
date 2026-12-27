@@ -2,7 +2,7 @@ import { Heart, Loader, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipFor
 import { IconButton } from '../../components/ui/IconButton/IconButton';
 import { useT } from '../../i18n';
 import { player, queue } from '../../services/ipc/player';
-import { useFavorites } from '../../services/queries/favorites';
+import { favoriteLabel, useFavorites } from '../../services/queries/favorites';
 import { usePlayer } from '../../stores/player';
 import type { RepeatMode } from '../../types/generated/RepeatMode';
 import styles from './TransportControls.module.css';
@@ -31,7 +31,7 @@ export function TransportControls() {
         active={repeat !== 'off'}
         onClick={() => void queue.setRepeat(NEXT[repeat])}
       />
-      <IconButton icon={Heart} label={t('menu.favorite')} active={favorite} filled={favorite} disabled={!track} onClick={() => track && onFavorite(track)} />
+      <IconButton icon={Heart} label={t(favoriteLabel(favorite))} active={favorite} filled={favorite} disabled={!track} onClick={() => track && onFavorite(track)} />
     </div>
   );
 }

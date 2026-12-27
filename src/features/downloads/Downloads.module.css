@@ -2,7 +2,7 @@
 .grow { flex: 1; min-width: 240px; }
 .folder { max-width: 280px; margin-left: var(--space-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; vertical-align: bottom; display: inline-block; }
 .muted { color: var(--color-text-muted); }
-.list { flex: 1; min-height: 0; overflow-y: auto; }
+.list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: none; }
 
 .job, .entry {
   display: grid; align-items: center; gap: var(--space-3); min-height: var(--size-row);

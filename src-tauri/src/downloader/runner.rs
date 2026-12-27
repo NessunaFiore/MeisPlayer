@@ -52,6 +52,11 @@ impl Downloads {
         self.batch.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Ya está descargada y su archivo sigue en el disco.
+    pub fn has(&self, video_id: &str) -> bool {
+        self.saved.get(video_id).is_some()
+    }
+
     pub fn snapshot(&self) -> Batch {
         self.lock().clone()
     }

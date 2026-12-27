@@ -1,5 +1,6 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html, body, #root { height: 100%; overflow: hidden; }
+/* Sin rebote elástico: cada zona que se desplaza lleva también `overscroll-behavior`. */
+html, body, #root { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body { user-select: none; -webkit-font-smoothing: antialiased; }
 button, input, select { font: inherit; color: inherit; }
 button { background: none; border: 0; cursor: pointer; }

@@ -5,6 +5,7 @@ import { formatTime } from '../../../hooks/format';
 import { toneOf } from '../../../hooks/tone';
 import { warmOnHover } from '../../../hooks/warm';
 import { useT } from '../../../i18n';
+import { favoriteLabel } from '../../../services/queries/favorites';
 import type { Track } from '../../../types/generated/Track';
 import { CoverImage } from '../CoverImage/CoverImage';
 import { IconButton } from '../IconButton/IconButton';
@@ -68,7 +69,7 @@ export function TrackTable({ rows, activeId, onPlay, onMenu, numbered, flow, fav
                 <span>{row.album}</span>
                 <span>{row.durationMs ? formatTime(row.durationMs) : ''}</span>
               </button>
-              <IconButton icon={Heart} label={t('menu.favorite')} active={loved.has(row.id)} filled={loved.has(row.id)} onClick={() => onFavorite(row)} />
+              <IconButton icon={Heart} label={t(favoriteLabel(loved.has(row.id)))} active={loved.has(row.id)} filled={loved.has(row.id)} onClick={() => onFavorite(row)} />
               </div>
             );
           })}
