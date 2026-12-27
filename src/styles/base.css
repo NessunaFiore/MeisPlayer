@@ -33,3 +33,6 @@ body {
   font-size: var(--text-md);
   line-height: var(--leading);
 }
+
+/* El triángulo pesa hacia la izquierda: se corre un poco para verse centrado en su botón. */
+button .lucide-play:only-child, [data-play] .lucide-play { translate: 7% 0; }

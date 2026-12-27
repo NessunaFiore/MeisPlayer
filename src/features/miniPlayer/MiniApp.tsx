@@ -41,6 +41,7 @@ export function MiniApp() {
     <div className={styles.mini} onContextMenu={menu} {...tint}>
       <header className={styles.bar} data-tauri-drag-region>
         <IconButton icon={MicVocal} label={t('player.lyrics')} active={lyrics} onClick={() => setLyrics(!lyrics)} />
+        <VolumeControl />
         <IconButton
           icon={Ellipsis}
           label={t('mini.more')}
@@ -67,7 +68,6 @@ export function MiniApp() {
         </div>
         <SeekBar />
         <footer className={styles.controls}>
-          <VolumeControl />
           <TransportControls />
         </footer>
         </>

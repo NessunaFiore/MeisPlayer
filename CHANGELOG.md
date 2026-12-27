@@ -1,5 +1,10 @@
 # Cambios
 
+## 6.2.3
+- Ventana flotante: el volumen está junto a la letra y ya no tapa el botón de aleatorio, y siempre se abre en su tamaño mínimo, con todos los botones completos.
+- El menú de la ventana flotante se puede desplazar para llegar a todas sus opciones.
+- El icono de reproducir se ve centrado en su botón.
+
 ## 6.2.2
 - La cola y la party muestran siempre lo mismo, en el mismo orden, y el panel de la party se cierra al pulsar fuera.
 - Lo que añades a la cola suena a continuación, también en las parties.

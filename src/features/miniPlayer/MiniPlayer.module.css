@@ -4,7 +4,7 @@
 .space { flex: 1; align-self: stretch; }
 .now { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .cover { width: 52px; flex: none; }
-.text { display: grid; min-width: 0; }
+.text { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .title { font-weight: var(--weight-bold); }
 .artist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--text-xs); color: var(--color-text-muted); }
 .lyrics, .lyrics li { list-style: none; padding-inline: 0; }
@@ -12,4 +12,4 @@
 .lyrics li { flex: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: 0.55; }
 .lyrics li[aria-current='true'] { opacity: 1; font-weight: var(--weight-bold); }
 .noLyrics { display: flex; flex: 1; align-items: center; justify-content: center; text-align: center; font-size: var(--text-xs); color: var(--color-text-muted); }
-.controls { position: relative; display: flex; justify-content: center; margin-top: auto; }
+.controls { display: flex; justify-content: center; margin-top: auto; }

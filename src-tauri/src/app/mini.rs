@@ -1,8 +1,10 @@
 //! Ventana flotante: pequeña, translúcida y siempre encima.
 
-use tauri::{AppHandle, Manager, WebviewWindowBuilder};
+use tauri::{AppHandle, LogicalSize, Manager, WebviewWindowBuilder};
 
 pub const LABEL: &str = "mini";
+/// Lo justo para la portada, la barra y todos los botones sin apretarlos.
+const SIZE: (f64, f64) = (284.0, 178.0);
 
 pub fn open(app: &AppHandle) -> tauri::Result<()> {
     if app.get_webview_window(LABEL).is_none() {
@@ -11,8 +13,8 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         };
         let mut config = base.clone();
         config.label = LABEL.to_owned();
-        (config.width, config.height) = (350.0, 195.0);
-        (config.min_width, config.min_height) = (Some(280.0), Some(165.0));
+        (config.width, config.height) = SIZE;
+        (config.min_width, config.min_height) = (Some(SIZE.0), Some(SIZE.1));
         config.center = false;
         config.decorations = false;
         config.transparent = true;
@@ -20,7 +22,9 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         config.always_on_top = true;
         config.maximizable = false;
         config.background_color = None;
-        WebviewWindowBuilder::from_config(app, &config)?.build()?;
+        let window = WebviewWindowBuilder::from_config(app, &config)?.build()?;
+        // Recuerda dónde estaba, pero siempre se abre pequeña.
+        window.set_size(LogicalSize::new(SIZE.0, SIZE.1))?;
     }
     if let Some(main) = app.get_webview_window("main") {
         main.hide()?;
