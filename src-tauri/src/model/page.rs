@@ -15,7 +15,7 @@ pub enum CollectionKind {
     Mood,
     /// Radio o mezcla: se reproduce al abrirla.
     Mix,
-    /// Se abre como búsqueda.
+    /// Artista del que solo se sabe el nombre: su página se busca al abrirlo.
     Search,
 }
 
@@ -57,5 +57,9 @@ pub struct Page {
     pub title: Option<String>,
     pub subtitle: Option<String>,
     pub cover_url: Option<String>,
+    /// Portada ancha de un artista.
+    pub banner_url: Option<String>,
+    /// Biografía de un artista.
+    pub description: Option<String>,
     pub sections: Vec<Section>,
 }

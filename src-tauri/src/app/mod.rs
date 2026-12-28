@@ -50,7 +50,6 @@ pub fn run() {
             let settings = tauri::async_runtime::block_on(state.db.call(crate::settings::load))?;
             app.manage(state);
             window::open(app, settings.skin)?;
-            window::glass(app.handle(), settings.glass);
             crate::integrations::start(app.handle(), settings)?;
             // Al arrancar se recogen los cambios de las carpetas sin bloquear la ventana.
             let handle = app.handle().clone();

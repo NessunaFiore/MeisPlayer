@@ -13,9 +13,6 @@
 @import './themes/amoled.css';
 @import './themes/vinyl.css';
 
-/* Con cristal, solo una capa pinta el fondo de la ventana. */
-[data-glass] { background: transparent; }
-
 @font-face {
   font-family: 'Minecraft';
   src: url('../assets/fonts/Minecraft.ttf') format('truetype');

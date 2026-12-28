@@ -40,16 +40,15 @@ fn bigger(url: &str) -> Option<String> {
     })
 }
 
-fn pick(found: &[Collection], wanted: &[String]) -> Option<String> {
+fn pick(found: Vec<Collection>, wanted: &[String]) -> Option<Collection> {
     found
-        .iter()
+        .into_iter()
         .filter(|c| matches!(c.kind, crate::model::CollectionKind::Artist))
         .find(|c| wanted.contains(&plain(&c.title)))
-        .and_then(|c| c.cover_url.as_deref())
-        .and_then(bigger)
 }
 
-pub async fn photo_url(client: &Client, name: &str) -> AppResult<Option<String>> {
+/// Su página en YouTube Music, con la foto en grande. De ahí sale también la de la biblioteca.
+pub async fn artist(client: &Client, name: &str) -> AppResult<Option<Collection>> {
     let first = main_artist(name);
     let wanted = vec![plain(name), plain(first)];
     let mut queries = vec![name];
@@ -57,11 +56,16 @@ pub async fn photo_url(client: &Client, name: &str) -> AppResult<Option<String>>
         queries.push(first);
     }
     for query in queries {
-        if let Some(url) = pick(&client.search_artists(query).await?, &wanted) {
-            return Ok(Some(url));
+        if let Some(mut found) = pick(client.search_artists(query).await?, &wanted) {
+            found.cover_url = found.cover_url.as_deref().and_then(bigger);
+            return Ok(Some(found));
         }
     }
     Ok(None)
+}
+
+pub async fn photo_url(client: &Client, name: &str) -> AppResult<Option<String>> {
+    Ok(artist(client, name).await?.and_then(|c| c.cover_url))
 }
 
 #[cfg(test)]
@@ -69,7 +73,7 @@ mod tests {
     use super::*;
     use crate::model::CollectionKind;
 
-    fn artist(title: &str, cover: &str) -> Collection {
+    fn entry(title: &str, cover: &str) -> Collection {
         Collection {
             id: "x".to_owned(),
             params: None,
@@ -82,22 +86,26 @@ mod tests {
 
     #[test]
     fn matches_the_name_and_not_a_lookalike() {
-        let found = [
-            artist(
+        let found = vec![
+            entry(
                 "Ana Maria Cover Band",
                 "https://lh3.googleusercontent.com/a=w60-h60",
             ),
-            artist(
+            entry(
                 "Ana-María",
                 "https://lh3.googleusercontent.com/b=w226-h226-l90-rj",
             ),
         ];
         let wanted = vec![plain("ana maría")];
         assert_eq!(
-            pick(&found, &wanted).as_deref(),
+            pick(found.clone(), &wanted)
+                .and_then(|c| c.cover_url)
+                .as_deref()
+                .and_then(bigger)
+                .as_deref(),
             Some("https://lh3.googleusercontent.com/b=w544-h544-l90-rj")
         );
-        assert_eq!(pick(&found, &[plain("Beto")]), None);
+        assert!(pick(found, &[plain("Beto")]).is_none());
     }
 
     #[test]

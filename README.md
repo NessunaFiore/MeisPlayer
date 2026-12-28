@@ -61,6 +61,45 @@ Open source Windows app that combines a music player for your local library, You
 ### Install
 Download `MeisPlayer-6.x-setup.exe` from [Releases](https://github.com/NessunaFiore/MeisPlayer/releases) and run it. Windows 10/11 x64.
 
+### Errors
+
+What each notice shown by the app means.
+
+**Playing and downloading**
+
+| Message | Meaning | What to do |
+| :--- | :--- | :--- |
+| Couldn't connect. Check your internet. | YouTube or the needed service couldn't be reached, or took too long. | Check the internet connection and retry. |
+| Song not available. Try another version. | The song is private, deleted or not allowed in that country. | Look for another version. |
+| YouTube asks you to sign in for this song. | YouTube asks for an account, or the session is no longer valid. | Sign in from Settings. |
+| Age-restricted. Sign in to listen. | YouTube only shows that video to an age-verified account. | Sign in or look for another version. |
+| YouTube has changed. Update MeisPlayer. | YouTube changed something and the download tool is out of date. | Update MeisPlayer. |
+| Couldn't prepare the file. Try again. | The audio was downloaded, but converting or tagging it failed. | Retry and check the free disk space. |
+| Not found. It may have been moved or deleted. | The file was moved or deleted, or the content no longer exists. | Add the folder again or download it again. |
+| That doesn't work here. Check the link or the file. | The link, file or folder doesn't work for that action. | Check what was pasted or chosen. |
+| Something failed. Try again. | It failed for a reason without its own message. | Retry. If it keeps happening, open an issue with the song's name. |
+
+**Copying Spotify playlists**
+
+| Message | Meaning | What to do |
+| :--- | :--- | :--- |
+| Spotify denied permission. The account that created the app needs Premium, and yours must be in that app's “User Management”. | Spotify refused the account, usually because Premium or permission is missing. | Add the account in "User Management" or use the no-API mode. |
+| Spotify did not accept the connection. Disconnect and enter your keys again. | The connection expired or the keys are wrong. | Disconnect and enter the keys again. |
+| That playlist is private or no longer exists. | Spotify doesn't allow access to that playlist. | Make it public on Spotify. |
+| Can't reach Spotify. Check your internet connection. | Spotify couldn't be reached. | Check the internet connection. |
+| Too many requests in a row. Wait a few minutes. | Spotify limited the requests for a while. | Wait a few minutes. |
+| Spotify did not respond properly. Try again. | Spotify answered with an error of its own. | Retry later. |
+
+**Account, phone, party and updates**
+
+| Message | Meaning | What to do |
+| :--- | :--- | :--- |
+| Your session has expired. | Google closed the YouTube Music session. | Sign in again. |
+| The phone could not find those songs. They keep playing here. | The linked phone couldn't find those songs. | Try with online songs. |
+| That code doesn't exist or the party is over. | The party code doesn't exist or the party ended. | Ask for a new one. |
+| The connection to the party was lost. | The party was cut off and couldn't be rejoined. | Join again with the code. |
+| Could not check. Try again later. | GitHub couldn't be reached. | Retry later or download from Releases. |
+
 ### Build from source
 Requirements: Node 20+, Rust (stable, MSVC) and Visual Studio Build Tools.
 
@@ -90,6 +129,45 @@ Aplicación de código abierto para Windows que une un reproductor de tu bibliot
 
 ### Instalación
 Descarga `MeisPlayer-6.x-setup.exe` desde [Releases](https://github.com/NessunaFiore/MeisPlayer/releases) y ejecútalo. Windows 10/11 x64.
+
+### Errores
+
+Qué significa cada aviso que puede mostrar la aplicación.
+
+**Al reproducir y descargar**
+
+| Mensaje | Qué significa | Qué hacer |
+| :--- | :--- | :--- |
+| No se pudo conectar. Revisa tu internet. | No se llegó a YouTube o al servicio que hacía falta, o tardó demasiado. | Revisar internet y reintentar. |
+| Canción no disponible. Prueba otra versión. | La canción es privada, fue borrada o no se permite en ese país. | Buscar otra versión. |
+| YouTube pide iniciar sesión para esta canción. | YouTube pide una cuenta, o la sesión ya no vale. | Iniciar sesión en Configuración. |
+| Restricción de edad. Inicia sesión para oírla. | YouTube solo muestra ese video con una cuenta con la edad verificada. | Iniciar sesión o buscar otra versión. |
+| YouTube cambió algo. Actualiza MeisPlayer. | YouTube cambió algo y la herramienta de descarga quedó vieja. | Actualizar MeisPlayer. |
+| No se pudo preparar el archivo. Inténtalo de nuevo. | El audio se descargó, pero falló al convertirlo o al ponerle los datos. | Reintentar y revisar el espacio en disco. |
+| No se encontró. Puede que se haya movido o borrado. | El archivo se movió o se borró, o el contenido ya no existe. | Volver a añadir la carpeta o descargarlo de nuevo. |
+| Eso no funciona aquí. Revisa el enlace o el archivo. | El enlace, el archivo o la carpeta no sirve para esa acción. | Revisar lo que se pegó o eligió. |
+| Algo falló. Inténtalo de nuevo. | Falló por un motivo sin mensaje propio. | Reintentar. Si se repite, abrir un issue con el nombre de la canción. |
+
+**Al copiar listas de Spotify**
+
+| Mensaje | Qué significa | Qué hacer |
+| :--- | :--- | :--- |
+| Spotify no dio permiso. La cuenta que creó la app necesita Premium, y la tuya debe estar en «User Management» de esa app. | Spotify rechazó la cuenta, normalmente porque falta Premium o permiso. | Añadir la cuenta en «User Management» o usar el modo sin API. |
+| Spotify no aceptó la conexión. Desconecta y vuelve a poner tus claves. | La conexión caducó o las claves no son correctas. | Desconectar y poner las claves otra vez. |
+| Esa lista es privada o ya no existe. | Spotify no deja ver esa lista. | Hacerla pública en Spotify. |
+| No hay conexión con Spotify. Revisa tu internet. | No se llegó a Spotify. | Revisar internet. |
+| Demasiadas peticiones seguidas. Espera unos minutos. | Spotify limitó las peticiones por un rato. | Esperar unos minutos. |
+| Spotify no respondió bien. Inténtalo de nuevo. | Spotify respondió con un error propio. | Reintentar más tarde. |
+
+**Cuenta, teléfono, party y actualizaciones**
+
+| Mensaje | Qué significa | Qué hacer |
+| :--- | :--- | :--- |
+| La sesión ha caducado. | Google cerró la sesión de YouTube Music. | Iniciar sesión otra vez. |
+| El teléfono no encontró esas canciones. Siguen sonando aquí. | El teléfono vinculado no pudo encontrar esas canciones. | Probar con canciones en línea. |
+| Ese código no existe o la party ya terminó. | El código de la party no existe o ya terminó. | Pedir uno nuevo. |
+| Se perdió la conexión con la party. | Se cortó la party y no se pudo volver a entrar. | Entrar otra vez con el código. |
+| No se pudo comprobar. Inténtalo más tarde. | No se pudo consultar GitHub. | Reintentar más tarde o descargar desde Releases. |
 
 ### Compilar desde el código
 Necesitas Node 20+, Rust (estable, MSVC) y Visual Studio Build Tools. Los pasos son los de [Build from source](#build-from-source).

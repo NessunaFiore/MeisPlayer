@@ -15,7 +15,7 @@ import { trackActions } from '../player/trackActions';
 export function EntryCard({ entry, siblings, photo }: { entry: Entry; siblings: Track[]; photo?: string }) {
   const t = useT();
   const openMenu = useMenu((s) => s.open);
-  const { open, navigate, setQuery } = useUi();
+  const open = useUi((s) => s.open);
 
   if (entry.type === 'track') {
     const { track } = entry;
@@ -39,14 +39,6 @@ export function EntryCard({ entry, siblings, photo }: { entry: Entry; siblings: 
   }
 
   const { collection } = entry;
-  const choose = () => {
-    if (collection.kind === 'search') {
-      setQuery(collection.title);
-      navigate('search');
-    } else {
-      open(collection);
-    }
-  };
   return (
     <Card
       title={collection.title}
@@ -54,7 +46,7 @@ export function EntryCard({ entry, siblings, photo }: { entry: Entry; siblings: 
       tone={toneOf(collection.id)}
       round={collection.kind === 'artist' || collection.kind === 'search'}
       src={collection.coverUrl ?? photo}
-      onClick={choose}
+      onClick={() => open({ ...collection, coverUrl: collection.coverUrl ?? photo ?? null })}
       onPlay={collection.kind === 'search' ? undefined : () => playCollection(collection)}
       onContextMenu={(event) => collectionMenu(event, collection, t)}
     />

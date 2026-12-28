@@ -12,6 +12,6 @@
     "core:window:allow-set-fullscreen",
     "core:window:allow-start-dragging",
     "dialog:allow-open",
-    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://ko-fi.com/*" }] }
+    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://ko-fi.com/*" }, { "url": "https://meisplayer.pages.dev/*" }] }
   ]
 }

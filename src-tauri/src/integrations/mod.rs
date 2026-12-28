@@ -170,7 +170,6 @@ pub fn settings_changed(app: &AppHandle, settings: &Settings) {
         .store(settings.close_to_tray, Ordering::Relaxed);
     integrations.seen().settings = settings.clone();
     tray::relabel(app, texts::of(settings.language));
-    crate::app::window::glass(app, settings.glass);
     let _ = integrations
         .discord
         .send(discord::Message::Settings(Box::new(settings.clone())));

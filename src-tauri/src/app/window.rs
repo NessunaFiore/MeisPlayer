@@ -1,6 +1,5 @@
 //! La ventana principal se crea según la apariencia elegida.
 
-use tauri::window::{Effect, EffectsBuilder};
 use tauri::{App, Manager, WebviewWindowBuilder};
 
 use crate::model::Skin;
@@ -25,24 +24,9 @@ pub fn open(app: &App, skin: Skin) -> tauri::Result<()> {
         config.resizable = false;
         config.maximizable = false;
         config.background_color = None;
-    } else {
-        // Transparente para poder activar el cristal sin reiniciar.
-        config.transparent = true;
-        config.background_color = None;
     }
     WebviewWindowBuilder::from_config(app.handle(), &config)?.build()?;
     Ok(())
-}
-
-/// Acrílico de Windows detrás de la interfaz cuando hay intensidad.
-pub fn glass(app: &tauri::AppHandle, intensity: u8) {
-    let Some(window) = app.get_webview_window(LABELS[0]) else {
-        return;
-    };
-    let effects = (intensity > 0).then(|| EffectsBuilder::new().effect(Effect::Acrylic).build());
-    if let Err(error) = window.set_effects(effects) {
-        tracing::warn!(%error, "este Windows no admite el cristal");
-    }
 }
 
 pub fn focus(app: &tauri::AppHandle) {

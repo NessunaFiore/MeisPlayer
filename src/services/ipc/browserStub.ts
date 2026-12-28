@@ -24,7 +24,6 @@ const defaults: Settings = {
   discordHideTitle: false,
   discordLyrics: false,
   linkEnabled: false,
-  glass: 0,
   autoUpdateCheck: true,
   autoUpdate: true,
 };
@@ -77,7 +76,7 @@ export function stubCall(command: string, args?: Record<string, unknown>): unkno
     case 'session_status':
       return { connected: false, accountName: null, photoUrl: null, expired: false, profileChosen: false };
     case 'explore_home':
-      return { title: null, subtitle: null, coverUrl: null, sections: [] };
+      return { title: null, subtitle: null, coverUrl: null, bannerUrl: null, description: null, sections: [] };
     default:
       throw new Error(`comando sin sustituto: ${command}`);
   }

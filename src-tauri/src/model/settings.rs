@@ -74,8 +74,6 @@ pub struct Settings {
     pub discord_lyrics: bool,
     /// Dejar que un teléfono vinculado se conecte por la red local.
     pub link_enabled: bool,
-    /// Transparencia de la ventana, de 0 (opaca) a 100.
-    pub glass: u8,
     /// Buscar una versión nueva al abrir.
     pub auto_update_check: bool,
     /// Descargarla también; instalarla se decide con un botón.
@@ -111,7 +109,6 @@ impl Default for Settings {
             discord_hide_title: false,
             discord_lyrics: false,
             link_enabled: false,
-            glass: 0,
             auto_update_check: true,
             auto_update: true,
         }
@@ -160,8 +157,6 @@ pub struct SettingsPatch {
     pub discord_lyrics: Option<bool>,
     #[ts(optional)]
     pub link_enabled: Option<bool>,
-    #[ts(optional)]
-    pub glass: Option<u8>,
     #[ts(optional)]
     pub auto_update_check: Option<bool>,
     #[ts(optional)]

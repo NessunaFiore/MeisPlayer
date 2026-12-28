@@ -51,6 +51,24 @@ fn an_album_uses_its_own_cover_and_not_the_artist_photo() {
 }
 
 #[test]
+fn an_artist_brings_banner_and_biography_only_if_they_exist() {
+    let artist =
+        |header: Value| page(&json!({ "header": { "musicImmersiveHeaderRenderer": header } }));
+    let full = artist(
+        json!({ "title": words("Ana"), "description": words("Banda\u{200b} de aquí. "),
+        "thumbnail": { "thumbnails": [{ "url": "https://x/a=w2880-h1200-p-l90-rj" }] } }),
+    );
+    assert_eq!(
+        full.banner_url.as_deref(),
+        Some("https://x/a=w1440-h600-p-l90-rj")
+    );
+    assert_eq!(full.description.as_deref(), Some("Banda de aquí."));
+    assert_eq!(full.cover_url, None);
+    let bare = artist(json!({ "title": words("Ana") }));
+    assert!(bare.banner_url.is_none() && bare.description.is_none());
+}
+
+#[test]
 fn completes_album_rows_from_the_header() {
     let column = |name: &str, text: &str| json!({ name: { "text": words(text) } });
     let response = json!({

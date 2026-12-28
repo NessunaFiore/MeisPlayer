@@ -58,13 +58,15 @@ export function PlayerBar({ top = false }: { top?: boolean }) {
         )}
       </div>
       <div className={styles.center}>
-        <TransportControls />
+        <div className={styles.controls}>
+          <Equalizer below={top} />
+          <TransportControls />
+        </div>
         <SeekBar />
       </div>
       <div className={styles.side}>
         <PartyButton below={top} />
         <DevicesButton below={top} />
-        <Equalizer below={top} />
         <IconButton icon={PictureInPicture2} label={t('mini.open')} onClick={() => void mini.open()} />
         <IconButton icon={MicVocal} label={t('player.lyrics')} active={panel === 'lyrics'} onClick={() => togglePanel('lyrics')} />
         <IconButton icon={ListMusic} label={t('player.queue')} active={panel === 'queue'} onClick={() => togglePanel('queue')} />

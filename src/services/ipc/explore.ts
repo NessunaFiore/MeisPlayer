@@ -6,10 +6,11 @@ import { call } from './invoke';
 
 export const explore = {
   home: () => call<Page>('explore_home'),
-  browse: (collection: Collection) =>
-    collection.kind === 'mix'
-      ? call<Page>('explore_mix', { id: collection.id })
-      : call<Page>('explore_browse', { id: collection.id, params: collection.params }),
+  browse: ({ kind, id, params, title }: Collection) => {
+    if (kind === 'mix') return call<Page>('explore_mix', { id });
+    if (kind === 'search') return call<Page>('explore_artist', { name: title });
+    return call<Page>('explore_browse', { id, params });
+  },
   startRadio: (track: Track) => call<null>('queue_start_radio', { track }),
 };
 

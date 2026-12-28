@@ -43,6 +43,22 @@ pub async fn explore_browse(
     state.innertube.collection(&id, params.as_deref()).await
 }
 
+/// La página de un artista del que solo se sabe el nombre. Sin secciones: no se encontró.
+#[tauri::command]
+pub async fn explore_artist(state: State<'_, AppState>, name: String) -> AppResult<Page> {
+    match crate::artists::artist(&state.innertube, &name).await? {
+        Some(found) => {
+            let mut page = state
+                .innertube
+                .collection(&found.id, found.params.as_deref())
+                .await?;
+            page.cover_url = page.cover_url.or(found.cover_url);
+            Ok(page)
+        }
+        None => Ok(Page::default()),
+    }
+}
+
 /// Pistas de una mezcla o radio.
 #[tauri::command]
 pub async fn explore_mix(state: State<'_, AppState>, id: String) -> AppResult<Page> {

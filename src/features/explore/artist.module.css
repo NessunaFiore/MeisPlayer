@@ -1,0 +1,15 @@
+.hero { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-5); min-height: clamp(220px, 38vh, 340px); padding: var(--space-4) var(--space-5); overflow: hidden; border-radius: var(--radius-lg); background: var(--color-bg); isolation: isolate; }
+.banner, .blurred { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+/* Un poco mayor que el marco: el difuminado aclara los bordes. */
+.blurred { filter: blur(32px); transform: scale(1.2); }
+/* El nombre se lee igual sobre una foto clara o una oscura. */
+.hero::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, var(--color-bg), color-mix(in srgb, var(--color-bg) 55%, transparent) 45%, transparent 85%); }
+.back { align-self: flex-start; }
+.who { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.photo { width: 112px; box-shadow: var(--shadow-2); }
+.name { flex: 1; min-width: 0; font-size: clamp(var(--text-2xl), 5vw, 4rem); font-weight: var(--weight-bold); line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.bio { display: grid; justify-items: start; gap: var(--space-1); max-width: 90ch; color: var(--color-text-muted); font-size: var(--text-md); line-height: 1.5; white-space: pre-line; user-select: text; }
+.bio[data-long='true'] { cursor: pointer; }
+.short { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.more { color: var(--color-text); font-weight: var(--weight-medium); }
+.more:hover { color: var(--color-accent-hover); }

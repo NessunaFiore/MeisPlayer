@@ -42,10 +42,6 @@ closeToTray: boolean, notifications: boolean, discord: boolean, discordHideTitle
  */
 linkEnabled: boolean, 
 /**
- * Transparencia de la ventana, de 0 (opaca) a 100.
- */
-glass: number, 
-/**
  * Buscar una versión nueva al abrir.
  */
 autoUpdateCheck: boolean, 

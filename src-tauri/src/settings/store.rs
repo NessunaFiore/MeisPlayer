@@ -29,7 +29,6 @@ pub fn load(connection: &mut Connection) -> AppResult<Settings> {
 
 pub fn patch(connection: &mut Connection, mut changes: SettingsPatch) -> AppResult<Settings> {
     changes.cache_limit_mb = changes.cache_limit_mb.map(crate::cache::clamp_limit_mb);
-    changes.glass = changes.glass.map(|g| g.min(100));
     for color in [&changes.custom_primary, &changes.custom_secondary]
         .into_iter()
         .flatten()
@@ -98,6 +97,10 @@ mod tests {
         assert!(patch(&mut connection, changes).is_err());
         connection
             .execute("INSERT INTO settings VALUES('theme', '\"nope\"')", [])
+            .expect("insert");
+        // Ajuste retirado que sigue guardado en instalaciones anteriores.
+        connection
+            .execute("INSERT INTO settings VALUES('glass', '60')", [])
             .expect("insert");
         assert_eq!(load(&mut connection).expect("load"), Settings::default());
     }

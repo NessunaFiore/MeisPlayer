@@ -20,6 +20,11 @@ const HEADERS: [&str; 4] = [
     "musicVisualHeaderRenderer",
 ];
 
+/// Los que solo lleva un artista: su `thumbnail` es la portada ancha, no su foto.
+const ARTIST_HEADERS: [&str; 2] = ["musicImmersiveHeaderRenderer", "musicVisualHeaderRenderer"];
+/// La original puede pasar de 2800 píxeles.
+const BANNER_SIZE: &str = "=w1440-h600";
+
 pub fn entries(node: &Value) -> Vec<Entry> {
     let mut rows = Vec::new();
     collect(node, &ITEM_RENDERERS, &mut rows);
@@ -42,6 +47,10 @@ pub fn page(response: &Value) -> Page {
     let mut headers = Vec::new();
     collect(response, &HEADERS, &mut headers);
     let header = headers.first().map(|(_, value)| *value);
+    let artist = headers
+        .first()
+        .filter(|(name, _)| ARTIST_HEADERS.contains(name))
+        .map(|(_, value)| *value);
     let mut shelves = Vec::new();
     collect(response, &SHELVES, &mut shelves);
     let mut page = Page {
@@ -49,7 +58,21 @@ pub fn page(response: &Value) -> Page {
         subtitle: header
             .map(|h| text(&h["straplineTextOne"]))
             .filter(|t| !t.is_empty()),
-        cover_url: header.and_then(header_cover),
+        cover_url: match artist {
+            Some(h) => cover(&h["foregroundThumbnail"]),
+            None => header.and_then(header_cover),
+        },
+        banner_url: artist
+            .and_then(|h| cover(&h["thumbnail"]))
+            .map(|url| banner(&url)),
+        description: artist
+            .map(|h| {
+                text(&h["description"])
+                    .replace('\u{200b}', "")
+                    .trim()
+                    .to_owned()
+            })
+            .filter(|t| !t.is_empty()),
         sections: shelves
             .into_iter()
             .map(|(_, shelf)| Section {
@@ -67,6 +90,15 @@ pub fn page(response: &Value) -> Page {
 /// La cabecera de un álbum trae también la foto del artista: manda la portada.
 fn header_cover(header: &Value) -> Option<String> {
     cover(&header["thumbnail"]).or_else(|| cover(header))
+}
+
+/// Mismo recorte, a un tamaño razonable.
+fn banner(url: &str) -> String {
+    let Some((base, options)) = url.split_once("=w") else {
+        return url.to_owned();
+    };
+    let crop = options.splitn(3, '-').nth(2).unwrap_or("l90-rj");
+    format!("{base}{BANNER_SIZE}-{crop}")
 }
 
 /// Las filas de un álbum no repiten portada, artista ni nombre del disco.

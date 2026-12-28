@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Slider } from '../../components/ui/Slider/Slider';
 import { Toggle } from '../../components/ui/Toggle/Toggle';
 import { useReport } from '../../hooks/useReport';
 import { useT } from '../../i18n';
@@ -22,12 +21,6 @@ export function IntegrationsSection({ settings }: { settings: Settings }) {
       <Toggle label={t('settings.autostart')} checked={boot.data ?? false} onChange={startWithWindows} />
       <Toggle label={t('settings.closeToTray')} checked={settings.closeToTray} onChange={(closeToTray) => save({ closeToTray })} />
       <Toggle label={t('settings.notifications')} checked={settings.notifications} onChange={(notifications) => save({ notifications })} />
-      {settings.skin === 'standard' && (
-        <>
-          <span className={styles.muted}>{t('settings.glass', { value: String(settings.glass) })}</span>
-          <Slider min={0} max={100} step={5} value={settings.glass} label={t('settings.glass', { value: String(settings.glass) })} onChange={(glass) => save({ glass })} />
-        </>
-      )}
     </section>
   );
 }

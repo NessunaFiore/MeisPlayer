@@ -6,6 +6,7 @@ import { getAppInfo } from '../../services/ipc/system';
 import { openExternal } from '../../services/ipc/window';
 import styles from '../view.module.css';
 import { ViewHeader } from '../ViewHeader';
+import { AndroidBanner } from './AndroidBanner';
 import { UpdateSection } from './UpdateSection';
 
 const KOFI_URL = 'https://ko-fi.com/xannystar';
@@ -37,6 +38,7 @@ export function AboutView() {
         <p className={styles.muted}>{t('support.contact')}</p>
       </section>
       <UpdateSection />
+      <AndroidBanner />
     </div>
   );
 }

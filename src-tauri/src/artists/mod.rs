@@ -3,6 +3,8 @@
 mod find;
 mod store;
 
+pub use find::artist;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

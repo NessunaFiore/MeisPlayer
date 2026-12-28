@@ -71,6 +71,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         session::session_select_profile,
         explore::explore_home,
         explore::explore_browse,
+        explore::explore_artist,
         explore::explore_mix,
         explore::queue_start_radio,
         playlists::account_playlists,
