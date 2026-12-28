@@ -48,7 +48,7 @@ export function stubCall(command: string, args?: Record<string, unknown>): unkno
     case 'player_state':
       return { status: 'idle', item: null, positionMs: 0, durationMs: null, volume: 0.7, muted: false, error: null };
     case 'queue_snapshot':
-      return { items: [], currentItemId: null, upcomingIds: [], shuffle: false, repeat: 'off', version: 0 };
+      return { items: [], currentItemId: null, playedIds: [], upcomingIds: [], suggestions: [], shuffle: false, repeat: 'off', version: 0 };
     case 'cache_stats':
     case 'cache_clear':
       return { usedBytes: 0, limitMb: read().cacheLimitMb };

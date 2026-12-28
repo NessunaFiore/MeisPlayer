@@ -14,20 +14,24 @@ import type { RoomState } from '../../types/generated/RoomState';
 import { trackActions } from '../player/trackActions';
 import list from '../queue/QueuePanel.module.css';
 import { useDragOrder } from '../queue/useDragOrder';
+import { useFollow } from '../queue/useFollow';
 import styles from './party.module.css';
 
-/** La cola de la sala, desde la que suena: se arrastra para ordenar y cada fila dice quién la puso. */
+/** La cola de la sala, con lo ya escuchado: se arrastra para ordenar y cada fila dice quién la puso. */
 export function OnlineQueue({ room }: { room: RoomState }) {
   const t = useT();
   const report = useReport();
   const openMenu = useMenu((s) => s.open);
   const here = usePlayer((s) => s.queue.items);
   const ask = (request: Request) => void report(online.ask(request));
-  const items = room.queue.slice(Math.max(0, room.queue.findIndex((item) => item.id === room.current)));
+  const items = room.queue;
+  const playing = items.findIndex((item) => item.id === room.current);
+  const rows = useFollow(room.current);
   const drag = useDragOrder(
     items.map((item) => item.id),
     (id, to) => ask({ t: 'move', id, before: items.filter((item) => item.id !== id)[to]?.id ?? null }),
-    room.current !== null,
+    playing + 1,
+    playing >= 0,
   );
   const menu = (event: MouseEvent, { id, track }: RoomItem) => {
     event.preventDefault();
@@ -42,11 +46,11 @@ export function OnlineQueue({ room }: { room: RoomState }) {
   };
   if (!items.length) return <span className={styles.muted}>{t('online.empty')}</span>;
   return (
-    <ul className={list.list} {...drag}>
-      {items.map((item) => {
+    <ul ref={rows} className={list.list} {...drag}>
+      {items.map((item, index) => {
         const who = item.by.name || t('party.nameless');
         return (
-          <li key={item.id} className={styles.song} onContextMenu={(event) => menu(event, item)}>
+          <li key={item.id} className={styles.song} data-played={index < playing || undefined} onContextMenu={(event) => menu(event, item)}>
             <button type="button" className={styles.row} aria-current={item.id === room.current} onClick={() => ask({ t: 'jump', id: item.id })}>
               <CoverImage src={item.track.coverUrl ?? undefined} tone={toneOf(item.track.title)} className={styles.cover} />
               <span className={styles.text}>

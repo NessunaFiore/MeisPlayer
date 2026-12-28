@@ -1,5 +1,6 @@
 //! Máquina de estados del reproductor. Pura: devuelve efectos, no los ejecuta.
 
+use super::extend::Suggested;
 use super::transport::{Move, PlayQueue};
 use crate::model::{PlayerState, PlayerStatus, QueueItem, Track};
 
@@ -18,7 +19,7 @@ pub enum Effect {
     Position,
     Queue,
     Preload(Box<QueueItem>),
-    /// Suena la última: hay que buscar parecidas a ella.
+    /// Hay que buscar canciones parecidas a la última de la cola.
     Extend(Box<QueueItem>),
 }
 
@@ -34,8 +35,9 @@ pub struct Controller {
     pub generation: u32,
     loaded: bool,
     preloaded: bool,
-    /// Ya se pidieron parecidas en esta carga.
-    asked: bool,
+    /// Última de la cola para la que ya se pidieron parecidas en esta carga.
+    asked: Option<String>,
+    pub(super) suggested: Suggested,
     /// Aumenta cada vez que se cambia de minuto a mano.
     seeks: u32,
     /// La última terminó y no había más.
@@ -56,7 +58,8 @@ impl Controller {
             generation: 0,
             loaded: false,
             preloaded: false,
-            asked: false,
+            asked: None,
+            suggested: Suggested::default(),
             seeks: 0,
             finished: false,
             version: 0,
@@ -80,7 +83,10 @@ impl Controller {
     }
 
     pub fn snapshot(&self) -> crate::model::QueueSnapshot {
-        self.playlist.snapshot(self.version)
+        crate::model::QueueSnapshot {
+            suggestions: self.suggested.tracks.clone(),
+            ..self.playlist.snapshot(self.version)
+        }
     }
 
     /// Deja la sesión anterior lista, sin cargar audio todavía.
@@ -98,14 +104,14 @@ impl Controller {
         self.playlist.queue().current()?.track.duration_ms
     }
 
-    fn load(&mut self, start_ms: u32, autoplay: bool) -> Vec<Effect> {
+    pub(super) fn load(&mut self, start_ms: u32, autoplay: bool) -> Vec<Effect> {
         if self.playlist.queue().current().is_none() {
             return self.stop();
         }
         self.generation += 1;
         self.loaded = true;
         self.preloaded = false;
-        self.asked = false;
+        self.asked = None;
         self.finished = false;
         self.error = None;
         self.position_ms = start_ms;
@@ -172,7 +178,7 @@ impl Controller {
     }
 
     pub fn next(&mut self) -> Vec<Effect> {
-        let movement = self.playlist.advance(false);
+        let movement = self.advance(false);
         self.touch();
         self.follow(movement)
     }
@@ -217,6 +223,7 @@ impl Controller {
     pub fn take_over(&mut self, tracks: Vec<Track>, at: u32, autoplay: bool) -> Vec<Effect> {
         self.playlist.set_shuffle(false);
         self.playlist.replace(tracks, 0);
+        self.suggested = Suggested::default();
         let mut effects = self.queue_changed();
         effects.extend(self.load(at, autoplay));
         effects
@@ -226,14 +233,16 @@ impl Controller {
         self.version = self.version.wrapping_add(1);
     }
 
-    fn queue_changed(&mut self) -> Vec<Effect> {
+    pub(super) fn queue_changed(&mut self) -> Vec<Effect> {
         self.touch();
+        self.review_suggestions();
         self.preloaded = false;
         vec![Effect::Queue]
     }
 
     pub fn replace(&mut self, tracks: Vec<Track>, start: usize, autoplay: bool) -> Vec<Effect> {
         self.playlist.replace(tracks, start);
+        self.suggested = Suggested::default();
         let mut effects = self.queue_changed();
         effects.extend(self.load(0, autoplay));
         effects

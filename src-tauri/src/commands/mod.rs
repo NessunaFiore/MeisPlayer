@@ -48,6 +48,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         queue::queue_remove,
         queue::queue_move,
         queue::queue_jump,
+        queue::queue_play_suggestion,
         queue::queue_clear,
         queue::queue_set_shuffle,
         queue::queue_set_repeat,

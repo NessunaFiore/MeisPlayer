@@ -211,24 +211,25 @@ impl PlayerService {
                 });
             }
             Effect::Extend(item) => {
-                let service = self.clone();
-                tokio::spawn(async move { service.extend(*item).await });
+                let (service, generation) = (self.clone(), controller.generation);
+                tokio::spawn(async move { service.extend(*item, generation).await });
             }
         }
     }
 
-    /// Busca canciones parecidas a la última y las añade detrás.
-    async fn extend(self: Arc<Self>, item: QueueItem) {
+    /// Busca canciones parecidas a la última y las propone detrás.
+    async fn extend(self: Arc<Self>, item: QueueItem, generation: u32) {
         for wait in EXTEND_AFTER {
             tokio::time::sleep(wait).await;
             let wanted = self.auto_queue.load(Ordering::Relaxed)
                 && !self.in_room.load(Ordering::Relaxed)
-                && self.read(|c| c.playlist.queue().current_id() == Some(item.item_id.as_str()));
+                && self.read(|c| c.generation == generation && c.wants_suggestions());
             if !wanted {
                 return;
             }
             match self.similar.to(&item.track).await {
-                Ok(found) => return self.apply(|c| c.extend(&item.item_id, found)),
+                Ok(_) if self.in_room.load(Ordering::Relaxed) => return,
+                Ok(found) => return self.apply(|c| c.suggest(&item.item_id, found)),
                 Err(error) => tracing::warn!(%error, "no se pudieron buscar parecidas"),
             }
         }

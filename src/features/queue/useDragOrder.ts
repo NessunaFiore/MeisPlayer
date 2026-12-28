@@ -8,7 +8,8 @@ const MAX_STEP = 18;
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
-function scroller(list: HTMLElement): HTMLElement {
+/** La zona que se desplaza y contiene `list`. */
+export function scroller(list: HTMLElement): HTMLElement {
   for (let box: HTMLElement | null = list; box; box = box.parentElement) {
     if (/auto|scroll/.test(getComputedStyle(box).overflowY)) return box;
   }
@@ -17,9 +18,9 @@ function scroller(list: HTMLElement): HTMLElement {
 
 /**
  * Ordenar arrastrando: la fila va con el puntero, las demás le hacen sitio y la lista se desplaza en los bordes.
- * La primera fila es la que suena y no se mueve. `onMove` recibe la fila y su nuevo lugar.
+ * Las primeras `fixed` filas (lo escuchado y la que suena) no se mueven. `onMove` recibe la fila y su nuevo lugar.
  */
-export function useDragOrder(ids: string[], onMove: (id: string, to: number) => void, enabled = true) {
+export function useDragOrder(ids: string[], onMove: (id: string, to: number) => void, fixed: number, enabled = true) {
   const finish = useRef<(() => void) | null>(null);
   const key = ids.join();
   // Al llegar el orden nuevo (o cambiar la lista a mitad), las filas vuelven a su sitio natural.
@@ -31,7 +32,7 @@ export function useDragOrder(ids: string[], onMove: (id: string, to: number) => 
     const row = (event.target as Element).closest('li');
     const from = row ? rows.indexOf(row) : -1;
     const id = ids[from];
-    if (!enabled || event.button !== 0 || !row || from < 1 || id === undefined) return;
+    if (!enabled || event.button !== 0 || !row || from < fixed || id === undefined) return;
     finish.current?.();
     const box = scroller(list);
     const size = row.offsetHeight;
@@ -49,7 +50,7 @@ export function useDragOrder(ids: string[], onMove: (id: string, to: number) => 
       if (over) box.scrollTop += clamp(over / 3, -MAX_STEP, MAX_STEP);
       // Aunque el puntero se pase del borde, la fila se queda a la vista.
       const seen = clamp(y, view.top + grab, view.bottom - size + grab);
-      const shift = clamp(seen - startY + box.scrollTop - startScroll, (1 - from) * size, (rows.length - 1 - from) * size);
+      const shift = clamp(seen - startY + box.scrollTop - startScroll, (fixed - from) * size, (rows.length - 1 - from) * size);
       row.style.transform = `translateY(${shift}px)`;
       const next = from + Math.round(shift / size);
       if (next !== to) {

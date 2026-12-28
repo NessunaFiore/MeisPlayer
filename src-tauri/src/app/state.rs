@@ -181,6 +181,9 @@ impl AppState {
         self.player
             .auto_queue
             .store(settings.extends_queue(), Ordering::Relaxed);
+        if !settings.extends_queue() {
+            self.player.apply(Controller::drop_suggestions);
+        }
         self.innertube
             .set_language(language_code(settings.language));
         self.link.set_enabled(settings.link_enabled).await?;

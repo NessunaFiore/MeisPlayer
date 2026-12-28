@@ -24,6 +24,7 @@ export const queue = {
   remove: (itemId: string) => call<null>('queue_remove', { itemId }),
   move: (itemId: string, toIndex: number) => call<null>('queue_move', { itemId, toIndex }),
   jump: (itemId: string) => call<null>('queue_jump', { itemId }),
+  playSuggestion: (trackId: string) => call<null>('queue_play_suggestion', { trackId }),
   clear: () => call<null>('queue_clear'),
   setShuffle: (on: boolean) => call<null>('queue_set_shuffle', { on }),
   setRepeat: (mode: RepeatMode) => call<null>('queue_set_repeat', { mode }),

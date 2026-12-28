@@ -45,7 +45,7 @@ export function Insert({ songs, front, current, closing, onClosed }: Props) {
           play: () => void queue.jump(item.itemId),
         }))
       : toRows(shown);
-  const at = tab === 'queue' ? (queued === null ? -1 : 0) : shown.findIndex((s) => s.id === current?.id);
+  const at = tab === 'queue' ? rows.findIndex((row) => row.key === queued) : shown.findIndex((s) => s.id === current?.id);
   const tint = color ? ({ '--insert-bg': color, '--insert-fg': luminance(color) > 0.4 ? 'var(--color-record)' : 'var(--color-record-text)' } as CSSProperties) : undefined;
   return (
     <section

@@ -63,6 +63,12 @@ pub async fn queue_jump(state: State<'_, AppState>, item_id: String) -> AppResul
     act(&state, |c| c.jump(&item_id))
 }
 
+/// Suena una de las parecidas que esperaban tras la cola.
+#[tauri::command]
+pub async fn queue_play_suggestion(state: State<'_, AppState>, track_id: String) -> AppResult<()> {
+    act(&state, |c| c.play_suggestion(&track_id))
+}
+
 #[tauri::command]
 pub async fn queue_clear(state: State<'_, AppState>) -> AppResult<()> {
     edit(&state, PlayQueue::clear)

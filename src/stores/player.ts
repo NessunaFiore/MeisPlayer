@@ -11,7 +11,7 @@ export const usePlayer = create<Mirror>(() => ({
   player: {
     status: 'idle', item: null, positionMs: 0, durationMs: null, volume: 0.7, muted: false, error: null,
   },
-  queue: { items: [], currentItemId: null, upcomingIds: [], shuffle: false, repeat: 'off', version: 0 },
+  queue: { items: [], currentItemId: null, playedIds: [], upcomingIds: [], suggestions: [], shuffle: false, repeat: 'off', version: 0 },
 }));
 
 export function connectPlayer(): () => void {

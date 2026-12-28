@@ -2,7 +2,7 @@
 
 use super::order::Order;
 use super::queue::Queue;
-use crate::model::{QueueSnapshot, RepeatMode, Track};
+use crate::model::{QueueItem, QueueSnapshot, RepeatMode, Track};
 
 /// Pasados estos milisegundos, "anterior" reinicia la pista.
 const RESTART_AFTER_MS: u32 = 3000;
@@ -68,6 +68,19 @@ impl PlayQueue {
         let ids = self.queue.append(tracks);
         self.order.append(ids, current.as_deref());
         self.resync();
+    }
+
+    /// Al final de todo y en este orden, también en aleatorio.
+    pub fn continue_with(&mut self, tracks: Vec<Track>) {
+        let last = self.order.last().cloned();
+        let ids = self.queue.append(tracks);
+        self.order.insert_after(ids, last.as_deref());
+        self.resync();
+    }
+
+    /// La última que sonará.
+    pub fn last(&self) -> Option<&QueueItem> {
+        self.order.last().and_then(|id| self.queue.get(id))
     }
 
     /// Detrás de la que suena y de las que ya se pidieron así.
@@ -197,18 +210,15 @@ impl PlayQueue {
 
     pub fn snapshot(&self, version: u32) -> QueueSnapshot {
         let current = self.queue.current_id();
-        let upcoming = self
-            .order
-            .ids()
-            .iter()
-            .skip_while(|id| Some(id.as_str()) != current)
-            .skip(1)
-            .cloned()
-            .collect();
+        let ids = self.order.ids();
+        let at = ids.iter().position(|id| Some(id.as_str()) == current);
+        let (played, upcoming) = at.map_or((&[][..], &[][..]), |at| (&ids[..at], &ids[at + 1..]));
         QueueSnapshot {
             items: self.queue.items().to_vec(),
             current_item_id: current.map(str::to_owned),
-            upcoming_ids: upcoming,
+            played_ids: played.to_vec(),
+            upcoming_ids: upcoming.to_vec(),
+            suggestions: vec![],
             shuffle: self.order.shuffle(),
             repeat: self.repeat,
             version,

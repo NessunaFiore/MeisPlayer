@@ -36,15 +36,16 @@ impl Controller {
         }
         if status == PlayerStatus::Playing && !self.preloaded {
             self.preloaded = true;
-            let next = self.playlist.peek_next();
-            if let Some(item) = next.and_then(|id| self.playlist.queue().get(id)) {
-                effects.push(Effect::Preload(Box::new(item.clone())));
+            if let Some(item) = self.coming() {
+                effects.push(Effect::Preload(Box::new(item)));
             }
         }
-        if status == PlayerStatus::Playing && !self.asked && self.is_last() {
-            self.asked = true;
-            if let Some(item) = self.playlist.queue().current() {
-                effects.push(Effect::Extend(Box::new(item.clone())));
+        if status == PlayerStatus::Playing && self.wants_suggestions() {
+            if let Some(item) = self.playlist.last().cloned() {
+                if self.asked.as_ref() != Some(&item.item_id) {
+                    self.asked = Some(item.item_id.clone());
+                    effects.push(Effect::Extend(Box::new(item)));
+                }
             }
         }
         effects
@@ -54,7 +55,7 @@ impl Controller {
         if generation != self.generation {
             return vec![];
         }
-        let movement = self.playlist.advance(true);
+        let movement = self.advance(true);
         self.touch();
         if movement == Move::End {
             let effects = self.stop();

@@ -1,3 +1,17 @@
 .title { font-size: var(--text-lg); margin-bottom: var(--space-2); }
-.row { display: grid; grid-auto-flow: column; grid-auto-columns: var(--size-card); gap: var(--space-2); overflow-x: auto; overscroll-behavior-x: none; padding-bottom: var(--space-2); scroll-snap-type: x proximity; }
+.row { display: grid; grid-auto-flow: column; grid-auto-columns: var(--size-card); gap: var(--space-2); overflow-x: auto; overscroll-behavior-x: none; scrollbar-width: none; scroll-snap-type: x proximity; }
+.row::-webkit-scrollbar { display: none; }
 .row > * { scroll-snap-align: start; }
+.frame { position: relative; }
+.arrow {
+  position: absolute; z-index: 1; top: calc(var(--size-card) / 2 - var(--size-control-lg) / 2); display: grid; place-items: center;
+  width: var(--size-control-lg); height: var(--size-control-lg); border-radius: var(--radius-full);
+  background: var(--color-accent); color: var(--color-on-accent); box-shadow: var(--shadow-2);
+  opacity: 0; transition: opacity var(--motion-base) var(--ease), transform var(--motion-fast) var(--ease);
+}
+/* Solo con el puntero en la sección, o al llegar con el teclado. */
+section:hover > .frame > .arrow { opacity: 0.75; }
+section > .frame > .arrow:hover, section > .frame > .arrow:focus-visible { opacity: 1; transform: scale(1.06); }
+@media (hover: none) { .arrow { opacity: 0.75; } }
+.arrow[data-side='back'] { left: var(--space-1); }
+.arrow[data-side='forward'] { right: var(--space-1); }

@@ -13,7 +13,7 @@ use super::{session, socket};
 use crate::error::{AppError, AppResult};
 use crate::events::EventSink;
 use crate::link::{random_code, web_qr, Finder};
-use crate::player::PlayerService;
+use crate::player::{Controller, PlayerService};
 
 /// Cómo te ven los demás.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -122,6 +122,7 @@ impl Online {
             task: None,
         });
         self.player.in_room.store(true, Ordering::Relaxed);
+        self.player.apply(Controller::drop_suggestions);
         self.notify();
         let task = tokio::spawn(session::run(self.clone(), ticket, socket, inbox));
         if let Some(open) = self.lock().as_mut() {

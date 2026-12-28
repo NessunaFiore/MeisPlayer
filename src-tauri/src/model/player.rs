@@ -27,7 +27,11 @@ pub enum RepeatMode {
 pub struct QueueSnapshot {
     pub items: Vec<QueueItem>,
     pub current_item_id: Option<String>,
+    /// Las que van antes de la actual, en su orden.
+    pub played_ids: Vec<String>,
     pub upcoming_ids: Vec<String>,
+    /// Parecidas que sonarán al terminar la cola, si no se repite.
+    pub suggestions: Vec<Track>,
     pub shuffle: bool,
     pub repeat: RepeatMode,
     pub version: u32,
