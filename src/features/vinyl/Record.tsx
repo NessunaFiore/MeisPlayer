@@ -29,7 +29,7 @@ export function Record({ index, cover, title, artist, playing }: Props) {
           {cover && <img className={styles.label} src={cover} alt="" draggable={false} />}
         </div>
       </div>
-      <span className={styles.spindle} style={place(451, 401, 18, 18)} />
+      <span className={styles.spindle} style={place(446, 396, 28, 28)} aria-hidden />
       {title && (
         <div className={styles.info} style={place(340, 452, 240, 76)}>
           <strong>{title}</strong>

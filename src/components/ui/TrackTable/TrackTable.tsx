@@ -9,6 +9,7 @@ import { favoriteLabel } from '../../../services/queries/favorites';
 import type { Track } from '../../../types/generated/Track';
 import { CoverImage } from '../CoverImage/CoverImage';
 import { IconButton } from '../IconButton/IconButton';
+import { TableHead } from './TableHead';
 import styles from './TrackTable.module.css';
 
 const ROW_HEIGHT = 52;
@@ -39,14 +40,7 @@ export function TrackTable({ rows, activeId, onPlay, onMenu, numbered, flow, fav
 
   return (
     <div className={`${styles.table} ${numbered ? styles.numbered : ''} ${flow ? styles.flow : ''}`} style={{ '--number-width': `${String(rows.length).length + 0.5}ch` } as CSSProperties}>
-      <div className={`${styles.row} ${styles.head}`}>
-        {numbered && <span>#</span>}
-        <span />
-        <span>{t('table.title')}</span>
-        <span>{t('table.artist')}</span>
-        <span>{t('table.album')}</span>
-        <span>{t('table.duration')}</span>
-      </div>
+      <TableHead numbered={numbered} />
       <div ref={scroller} className={styles.scroller}>
         <div className={styles.space} style={{ height: virtual.getTotalSize() }}>
           {virtual.getVirtualItems().map((item) => {

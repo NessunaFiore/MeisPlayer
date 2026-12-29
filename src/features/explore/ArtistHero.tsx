@@ -5,10 +5,10 @@ import { toneOf } from '../../hooks/tone';
 import { useT } from '../../i18n';
 import styles from './artist.module.css';
 
-type Props = { name: string; photo?: string; banner?: string; onBack: () => void; onPlay?: () => void };
+type Props = { name: string; photo?: string; banner?: string; onBack: () => void; loading: boolean; onPlay?: () => void };
 
 /** Portada, foto y nombre. Sin portada propia, el fondo es su foto difuminada. */
-export function ArtistHero({ name, photo, banner, onBack, onPlay }: Props) {
+export function ArtistHero({ name, photo, banner, onBack, loading, onPlay }: Props) {
   const t = useT();
   const back = banner ?? photo;
   return (
@@ -21,8 +21,9 @@ export function ArtistHero({ name, photo, banner, onBack, onPlay }: Props) {
       <div className={styles.who}>
         <CoverImage src={photo} tone={toneOf(name)} round className={styles.photo} />
         <h1 className={styles.name}>{name}</h1>
-        {onPlay && (
-          <Button variant="primary" onClick={onPlay}>
+        {/* Mientras carga ya ocupa su sitio, para que el nombre no se mueva. */}
+        {(onPlay || loading) && (
+          <Button variant="primary" disabled={!onPlay} onClick={onPlay}>
             <Play size={16} aria-hidden />
             {t('explore.playAll')}
           </Button>

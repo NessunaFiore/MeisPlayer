@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Download, ListPlus, ListStart, Play } from 'lucide-react';
 import { Button } from '../../components/ui/Button/Button';
+import { TableSkeleton } from '../../components/ui/Skeleton/Skeleton';
 import { QueryView } from '../../components/ui/StateView/QueryView';
 import { useT } from '../../i18n';
 import { playlists } from '../../services/ipc/explore';
@@ -15,6 +16,7 @@ import styles from '../view.module.css';
 import { ArtistView } from './ArtistView';
 import { collectionQuery } from './collectionQuery';
 import own from './explore.module.css';
+import { RowsSkeleton } from './ExploreSkeletons';
 import { SectionRow } from './SectionRow';
 import { SongTable } from './SongTable';
 import { tracksOf } from './tracksOf';
@@ -52,6 +54,8 @@ function ListView({ collection }: { collection: Collection }) {
   const all = (page.data?.sections ?? []).flatMap(tracksOf);
   // Las demás secciones son sugerencias.
   const songs = (page.data?.sections ?? []).slice(0, 1).flatMap(tracksOf);
+  // Los botones ya ocupan su sitio mientras carga, para que la tabla no baje al llegar.
+  const waiting = page.isPending && collection.kind !== 'mood';
   return (
     <div className={styles.view}>
       <div className={styles.head}>
@@ -63,24 +67,24 @@ function ListView({ collection }: { collection: Collection }) {
           <h1 className={styles.title}>{named.title}</h1>
         </div>
         <div className={styles.row}>
-          {all.length > 0 && (
-            <Button onClick={() => void queue.replace(all, 0)}>
+          {(waiting || all.length > 0) && (
+            <Button disabled={waiting} onClick={() => void queue.replace(all, 0)}>
               <Play size={16} aria-hidden />
               {t('explore.playAll')}
             </Button>
           )}
-          {songs.length > 0 && (
+          {(waiting || songs.length > 0) && (
             <>
-              <Button onClick={() => void enqueue(songs)}>
+              <Button disabled={waiting} onClick={() => void enqueue(songs)}>
                 <ListStart size={16} aria-hidden />
                 {t('menu.addToQueue')}
               </Button>
-              <Button onClick={() => downloadTracks(songs, listOf(named))}>
+              <Button disabled={waiting} onClick={() => downloadTracks(songs, listOf(named))}>
                 <Download size={16} aria-hidden />
                 {t('menu.download')}
               </Button>
               {canSave(collection) && !inLibrary && (
-                <Button onClick={() => saveCollection(named)}>
+                <Button disabled={waiting} onClick={() => saveCollection(named)}>
                   <ListPlus size={16} aria-hidden />
                   {t('playlists.import')}
                 </Button>
@@ -89,7 +93,7 @@ function ListView({ collection }: { collection: Collection }) {
           )}
         </div>
       </div>
-      <QueryView query={sections} shape="row">
+      <QueryView query={sections} skeleton={collection.kind === 'mood' ? <RowsSkeleton /> : <TableSkeleton />}>
         {(items) => <Contents sections={items} />}
       </QueryView>
     </div>

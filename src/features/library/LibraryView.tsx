@@ -16,6 +16,7 @@ import { Folders } from './Folders';
 import { filterTracks } from './groups';
 import { GroupsTab } from './GroupsTab';
 import own from './library.module.css';
+import { LibrarySkeleton } from './LibrarySkeleton';
 import { PlaylistsTab } from './PlaylistsTab';
 import { SongsTab } from './SongsTab';
 
@@ -49,7 +50,7 @@ export function LibraryView() {
       {tab === 'playlists' ? (
         <PlaylistsTab />
       ) : (
-        <QueryView query={songs} shape={tab === 'songs' ? 'row' : 'card'}>
+        <QueryView query={songs} skeleton={<LibrarySkeleton tab={tab} />}>
           {(all) =>
             tab === 'songs' ? (
               <SongsTab tracks={filterTracks(all, search)} all={all} />

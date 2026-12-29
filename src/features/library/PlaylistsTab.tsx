@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '../../components/ui/Card/Card';
+import { GridSkeleton, Waiting } from '../../components/ui/Skeleton/Skeleton';
 import { CardGrid } from '../../components/ui/CardGrid/CardGrid';
 import { useReport } from '../../hooks/useReport';
 import { toneOf } from '../../hooks/tone';
@@ -41,6 +42,7 @@ export function PlaylistsTab() {
       <NameForm label={t('playlists.create')} onSave={(name) => void create(name)} />
       <section>
         <h2 className={own.heading}>{t('playlists.saved')}</h2>
+        {saved.isPending && <Waiting><GridSkeleton count={4} /></Waiting>}
         <CardGrid>
           {saved.data?.map((list) => (
             <Card
@@ -60,6 +62,7 @@ export function PlaylistsTab() {
         <section>
           <h2 className={own.heading}>{t('playlists.account')}</h2>
           {account.isError && <span className={styles.danger}>{t('error.network')}</span>}
+          {account.isPending && <Waiting><GridSkeleton count={4} /></Waiting>}
           <CardGrid>
             {account.data?.map((collection) => (
               <Card

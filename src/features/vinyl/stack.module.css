@@ -7,9 +7,20 @@
 .disc { position: absolute; top: 3px; left: 3px; width: calc(var(--size) - 6px); height: calc(var(--size) - 6px); }
 .disc img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .disc .label { inset: 33.4%; width: 33.2%; height: 33.2%; border-radius: var(--radius-full); object-fit: cover; }
+/* El agujero del centro. */
+.disc::after { content: ''; position: absolute; inset: calc(50% - 5px); border-radius: var(--radius-full); background: var(--color-record); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-record-text) 45%, transparent); }
 .sleeve[data-out='true'] .disc { transform: translateX(var(--drawn)); animation: draw 0.55s ease-out 0.45s backwards; }
 /* La del frente nunca se desvanece al entrar. */
 .sleeve[data-depth='0'] { animation: none; }
+/* Al abrir: la salida al revés. Sube la del frente, asoman las de atrás y al final sale el disco. */
+.sleeve[data-enter='first'][data-depth='0'] { animation: rise 0.3s ease-out var(--wait, 0s) backwards; }
+.sleeve[data-enter='first']:not([data-depth='0']) { animation: untuck 0.3s ease-out calc(var(--wait, 0s) + 0.25s) backwards; }
+.sleeve[data-enter='first'][data-out='true'] .disc { animation: pull 0.35s ease-out calc(var(--wait, 0s) + 0.5s) backwards; }
+/* Las que ya estaban no vuelven a aparecer al cambiar de canción. */
+.sleeve[data-enter='done'] { animation: none; }
+@keyframes rise { from { transform: translateY(40px); opacity: 0; } }
+@keyframes untuck { from { transform: none; opacity: 0; } }
+@keyframes pull { from { transform: translateX(0); } }
 /* Una sola carátula: crece y las de atrás se recogen detrás de ella. */
 .stack[data-single='true'] { --size: 232px; --drawn: 44%; }
 .stack[data-single='true'] > .sleeve:not([data-depth='0']) { transform: none; opacity: 0; pointer-events: none; }

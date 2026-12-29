@@ -8,6 +8,7 @@ import { downloads } from '../../services/ipc/downloads';
 import { useDownloadHistory } from '../../services/queries/downloads';
 import { emptyFilter, filterHistory } from './historyFilter';
 import { HistoryFilters } from './HistoryFilters';
+import { HistorySkeleton } from './HistorySkeleton';
 import { HistoryRow } from './HistoryRow';
 import styles from './Downloads.module.css';
 
@@ -30,7 +31,7 @@ export function HistoryTab() {
     void after(downloads.removeHistory(null));
   };
   return (
-    <QueryView query={history} shape="row">
+    <QueryView query={history} skeleton={<><div inert><HistoryFilters value={filter} onChange={setFilter} /></div><HistorySkeleton /></>}>
       {(records) => {
         const found = filterHistory(records, filter);
         return (

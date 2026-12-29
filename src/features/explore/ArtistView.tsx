@@ -12,6 +12,7 @@ import { Biography } from './Biography';
 import { collectionQuery } from './collectionQuery';
 import own from './explore.module.css';
 import { sameImage } from './sameImage';
+import { BiographySkeleton, WorksSkeleton } from './ExploreSkeletons';
 import { SectionRow } from './SectionRow';
 import { SongTable } from './SongTable';
 import { tracksOf } from './tracksOf';
@@ -40,7 +41,7 @@ function Works({ sections }: { sections: Section[] }) {
 export function ArtistView({ collection }: { collection: Collection }) {
   const { back, navigate, setQuery } = useUi();
   const options = collectionQuery(collection);
-  const page = useQuery(options).data;
+  const { data: page, isPending } = useQuery(options);
   const sections = useQuery({ ...options, select: (data) => data.sections });
   // Sin una página con ese nombre, al menos se busca.
   const missing = collection.kind === 'search' && page?.sections.length === 0;
@@ -59,10 +60,12 @@ export function ArtistView({ collection }: { collection: Collection }) {
           photo={collection.coverUrl ?? page?.coverUrl ?? undefined}
           banner={banner && !sameImage(banner, [page.coverUrl, collection.coverUrl]) ? banner : undefined}
           onBack={back}
+          loading={isPending}
           onPlay={all.length > 0 ? () => void queue.replace(all, 0) : undefined}
         />
+        {isPending && <BiographySkeleton />}
         {page?.description && <Biography text={page.description} />}
-        <QueryView query={sections} shape="row">
+        <QueryView query={sections} skeleton={<WorksSkeleton />}>
           {(items) => <Works sections={items} />}
         </QueryView>
       </div>

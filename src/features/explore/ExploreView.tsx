@@ -13,6 +13,7 @@ import styles from '../view.module.css';
 import { ViewHeader } from '../ViewHeader';
 import { CollectionView } from './CollectionView';
 import own from './explore.module.css';
+import { HomeSkeleton } from './ExploreSkeletons';
 import { SectionRow } from './SectionRow';
 
 const FRESH_MS = 10 * 60_000;
@@ -49,7 +50,7 @@ function Home() {
           <Button onClick={() => void report(session.openLogin())}>{t('account.renew')}</Button>
         </div>
       )}
-      <QueryView query={home} shape="card">
+      <QueryView query={home} skeleton={<HomeSkeleton />}>
         {(sections) => (
           <div className={own.scroll}>
             {sections.map((section, index) => (

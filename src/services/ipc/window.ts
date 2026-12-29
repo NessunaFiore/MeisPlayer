@@ -24,8 +24,9 @@ export async function setFullscreen(on: boolean): Promise<void> {
   if (isTauri()) await getCurrentWindow().setFullscreen(on);
 }
 
-export async function minimizeWindow(): Promise<void> {
-  if (isTauri()) await getCurrentWindow().minimize();
+/** La apariencia vinilo abre su propia ventana, sin marco ni fondo. */
+export function isVinylWindow(): boolean {
+  return isTauri() && getCurrentWindow().label === 'vinyl';
 }
 
 export async function resizeWindow(width: number, height: number): Promise<void> {

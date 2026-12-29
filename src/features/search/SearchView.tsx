@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type MouseEvent } from 'react';
-import { Skeleton } from '../../components/ui/Skeleton/Skeleton';
+import { TableSkeleton, Waiting } from '../../components/ui/Skeleton/Skeleton';
 import { QueryView } from '../../components/ui/StateView/QueryView';
 import { EmptyState } from '../../components/ui/StateView/StateView';
 import { TrackTable } from '../../components/ui/TrackTable/TrackTable';
@@ -14,6 +14,7 @@ import { usePlayer } from '../../stores/player';
 import { useUi } from '../../stores/ui';
 import type { Track } from '../../types/generated/Track';
 import { CollectionView } from '../explore/CollectionView';
+import { SearchSkeleton } from '../explore/ExploreSkeletons';
 import own from '../explore/explore.module.css';
 import { SectionRow } from '../explore/SectionRow';
 import { trackActions } from '../player/trackActions';
@@ -63,9 +64,9 @@ function Results() {
           {lists.data?.map((section) => <SectionRow key={section.titleKey} section={section} />)}
           {/* Las canciones esperan a las filas de arriba: si no, se moverían justo al ir a pulsarlas. */}
           {lists.isPending ? (
-            <Skeleton shape="row" count={8} label={t('state.loading')} />
+            <Waiting><SearchSkeleton /></Waiting>
           ) : (
-            <QueryView query={results} shape="row">
+            <QueryView query={results} skeleton={<TableSkeleton flow rows={8} />}>
               {(rows) => (
                 <TrackTable {...hearts} flow rows={rows} activeId={activeId} onPlay={(_, index) => void queue.replace(rows, index)} onMenu={menu} />
               )}

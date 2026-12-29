@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import discUrl from '../../assets/vinyl/disc.webp';
 import type { Track } from '../../types/generated/Track';
 import { DiscTint } from './DiscTint';
@@ -27,6 +27,12 @@ function Face({ cover }: { cover: string | null }) {
 export function SleeveStack({ stack, selected, single, onPick, closing }: Props) {
   // Con una sola carátula, la funda del frente es la del álbum o la lista y no se mueve.
   const shown = stack.map((track, depth) => (depth === 0 && single ? { ...track, id: single.key, coverUrl: single.cover } : track));
+  // Las del comienzo entran juntas; en cuanto cambia la del frente, cada una sigue su camino.
+  const face = `${shown[0]?.id}|${selected}`;
+  const [first] = useState({ face, ids: shown.map((track) => track.id) });
+  const [moved, setMoved] = useState(false);
+  if (!moved && face !== first.face) setMoved(true);
+  const enter = (id: string) => (first.ids.includes(id) ? (moved ? 'done' : 'first') : undefined);
   const { leaving, wasOut, done } = useLeaving(shown, selected, single !== null);
   return (
     <div className={styles.stack} data-single={single !== null} data-closing={closing}>
@@ -37,6 +43,7 @@ export function SleeveStack({ stack, selected, single, onPick, closing }: Props)
           className={styles.sleeve}
           style={{ '--depth': depth } as CSSProperties}
           data-depth={depth}
+          data-enter={enter(track.id)}
           data-out={depth === 0 && selected}
           aria-label={`${track.title} ${track.artists.join(', ')}`.trim()}
           title={track.title}
