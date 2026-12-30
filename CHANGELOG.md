@@ -1,5 +1,13 @@
 # Cambios
 
+## 6.3.1
+- Vinilo: se corrige el bloqueo al abrir y cerrar «Canciones» rápidamente sin «Mis discos» abierto, manteniendo su animación original de despliegue y pliegue y evitando que la hoja quede atrapada abajo.
+- Vinilo: restringido exclusivamente a la biblioteca local y posicionado automáticamente en la última canción descargada al activar el tema.
+- Explorar y Biblioteca conservan el estado de búsqueda y navegación al cambiar de pestaña; Explorar incluye historial de búsquedas recientes al volver a pulsar el buscador.
+- Explorar: los álbumes y singles muestran siempre sus canciones en lista con recomendaciones debajo.
+- Biblioteca y descargas: los álbumes con colaboradores o sufijos temáticos de YouTube (`- Tema`, `- Topic`, etc.) se unifican automáticamente sin necesidad de volver a descargarlos.
+- Acerca de: se intercambian las posiciones de la sección de MeisPlayer y la tarjeta de la versión de Android.
+
 ## 6.2.4
 - Spotify: las claves se guardan y se conectan en un solo paso, con un tutorial nuevo; una vez conectada la cuenta, solo queda desconectar.
 - Spotify: cada fallo dice su motivo (Premium o permiso, conexión, lista privada, demasiadas peticiones) y ofrece probar sin claves.

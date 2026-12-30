@@ -18,6 +18,9 @@ export const queue = {
   snapshot: () => call<QueueSnapshot>('queue_snapshot'),
   replace: (tracks: Track[], startIndex: number) =>
     call<null>('queue_replace', { tracks, startIndex, autoplay: true }),
+  /** Carga la cola posicionada en `startIndex` sin iniciar la reproducción. */
+  load: (tracks: Track[], startIndex: number) =>
+    call<null>('queue_replace', { tracks, startIndex, autoplay: false }),
   playNow: (track: Track) => call<null>('queue_play_now', { track }),
   /** Suenan a continuación. */
   add: (tracks: Track[]) => call<null>('queue_add', { tracks }),

@@ -11,6 +11,7 @@ import { streaming } from '../../services/ipc/warm';
 import { useFavorites } from '../../services/queries/favorites';
 import { useMenu } from '../../stores/menu';
 import { usePlayer } from '../../stores/player';
+import { useSearchHistory } from '../../stores/searchHistory';
 import { useUi } from '../../stores/ui';
 import type { Track } from '../../types/generated/Track';
 import { CollectionView } from '../explore/CollectionView';
@@ -22,6 +23,7 @@ import styles from '../view.module.css';
 import { ViewHeader } from '../ViewHeader';
 
 const TYPING_PAUSE_MS = 400;
+const FRESH_MS = 5 * 60_000;
 
 function Results() {
   const t = useT();
@@ -34,15 +36,20 @@ function Results() {
     const timer = setTimeout(() => setQuery(typed), TYPING_PAUSE_MS);
     return () => clearTimeout(timer);
   }, [typed]);
+  const rememberSearch = () => {
+    if (query) useSearchHistory.getState().add('explore', query);
+  };
   const results = useQuery({
     queryKey: ['search', query],
     queryFn: () => searchTracks(query),
     enabled: query !== '',
+    staleTime: FRESH_MS,
   });
   const lists = useQuery({
     queryKey: ['search', 'collections', query],
     queryFn: () => searchCollections(query),
     enabled: query !== '',
+    staleTime: FRESH_MS,
     retry: false,
   });
   // El primer resultado es el que más se elige: se prepara sin esperar al clic.
@@ -60,7 +67,7 @@ function Results() {
       {query === '' ? (
         <EmptyState text={t('search.hint')} />
       ) : (
-        <div className={own.scroll}>
+        <div className={own.scroll} onClickCapture={rememberSearch}>
           {lists.data?.map((section) => <SectionRow key={section.titleKey} section={section} />)}
           {/* Las canciones esperan a las filas de arriba: si no, se moverían justo al ir a pulsarlas. */}
           {lists.isPending ? (

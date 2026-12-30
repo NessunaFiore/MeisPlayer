@@ -2,5 +2,5 @@
 .account { display: flex; align-items: center; gap: var(--space-3); flex: none; margin-left: auto; }
 /* Sobre la letra, el icono sin foto necesita su propio fondo. */
 .bar[data-floating] [aria-haspopup] { background: var(--color-surface); }
-.search { display: flex; align-items: center; gap: var(--space-2); flex: 1; max-width: 420px; margin-right: auto; color: var(--color-text-muted); }
+.search { position: relative; display: flex; align-items: center; gap: var(--space-2); flex: 1; max-width: 420px; margin-right: auto; color: var(--color-text-muted); }
 .input { flex: 1; }

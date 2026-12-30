@@ -5,10 +5,19 @@ import { toneOf } from '../../hooks/tone';
 import { useT } from '../../i18n';
 import styles from './artist.module.css';
 
-type Props = { name: string; photo?: string; banner?: string; onBack: () => void; loading: boolean; onPlay?: () => void };
+type Props = {
+  name: string;
+  photo?: string;
+  banner?: string;
+  round?: boolean;
+  artist?: { name: string; photo?: string };
+  onBack: () => void;
+  loading: boolean;
+  onPlay?: () => void;
+};
 
 /** Portada, foto y nombre. Sin portada propia, el fondo es su foto difuminada. */
-export function ArtistHero({ name, photo, banner, onBack, loading, onPlay }: Props) {
+export function ArtistHero({ name, photo, banner, round = true, artist, onBack, loading, onPlay }: Props) {
   const t = useT();
   const back = banner ?? photo;
   return (
@@ -19,8 +28,16 @@ export function ArtistHero({ name, photo, banner, onBack, loading, onPlay }: Pro
         {t('explore.back')}
       </Button>
       <div className={styles.who}>
-        <CoverImage src={photo} tone={toneOf(name)} round className={styles.photo} />
-        <h1 className={styles.name}>{name}</h1>
+        <CoverImage src={photo} tone={toneOf(name)} round={round} className={styles.photo} />
+        <div className={styles.titleGroup}>
+          <h1 className={styles.name}>{name}</h1>
+          {artist && (
+            <div className={styles.byline}>
+              <CoverImage src={artist.photo} tone={toneOf(artist.name)} round className={styles.avatar} />
+              <span>{artist.name}</span>
+            </div>
+          )}
+        </div>
         {/* Mientras carga ya ocupa su sitio, para que el nombre no se mueva. */}
         {(onPlay || loading) && (
           <Button variant="primary" disabled={!onPlay} onClick={onPlay}>

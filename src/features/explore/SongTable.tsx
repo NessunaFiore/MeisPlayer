@@ -9,7 +9,7 @@ import type { Track } from '../../types/generated/Track';
 import { trackActions } from '../player/trackActions';
 
 /** `top`: las más escuchadas de un artista, numeradas y sin barra de desplazamiento propia. */
-export function SongTable({ rows, top }: { rows: Track[]; top?: boolean }) {
+export function SongTable({ rows, top, flow }: { rows: Track[]; top?: boolean; flow?: boolean }) {
   const t = useT();
   const openMenu = useMenu((s) => s.open);
   const hearts = useFavorites();
@@ -19,6 +19,6 @@ export function SongTable({ rows, top }: { rows: Track[]; top?: boolean }) {
     openMenu(event.clientX, event.clientY, trackActions(track, t));
   };
   return (
-    <TrackTable {...hearts} flow={top} numbered={top} rows={rows} activeId={activeId} onPlay={(_, index) => void queue.replace(rows, index)} onMenu={menu} />
+    <TrackTable {...hearts} flow={flow ?? top} numbered={top} rows={rows} activeId={activeId} onPlay={(_, index) => void queue.replace(rows, index)} onMenu={menu} />
   );
 }

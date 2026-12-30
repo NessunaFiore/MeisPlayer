@@ -1,9 +1,8 @@
 import type { Track } from '../../types/generated/Track';
+import { albumKey } from '../library/groups';
 
 export type Source = { key: string; cover: string | null };
 export type CoverList = { id: number; cover: string; trackIds: string[] };
-
-const albumKey = (track: Track) => `${track.album ?? ''}|${track.artists[0] ?? ''}`.toLowerCase();
 
 /** Una lista con imagen propia o un álbum entero se muestran con una sola carátula. */
 export function singleSource(queued: Track[], lists: CoverList[]): Source | null {

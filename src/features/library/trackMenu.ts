@@ -8,7 +8,7 @@ import { useMenu, type MenuEntry } from '../../stores/menu';
 import { useToasts } from '../../stores/toast';
 import { useUi } from '../../stores/ui';
 import type { Track } from '../../types/generated/Track';
-import { albumKey } from './groups';
+import { albumKey, artistKey } from './groups';
 import { useProperties } from './properties';
 
 type T = (key: MessageKey) => string;
@@ -59,7 +59,7 @@ export function libraryActions(track: Track, t: T): MenuEntry[] {
   if (track.album) {
     entries.push({ label: t('menu.viewAlbum'), icon: Disc3, run: () => showLibrary('albums', albumKey(track)) });
   }
-  const [artist] = track.artists;
+  const artist = artistKey(track);
   if (artist) entries.push({ label: t('menu.viewArtist'), icon: User, run: () => showLibrary('artists', artist) });
   entries.push(
     { label: t('menu.showInFolder'), icon: FolderOpen, run: () => void apply(library.showInFolder(path), 'songs') },

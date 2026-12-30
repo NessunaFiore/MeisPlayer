@@ -1,5 +1,4 @@
 import { FileAudio } from 'lucide-react';
-import { useState } from 'react';
 import { Button } from '../../components/ui/Button/Button';
 import { Input } from '../../components/ui/Input/Input';
 import { QueryView } from '../../components/ui/StateView/QueryView';
@@ -22,9 +21,8 @@ import { SongsTab } from './SongsTab';
 
 export function LibraryView() {
   const t = useT();
-  const { libraryTab: tab, showLibrary } = useUi();
+  const { libraryTab: tab, librarySearch: search, setLibrarySearch: setSearch, showLibrary } = useUi();
   const push = useToasts((s) => s.push);
-  const [search, setSearch] = useState('');
   const songs = useSongs();
   const openFiles = async () => {
     const paths = await pickAudioFiles();
@@ -39,7 +37,13 @@ export function LibraryView() {
         <Tabs value={tab} tabs={tabs} onChange={(id) => showLibrary(id)} />
         <div className={own.toolbar}>
           {tab !== 'playlists' && (
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('library.search')} aria-label={t('library.search')} />
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t('library.search')}
+              aria-label={t('library.search')}
+            />
           )}
           <Button onClick={() => void openFiles()}>
             <FileAudio size={16} aria-hidden />

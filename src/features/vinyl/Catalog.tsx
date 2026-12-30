@@ -13,7 +13,7 @@ export function Catalog({ songs, current, discs, sheet }: { songs: Track[]; curr
   return (
     <aside className={styles.catalog} data-tauri-drag-region>
       {discs.mounted && <Shelf songs={songs} current={current} front={front} onStep={step} below={sheet.mounted} leaving={!discs.open} onGone={discs.gone} />}
-      {sheet.mounted && <Insert songs={songs} cover={discs.open ? front : (current ?? front)} current={current} alone={!discs.open} closing={!sheet.open} onClosed={sheet.gone} />}
+      {sheet.mounted && <Insert songs={songs} cover={discs.open ? front : (current ?? front)} current={current} alone={!discs.mounted} closing={!sheet.open} onClosed={sheet.gone} />}
     </aside>
   );
 }

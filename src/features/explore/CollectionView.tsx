@@ -13,25 +13,60 @@ import type { Section } from '../../types/generated/Section';
 import { downloadTracks } from '../downloads/startDownload';
 import { canSave, enqueue, listOf, saveCollection } from '../library/playlistMenu';
 import styles from '../view.module.css';
+import { ArtistHero } from './ArtistHero';
 import { ArtistView } from './ArtistView';
+import { Biography } from './Biography';
 import { collectionQuery } from './collectionQuery';
 import own from './explore.module.css';
 import { RowsSkeleton } from './ExploreSkeletons';
+import { sameImage } from './sameImage';
 import { SectionRow } from './SectionRow';
 import { SongTable } from './SongTable';
 import { tracksOf } from './tracksOf';
 
-/** Una lista de canciones se muestra en tabla; el resto, en carruseles. */
-function Contents({ sections }: { sections: Section[] }) {
-  const [first] = sections;
+function relatedArtistSections(artistSections: Section[] | undefined, artist: Collection | undefined): Section[] {
+  if (!artistSections || !artist) return [];
+  const selfName = artist.title.trim().toLowerCase();
+  return artistSections
+    .filter((section) => section.items.some((e) => e.type === 'collection' && (e.collection.kind === 'artist' || e.collection.kind === 'search')))
+    .map((section) => ({
+      ...section,
+      items: section.items.filter(
+        (e) =>
+          e.type === 'collection' &&
+          e.collection.id !== artist.id &&
+          e.collection.title.trim().toLowerCase() !== selfName,
+      ),
+    }))
+    .filter((section) => section.items.length > 0);
+}
+
+/** Las canciones de un álbum o lista siempre van en tabla; las recomendaciones, abajo en carruseles. */
+function Contents({ sections, extra }: { sections: Section[]; extra: Section[] }) {
+  const [first, ...rest] = sections;
   const rows = first ? tracksOf(first) : [];
-  if (first && sections.length === 1 && rows.length === first.items.length) return <SongTable rows={rows} />;
+  const isTrackList = !!first && rows.length > 0 && rows.length === first.items.length;
+  if (!isTrackList) {
+    return (
+      <>
+        {sections.map((section, index) => (
+          <SectionRow key={index} section={section} />
+        ))}
+      </>
+    );
+  }
+  const seenTitles = new Set(rest.map((s) => (s.titleKey ?? s.title).toLowerCase()));
+  const recommendations = [
+    ...rest,
+    ...extra.filter((s) => !seenTitles.has((s.titleKey ?? s.title).toLowerCase())),
+  ];
   return (
-    <div className={own.scroll}>
-      {sections.map((section, index) => (
+    <>
+      <SongTable rows={rows} flow />
+      {recommendations.map((section, index) => (
         <SectionRow key={index} section={section} />
       ))}
-    </div>
+    </>
   );
 }
 
@@ -43,9 +78,13 @@ export function CollectionView({ collection }: { collection: Collection }) {
 function ListView({ collection }: { collection: Collection }) {
   const t = useT();
   const back = useUi((s) => s.back);
+  const opened = useUi((s) => s.opened);
+  const parent = opened.length >= 2 ? opened[opened.length - 2] : undefined;
+  const fromArtist = parent && (parent.kind === 'artist' || parent.kind === 'search') ? parent : undefined;
   const options = collectionQuery(collection);
   const page = useQuery(options);
   const sections = useQuery({ ...options, select: (data) => data.sections });
+  const artistPage = useQuery({ ...collectionQuery(fromArtist ?? collection), enabled: !!fromArtist });
   const connected = useSession().data?.connected ?? false;
   const account = useQuery({ queryKey: ['accountPlaylists'], queryFn: playlists.account, enabled: connected, retry: 1 });
   // Las de la cuenta ya salen en la biblioteca.
@@ -56,46 +95,74 @@ function ListView({ collection }: { collection: Collection }) {
   const songs = (page.data?.sections ?? []).slice(0, 1).flatMap(tracksOf);
   // Los botones ya ocupan su sitio mientras carga, para que la tabla no baje al llegar.
   const waiting = page.isPending && collection.kind !== 'mood';
+  const cover = collection.coverUrl ?? page.data?.coverUrl ?? undefined;
+  const artistPhoto = fromArtist?.coverUrl ?? artistPage.data?.coverUrl ?? undefined;
+  const rawBanner = page.data?.bannerUrl ?? artistPage.data?.bannerUrl;
+  const banner = rawBanner && !sameImage(rawBanner, [cover, artistPhoto]) ? rawBanner : undefined;
+  const bio = page.data?.description ?? artistPage.data?.description ?? undefined;
+  const extra = relatedArtistSections(artistPage.data?.sections, fromArtist);
+
+  const actions = (waiting || songs.length > 0) && (
+    <>
+      <Button disabled={waiting} onClick={() => void enqueue(songs)}>
+        <ListStart size={16} aria-hidden />
+        {t('menu.addToQueue')}
+      </Button>
+      <Button disabled={waiting} onClick={() => downloadTracks(songs, listOf(named))}>
+        <Download size={16} aria-hidden />
+        {t('menu.download')}
+      </Button>
+      {canSave(collection) && !inLibrary && (
+        <Button disabled={waiting} onClick={() => saveCollection(named)}>
+          <ListPlus size={16} aria-hidden />
+          {t('playlists.import')}
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <div className={styles.view}>
-      <div className={styles.head}>
-        <div className={styles.row}>
-          <Button onClick={back}>
-            <ArrowLeft size={16} aria-hidden />
-            {t('explore.back')}
-          </Button>
-          <h1 className={styles.title}>{named.title}</h1>
-        </div>
-        <div className={styles.row}>
-          {(waiting || all.length > 0) && (
-            <Button disabled={waiting} onClick={() => void queue.replace(all, 0)}>
-              <Play size={16} aria-hidden />
-              {t('explore.playAll')}
-            </Button>
-          )}
-          {(waiting || songs.length > 0) && (
-            <>
-              <Button disabled={waiting} onClick={() => void enqueue(songs)}>
-                <ListStart size={16} aria-hidden />
-                {t('menu.addToQueue')}
+      <div className={own.scroll}>
+        {fromArtist ? (
+          <>
+            <ArtistHero
+              name={named.title}
+              photo={cover}
+              banner={banner}
+              round={false}
+              artist={{ name: artistPage.data?.title ?? fromArtist.title, photo: artistPhoto }}
+              onBack={back}
+              loading={waiting}
+              onPlay={all.length > 0 ? () => void queue.replace(all, 0) : undefined}
+            />
+            {bio && <Biography text={bio} />}
+            <div className={styles.row}>{actions}</div>
+          </>
+        ) : (
+          <div className={styles.head}>
+            <div className={styles.row}>
+              <Button onClick={back}>
+                <ArrowLeft size={16} aria-hidden />
+                {t('explore.back')}
               </Button>
-              <Button disabled={waiting} onClick={() => downloadTracks(songs, listOf(named))}>
-                <Download size={16} aria-hidden />
-                {t('menu.download')}
-              </Button>
-              {canSave(collection) && !inLibrary && (
-                <Button disabled={waiting} onClick={() => saveCollection(named)}>
-                  <ListPlus size={16} aria-hidden />
-                  {t('playlists.import')}
+              <h1 className={styles.title}>{named.title}</h1>
+            </div>
+            <div className={styles.row}>
+              {(waiting || all.length > 0) && (
+                <Button disabled={waiting} onClick={() => void queue.replace(all, 0)}>
+                  <Play size={16} aria-hidden />
+                  {t('explore.playAll')}
                 </Button>
               )}
-            </>
-          )}
-        </div>
+              {actions}
+            </div>
+          </div>
+        )}
+        <QueryView query={sections} skeleton={collection.kind === 'mood' ? <RowsSkeleton /> : <TableSkeleton />}>
+          {(items) => <Contents sections={items} extra={extra} />}
+        </QueryView>
       </div>
-      <QueryView query={sections} skeleton={collection.kind === 'mood' ? <RowsSkeleton /> : <TableSkeleton />}>
-        {(items) => <Contents sections={items} />}
-      </QueryView>
     </div>
   );
 }

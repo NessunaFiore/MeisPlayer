@@ -17,6 +17,17 @@ export function AboutView() {
   return (
     <div className={styles.view}>
       <ViewHeader title="nav.about" />
+      <AndroidBanner />
+      <section className={styles.section}>
+        <h2>{t('support.title')}</h2>
+        <p>{t('support.text')}</p>
+        <Button variant="primary" onClick={() => void openExternal(KOFI_URL)}>
+          <img src={kofi} width={30} height={24} alt="" />
+          {t('support.kofi')}
+        </Button>
+        <p className={styles.muted}>{t('support.contact')}</p>
+      </section>
+      <UpdateSection />
       <section className={styles.section}>
         <h2>MeisPlayer</h2>
         {info.data && (
@@ -28,17 +39,6 @@ export function AboutView() {
         )}
         <p>{t('about.dedication')}</p>
       </section>
-      <section className={styles.section}>
-        <h2>{t('support.title')}</h2>
-        <p>{t('support.text')}</p>
-        <Button variant="primary" onClick={() => void openExternal(KOFI_URL)}>
-          <img src={kofi} width={30} height={24} alt="" />
-          {t('support.kofi')}
-        </Button>
-        <p className={styles.muted}>{t('support.contact')}</p>
-      </section>
-      <UpdateSection />
-      <AndroidBanner />
     </div>
   );
 }

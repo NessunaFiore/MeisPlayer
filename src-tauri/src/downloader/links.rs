@@ -125,7 +125,7 @@ fn song(video: Video) -> Option<Song> {
     let artist = video.uploader.or(video.channel).unwrap_or_default();
     Some(Song {
         title: video.title?,
-        artist: artist.trim_end_matches(" - Topic").to_owned(),
+        artist: super::tags::clean_artist(&artist),
         year: video
             .upload_date
             .map(|d| d.chars().take(4).collect())

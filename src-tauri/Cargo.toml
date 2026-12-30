@@ -1,6 +1,6 @@
 [package]
 name = "meisplayer"
-version = "6.3.0"
+version = "6.3.1"
 description = "MeisPlayer"
 edition = "2021"
 

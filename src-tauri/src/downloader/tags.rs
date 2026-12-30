@@ -45,11 +45,12 @@ pub async fn write(input: Input<'_>, target: &Path) -> AppResult<()> {
         (AudioFormat::M4a, _) => command.args(["-c:a", "aac", "-b:a", "192k"]),
     };
     let song = input.song;
+    let artist = clean_artist(&song.artist);
     let tags = [
-        ("title", &song.title),
-        ("artist", &song.artist),
-        ("album", &song.album),
-        ("date", &song.year),
+        ("title", song.title.as_str()),
+        ("artist", artist.as_str()),
+        ("album", song.album.as_str()),
+        ("date", song.year.as_str()),
     ];
     for (key, value) in tags {
         if !value.is_empty() {
@@ -79,4 +80,50 @@ pub async fn write(input: Input<'_>, target: &Path) -> AppResult<()> {
         }
     }
     Ok(())
+}
+
+const TOPIC_SUFFIXES: &[&str] = &[
+    " - topic",
+    " - tema",
+    " - argomento",
+    " - thema",
+    " - thème",
+    " - theme",
+    " - トピック",
+    " - 주제",
+    " - тема",
+    " - 主题",
+    " - 主題",
+];
+
+/// Quita el sufijo de canal temático autogenerado por YouTube (`- Tema`, `- Topic`, etc.).
+pub fn clean_artist(raw: &str) -> String {
+    let trimmed = raw.trim();
+    let lower = trimmed.to_lowercase();
+    for suffix in TOPIC_SUFFIXES {
+        if lower.ends_with(suffix) {
+            let cut = trimmed.len().saturating_sub(suffix.len());
+            if let Some(head) = trimmed.get(..cut) {
+                return head.trim_end().to_owned();
+            }
+        }
+    }
+    trimmed.to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clean_artist;
+
+    #[test]
+    fn strips_youtube_topic_suffixes() {
+        assert_eq!(
+            clean_artist("Karen y Los Remedios - Tema"),
+            "Karen y Los Remedios"
+        );
+        assert_eq!(clean_artist("Radiohead - Topic"), "Radiohead");
+        assert_eq!(clean_artist("Måneskin - Argomento"), "Måneskin");
+        assert_eq!(clean_artist("YOASOBI - トピック"), "YOASOBI");
+        assert_eq!(clean_artist("Ramona"), "Ramona");
+    }
 }
