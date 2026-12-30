@@ -48,6 +48,14 @@ pub enum Action {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WrappedSyncEntry {
+    pub track: LinkTrack,
+    pub plays: u32,
+    pub duration_ms: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Message {
     Hello {
@@ -77,6 +85,15 @@ pub enum Message {
     Pull,
     /// No se encontró ninguna de las canciones recibidas.
     Refused,
+    /// Resumen anual de escucha en la PC para sumar al Wrapped del teléfono.
+    WrappedSync {
+        year: i32,
+        entries: Vec<WrappedSyncEntry>,
+    },
+    /// Pide al teléfono abrir Wrapped.
+    OpenWrapped {
+        year: i32,
+    },
 }
 
 /// Del PC al teléfono. `echo` devuelve su reto: demuestra que la respuesta es de ahora.

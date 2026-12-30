@@ -30,3 +30,38 @@ pub fn clear(connection: &mut Connection) -> AppResult<()> {
     connection.execute("DELETE FROM play_history", [])?;
     Ok(())
 }
+
+/// Resumen de escuchas por canción en un año dado (para sincronizar Wrapped con el teléfono).
+pub fn year_summary(connection: &mut Connection, year: i32) -> AppResult<Vec<(Track, u32, u64)>> {
+    let mut statement = connection.prepare(
+        "SELECT track, COUNT(*) AS plays
+         FROM play_history
+         WHERE CAST(strftime('%Y', played_at, 'unixepoch', 'localtime') AS INTEGER) = ?1
+         GROUP BY track_id
+         ORDER BY plays DESC, MAX(id) DESC
+         LIMIT 400",
+    )?;
+    let rows = statement.query_map([year], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        let (json, plays) = row?;
+        if let Ok(track) = serde_json::from_str::<Track>(&json) {
+            let dur = u64::from(track.duration_ms.unwrap_or(180_000));
+            out.push((track, plays, dur.saturating_mul(u64::from(plays))));
+        }
+    }
+    Ok(out)
+}
+
+/// Año actual en hora local según SQLite (sin dependencias extra).
+pub fn current_year_and_month(connection: &mut Connection) -> AppResult<(i32, u32)> {
+    let (year, month): (i32, u32) = connection.query_row(
+        "SELECT CAST(strftime('%Y', 'now', 'localtime') AS INTEGER),
+                CAST(strftime('%m', 'now', 'localtime') AS INTEGER)",
+        [],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    Ok((year, month))
+}

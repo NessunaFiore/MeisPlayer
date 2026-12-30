@@ -225,7 +225,7 @@ impl Hub {
     }
 
     pub fn receive(self: &Arc<Self>, device: &str, sealed: &str) -> AppResult<()> {
-        let message = {
+        let (first, message) = {
             let mut inner = self.lock();
             let key = inner.store.key_of(device).ok_or(AppError::AuthRequired)?;
             let up: Up = crypto::open(&key, "phone", sealed)?;
@@ -245,8 +245,11 @@ impl Hub {
             if first {
                 inner.links.retain(|l| l.device != device || l.sid == sid);
             }
-            message
+            (first, message)
         };
+        if first {
+            self.sync_wrapped(device.to_owned());
+        }
         self.obey(device, message);
         self.notify();
         Ok(())

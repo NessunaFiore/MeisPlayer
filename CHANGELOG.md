@@ -1,5 +1,9 @@
 # Cambios
 
+## 6.3.2
+- Vínculo con Android: al conectarse por la misma red Wi-Fi, la PC sincroniza automáticamente sus escuchas anuales con el teléfono para alimentar Wrapped sin duplicar reproducciones.
+- Explorar: aviso discreto cuando hay un teléfono vinculado y Wrapped está disponible, con botón directo para abrirlo en el teléfono.
+
 ## 6.3.1
 - Vinilo: se corrige el bloqueo al abrir y cerrar «Canciones» rápidamente sin «Mis discos» abierto, manteniendo su animación original de despliegue y pliegue y evitando que la hoja quede atrapada abajo.
 - Vinilo: restringido exclusivamente a la biblioteca local y posicionado automáticamente en la última canción descargada al activar el tema.

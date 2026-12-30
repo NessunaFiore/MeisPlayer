@@ -136,6 +136,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         link::link_command,
         link::link_push,
         link::link_pull,
+        link::link_open_wrapped,
         online::online_status,
         online::online_create,
         online::online_join,

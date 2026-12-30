@@ -46,3 +46,9 @@ pub async fn link_push(state: State<'_, AppState>, device: String) -> AppResult<
 pub async fn link_pull(state: State<'_, AppState>, device: String) -> AppResult<()> {
     state.link.pull(&device)
 }
+
+/// Pide al teléfono vinculado abrir Wrapped.
+#[tauri::command]
+pub async fn link_open_wrapped(state: State<'_, AppState>, year: i32) -> AppResult<usize> {
+    Ok(state.link.open_wrapped(year))
+}

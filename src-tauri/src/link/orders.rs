@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::hub::Hub;
-use super::protocol::{Action, LinkTrack, Message, Playback};
+use super::protocol::{Action, LinkTrack, Message, Playback, WrappedSyncEntry};
 use super::tracks::outgoing;
 use crate::error::{AppError, AppResult};
 use crate::model::PlayerStatus;
@@ -43,7 +43,9 @@ impl Hub {
             Message::Hello { .. }
             | Message::Ping
             | Message::State { .. }
-            | Message::Upcoming { .. } => {}
+            | Message::Upcoming { .. }
+            | Message::WrappedSync { .. }
+            | Message::OpenWrapped { .. } => {}
         }
     }
 
@@ -99,6 +101,60 @@ impl Hub {
         )?;
         self.player.apply(Controller::pause);
         Ok(())
+    }
+
+    /// Envía el resumen anual de escuchas de la PC al teléfono recién conectado.
+    pub(super) fn sync_wrapped(self: &Arc<Self>, device: String) {
+        let hub = self.clone();
+        tokio::spawn(async move {
+            let db = hub.finder.db.clone();
+            let Ok((year, month)) = db.call(crate::history::current_year_and_month).await else {
+                return;
+            };
+            let years = if month == 1 {
+                vec![year - 1, year]
+            } else {
+                vec![year]
+            };
+            for target_year in years {
+                let Ok(rows) = db
+                    .call(move |c| crate::history::year_summary(c, target_year))
+                    .await
+                else {
+                    continue;
+                };
+                if rows.is_empty() {
+                    continue;
+                }
+                let entries = rows
+                    .into_iter()
+                    .map(|(track, plays, duration_ms)| WrappedSyncEntry {
+                        track: outgoing(&track),
+                        plays,
+                        duration_ms,
+                    })
+                    .collect();
+                let _ = hub.send(
+                    &device,
+                    Message::WrappedSync {
+                        year: target_year,
+                        entries,
+                    },
+                );
+            }
+        });
+    }
+
+    /// Pide a todos los teléfonos conectados abrir Wrapped.
+    pub fn open_wrapped(&self, year: i32) -> usize {
+        let mut inner = self.lock();
+        let mut sent = 0usize;
+        for link in &mut inner.links {
+            if link.active() && link.open() && link.send(Message::OpenWrapped { year }) {
+                sent += 1;
+            }
+        }
+        sent
     }
 }
 

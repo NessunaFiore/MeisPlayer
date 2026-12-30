@@ -418,5 +418,9 @@
   "spotify.errorNetwork": "Can't reach Spotify. Check your internet connection.",
   "spotify.errorOther": "Spotify did not respond properly. Try again.",
   "error.rate_limited": "Too many requests in a row. Wait a few minutes.",
-  "spotify.step5": "Paste them above and press “Save and connect”. The browser will open for you to accept."
+  "spotify.step5": "Paste them above and press “Save and connect”. The browser will open for you to accept.",
+  "wrapped.pcReady": "Your {year} Wrapped is ready on your phone.",
+  "wrapped.openOnPhone": "Open on phone",
+  "wrapped.sentToPhone": "Opening Wrapped on your phone.",
+  "wrapped.phoneOffline": "Open MeisPlayer on your phone to view your Wrapped."
 }

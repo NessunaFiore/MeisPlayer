@@ -9,4 +9,5 @@ export const link = {
   command: (device: string, action: Action, value?: number) => call<null>('link_command', { device, action, value: value ?? null }),
   push: (device: string) => call<null>('link_push', { device }),
   pull: (device: string) => call<null>('link_pull', { device }),
+  openWrapped: (year: number) => call<number>('link_open_wrapped', { year }),
 };

@@ -15,6 +15,7 @@ import { CollectionView } from './CollectionView';
 import own from './explore.module.css';
 import { HomeSkeleton } from './ExploreSkeletons';
 import { SectionRow } from './SectionRow';
+import { WrappedLinkBanner } from './WrappedLinkBanner';
 
 const FRESH_MS = 10 * 60_000;
 
@@ -50,6 +51,7 @@ function Home() {
           <Button onClick={() => void report(session.openLogin())}>{t('account.renew')}</Button>
         </div>
       )}
+      <WrappedLinkBanner />
       <QueryView query={home} skeleton={<HomeSkeleton />}>
         {(sections) => (
           <div className={own.scroll}>

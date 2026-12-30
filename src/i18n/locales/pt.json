@@ -418,5 +418,9 @@
   "spotify.errorNetwork": "Sem conexão com o Spotify. Verifique sua internet.",
   "spotify.errorOther": "O Spotify não respondeu bem. Tente de novo.",
   "error.rate_limited": "Muitas solicitações seguidas. Espere alguns minutos.",
-  "spotify.step5": "Cole-os acima e clique em «Salvar e conectar». O navegador será aberto para você aceitar."
+  "spotify.step5": "Cole-os acima e clique em «Salvar e conectar». O navegador será aberto para você aceitar.",
+  "wrapped.pcReady": "Seu Wrapped {year} já está pronto no seu celular.",
+  "wrapped.openOnPhone": "Ver no celular",
+  "wrapped.sentToPhone": "Abrindo o Wrapped no seu celular.",
+  "wrapped.phoneOffline": "Abra o MeisPlayer no seu celular para ver seu Wrapped."
 }
