@@ -1,5 +1,6 @@
 //! Archivos de audio completos en disco, indexados en SQLite.
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -142,6 +143,22 @@ impl AudioCache {
             used_bytes,
             limit_mb: self.limit_mb.load(Ordering::Relaxed),
         })
+    }
+
+    /// Claves cuya copia en disco sigue completa y lista para sonar sin internet.
+    pub async fn cached_keys(&self) -> AppResult<HashSet<String>> {
+        let entries = self.entries().await?;
+        let mut keys = HashSet::with_capacity(entries.len());
+        for entry in entries {
+            let actual = tokio::fs::metadata(self.final_path(&entry.key))
+                .await
+                .ok()
+                .map(|m| m.len());
+            if actual == Some(entry.size) {
+                keys.insert(entry.key);
+            }
+        }
+        Ok(keys)
     }
 
     async fn entries(&self) -> AppResult<Vec<Candidate>> {

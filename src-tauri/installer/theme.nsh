@@ -106,6 +106,16 @@ Var MeisStatics
 
   ; Contenido de la página actual: recorre sus controles y pinta cada uno según su clase
   Function ${UN}MeisPage
+    ; Oculta el botón Cancelar en las páginas donde NSIS lo deshabilita (instalando / pantalla final),
+    ; para que nunca quede visible un botón «Cancelar» que no responde al clic.
+    System::Store S
+    System::Call 'user32::IsWindowEnabled(p $mui.Button.Cancel) i .r0'
+    ${If} $0 = 0
+      ShowWindow $mui.Button.Cancel 0
+    ${Else}
+      ShowWindow $mui.Button.Cancel 5
+    ${EndIf}
+    System::Store L
     ${If} ${IsHighContrastModeActive}
       Return
     ${EndIf}

@@ -103,7 +103,7 @@ impl Hub {
         Ok(())
     }
 
-    /// Envía el resumen anual de escuchas de la PC al teléfono recién conectado.
+    /// Envía el resumen anual y trimestral de escuchas de la PC al teléfono recién conectado.
     pub(super) fn sync_wrapped(self: &Arc<Self>, device: String) {
         let hub = self.clone();
         tokio::spawn(async move {
@@ -111,14 +111,16 @@ impl Hub {
             let Ok((year, month)) = db.call(crate::history::current_year_and_month).await else {
                 return;
             };
-            let years = if month == 1 {
-                vec![year - 1, year]
-            } else {
-                vec![year]
-            };
-            for target_year in years {
+            let current_q = ((month.saturating_sub(1) / 3) + 1).min(4) as u8;
+            let mut periods: Vec<(i32, u8)> = vec![(year, 0), (year, current_q)];
+            if current_q > 1 {
+                periods.push((year, current_q - 1));
+            } else if month == 1 {
+                periods.push((year - 1, 0));
+            }
+            for (target_year, quarter) in periods {
                 let Ok(rows) = db
-                    .call(move |c| crate::history::year_summary(c, target_year))
+                    .call(move |c| crate::history::year_summary(c, target_year, quarter))
                     .await
                 else {
                     continue;
@@ -138,6 +140,7 @@ impl Hub {
                     &device,
                     Message::WrappedSync {
                         year: target_year,
+                        quarter,
                         entries,
                     },
                 );

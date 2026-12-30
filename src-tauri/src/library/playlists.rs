@@ -18,6 +18,7 @@ pub struct PlaylistSummary {
     pub tracks: u32,
     pub cover_url: Option<String>,
     pub favorites: bool,
+    pub source: Option<String>,
 }
 
 fn name_of(name: &str) -> AppResult<&str> {
@@ -66,7 +67,8 @@ pub fn list(connection: &mut Connection, covers: &Path) -> AppResult<Vec<Playlis
         "SELECT p.id, p.name, count(i.pos), p.system_kind, p.cover_path,
                 (SELECT json_extract(s.track, '$.coverUrl') FROM playlist_items f
                  JOIN saved_tracks s ON s.id = f.track_id
-                 WHERE f.playlist_id = p.id ORDER BY f.pos LIMIT 1)
+                 WHERE f.playlist_id = p.id ORDER BY f.pos LIMIT 1),
+                p.ytmusic_playlist_id
          FROM playlists p LEFT JOIN playlist_items i ON i.playlist_id = p.id
          GROUP BY p.id ORDER BY p.system_kind IS NULL, p.name COLLATE NOCASE",
     )?;
@@ -83,6 +85,7 @@ pub fn list(connection: &mut Connection, covers: &Path) -> AppResult<Vec<Playlis
             tracks: r.get(2)?,
             cover_url: chosen.or(r.get(5)?),
             favorites: kind.as_deref() == Some("favorites"),
+            source: r.get(6)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)

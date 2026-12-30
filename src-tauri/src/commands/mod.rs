@@ -62,6 +62,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         search::stream_warm,
         cache::cache_stats,
         cache::cache_clear,
+        cache::cache_tracks,
         session::session_status,
         session::session_login_open,
         session::session_import_file,

@@ -85,9 +85,11 @@ pub enum Message {
     Pull,
     /// No se encontró ninguna de las canciones recibidas.
     Refused,
-    /// Resumen anual de escucha en la PC para sumar al Wrapped del teléfono.
+    /// Resumen anual (`quarter = 0`) o trimestral (`1..=4`) de escucha en la PC para Wrapped.
     WrappedSync {
         year: i32,
+        #[serde(default)]
+        quarter: u8,
         entries: Vec<WrappedSyncEntry>,
     },
     /// Pide al teléfono abrir Wrapped.

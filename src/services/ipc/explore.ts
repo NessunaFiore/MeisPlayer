@@ -18,6 +18,7 @@ export const playlists = {
   account: () => call<Collection[]>('account_playlists'),
   import: (id: string, name: string) => call<null>('playlist_import', { id, name }),
   list: () => call<PlaylistSummary[]>('playlists_list'),
+  offlineTracks: () => call<Track[]>('cache_tracks'),
   tracks: (id: number) => call<Track[]>('playlist_tracks', { id }),
   remove: (id: number) => call<null>('playlist_delete', { id }),
   create: (name: string) => call<number>('playlist_create', { name }),

@@ -31,17 +31,22 @@ pub fn clear(connection: &mut Connection) -> AppResult<()> {
     Ok(())
 }
 
-/// Resumen de escuchas por canción en un año dado (para sincronizar Wrapped con el teléfono).
-pub fn year_summary(connection: &mut Connection, year: i32) -> AppResult<Vec<(Track, u32, u64)>> {
+/// Resumen de escuchas por canción en un año dado (o trimestre `1..=4`) para Wrapped.
+pub fn year_summary(
+    connection: &mut Connection,
+    year: i32,
+    quarter: u8,
+) -> AppResult<Vec<(Track, u32, u64)>> {
     let mut statement = connection.prepare(
         "SELECT track, COUNT(*) AS plays
          FROM play_history
          WHERE CAST(strftime('%Y', played_at, 'unixepoch', 'localtime') AS INTEGER) = ?1
+           AND (?2 = 0 OR (((CAST(strftime('%m', played_at, 'unixepoch', 'localtime') AS INTEGER) - 1) / 3) + 1) = ?2)
          GROUP BY track_id
          ORDER BY plays DESC, MAX(id) DESC
          LIMIT 400",
     )?;
-    let rows = statement.query_map([year], |row| {
+    let rows = statement.query_map(params![year, i32::from(quarter)], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?))
     })?;
     let mut out = Vec::new();
@@ -64,4 +69,28 @@ pub fn current_year_and_month(connection: &mut Connection) -> AppResult<(i32, u3
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
     Ok((year, month))
+}
+
+/// Canciones distintas escuchadas recientemente, de la más nueva a la más antigua.
+pub fn recent_tracks(connection: &mut Connection, limit: u32) -> AppResult<Vec<Track>> {
+    let mut statement = connection.prepare(
+        "SELECT h.track
+         FROM play_history h
+         JOIN (
+             SELECT MAX(id) AS last_id
+             FROM play_history
+             GROUP BY track_id
+             ORDER BY last_id DESC
+             LIMIT ?1
+         ) r ON h.id = r.last_id
+         ORDER BY r.last_id DESC",
+    )?;
+    let rows = statement.query_map([limit], |row| row.get::<_, String>(0))?;
+    let mut out = Vec::new();
+    for row in rows {
+        if let Ok(track) = serde_json::from_str::<Track>(&row?) {
+            out.push(track);
+        }
+    }
+    Ok(out)
 }

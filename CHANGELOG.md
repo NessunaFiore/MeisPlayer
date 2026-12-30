@@ -1,5 +1,11 @@
 # Cambios
 
+## 6.3.3
+- Biblioteca → Playlists: nueva lista dinámica «Sin conexión» que se actualiza automáticamente con las canciones en línea guardadas al 100 % en la caché local de audio.
+- Spotify: al tocar una playlist ya importada se abre directamente sin volver a importarla (clic derecho para sincronizar); las canciones que no se encuentren en YouTube Music quedan registradas en Descargas → Historial (Fallidas).
+- Vínculo con Android (Wrapped): sincronización trimestral (Q1–Q3) y anual de escuchas de PC por Wi-Fi, con aviso discreto en Explorar para cada temporada.
+- Instalador de Windows: se oculta el botón «Cancelar» en las pantallas donde Windows/NSIS lo deshabilita (instalando y pantalla final) para evitar mostrar un botón inactivo.
+
 ## 6.3.2
 - Vínculo con Android: al conectarse por la misma red Wi-Fi, la PC sincroniza automáticamente sus escuchas anuales con el teléfono para alimentar Wrapped sin duplicar reproducciones.
 - Explorar: aviso discreto cuando hay un teléfono vinculado y Wrapped está disponible, con botón directo para abrirlo en el teléfono.

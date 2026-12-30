@@ -6,11 +6,13 @@ import { useReport } from '../../hooks/useReport';
 import { toneOf } from '../../hooks/tone';
 import { useT } from '../../i18n';
 import { playlists } from '../../services/ipc/explore';
+import { queue } from '../../services/ipc/player';
 import { useSession } from '../../services/queries/session';
 import { useUi } from '../../stores/ui';
 import own from '../explore/explore.module.css';
 import styles from '../view.module.css';
 import { NameForm } from './NameForm';
+import { OfflinePlaylistDetail } from './OfflinePlaylistDetail';
 import { PlaylistDetail } from './PlaylistDetail';
 import { collectionMenu, playCollection, playSaved, savedMenu } from './playlistMenu';
 import { SpotifyPlaylists } from './SpotifyPlaylists';
@@ -23,12 +25,15 @@ export function PlaylistsTab() {
   const { open, navigate, group, showLibrary } = useUi();
   const connected = useSession().data?.connected ?? false;
   const saved = useQuery({ queryKey: ['playlists'], queryFn: playlists.list });
+  const offline = useQuery({ queryKey: ['playlists', 'offline'], queryFn: playlists.offlineTracks });
   const account = useQuery({
     queryKey: ['accountPlaylists'],
     queryFn: playlists.account,
     enabled: connected,
     retry: 1,
   });
+  const offlineTracks = offline.data ?? [];
+  if (group === 'offline') return <OfflinePlaylistDetail tracks={offlineTracks} onBack={() => showLibrary('playlists')} />;
   const current = saved.data?.find((list) => String(list.id) === group);
   if (current) return <PlaylistDetail list={current} onBack={() => showLibrary('playlists')} />;
 
@@ -44,6 +49,17 @@ export function PlaylistsTab() {
         <h2 className={own.heading}>{t('playlists.saved')}</h2>
         {saved.isPending && <Waiting><GridSkeleton count={4} /></Waiting>}
         <CardGrid>
+          {offlineTracks.length > 0 && (
+            <Card
+              key="offline"
+              title={t('playlists.offline')}
+              subtitle={t('playlists.count', { count: String(offlineTracks.length) })}
+              tone={toneOf('offline')}
+              src={offlineTracks[0]?.coverUrl ?? undefined}
+              onClick={() => showLibrary('playlists', 'offline')}
+              onPlay={() => void queue.replace(offlineTracks, 0)}
+            />
+          )}
           {saved.data?.map((list) => (
             <Card
               key={list.id}

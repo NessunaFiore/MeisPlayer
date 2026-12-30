@@ -422,5 +422,11 @@
   "wrapped.pcReady": "Seu Wrapped {year} já está pronto no seu celular.",
   "wrapped.openOnPhone": "Ver no celular",
   "wrapped.sentToPhone": "Abrindo o Wrapped no seu celular.",
-  "wrapped.phoneOffline": "Abra o MeisPlayer no seu celular para ver seu Wrapped."
+  "wrapped.phoneOffline": "Abra o MeisPlayer no seu celular para ver seu Wrapped.",
+  "playlists.offline": "Sem conexão",
+  "playlists.offlineHint": "Atualiza-se automaticamente com as músicas salvas no seu cache de áudio.",
+  "playlists.offlineEmpty": "Ainda não há músicas completas em cache.",
+  "wrapped.q1": "Jan – Mar {year}",
+  "wrapped.q2": "Abr – Jun {year}",
+  "wrapped.q3": "Jul – Set {year}"
 }
