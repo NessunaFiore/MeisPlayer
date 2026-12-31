@@ -8,8 +8,9 @@ use std::time::UNIX_EPOCH;
 use serde_json::json;
 use tokio::task::JoinSet;
 
+use super::covers;
 use super::repo::{self, Entry};
-use super::{covers, is_audio};
+use super::walk::{gone, walk};
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
 use crate::events::EventSink;
@@ -17,31 +18,7 @@ use crate::events::EventSink;
 const WORKERS: usize = 6;
 const BATCH: usize = 100;
 
-/// Archivos de audio bajo `root`, con su fecha. Las subcarpetas ilegibles se omiten.
-fn walk(root: &Path) -> Vec<(String, i64)> {
-    let mut found = Vec::new();
-    let mut pending = vec![root.to_path_buf()];
-    while let Some(dir) = pending.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            // `file_type` no sigue enlaces: así no hay ciclos.
-            match entry.file_type() {
-                Ok(kind) if kind.is_dir() => pending.push(path),
-                Ok(kind) if kind.is_file() && is_audio(&path) => {
-                    let modified = seconds(entry.metadata().and_then(|m| m.modified()));
-                    found.push((path.to_string_lossy().into_owned(), modified));
-                }
-                _ => {}
-            }
-        }
-    }
-    found
-}
-
-fn seconds(modified: std::io::Result<std::time::SystemTime>) -> i64 {
+pub(super) fn seconds(modified: std::io::Result<std::time::SystemTime>) -> i64 {
     modified
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
@@ -161,18 +138,13 @@ impl Scanner {
         if !root.is_dir() {
             return Ok(());
         }
-        let found = tokio::task::spawn_blocking(move || walk(&root))
+        let (found, unreadable) = tokio::task::spawn_blocking(move || walk(&root))
             .await
             .map_err(|e| AppError::Internal(e.to_string()))?;
         let known = self.db.call(repo::known).await?;
         let excluded = self.db.call(repo::excluded).await?;
 
-        let present: HashSet<&str> = found.iter().map(|(p, _)| p.as_str()).collect();
-        let gone: Vec<String> = known
-            .iter()
-            .filter(|(path, (owner, _))| *owner == folder && !present.contains(path.as_str()))
-            .map(|(path, _)| path.clone())
-            .collect();
+        let gone = gone(&known, &folder, &found, &unreadable);
         self.db.call(move |c| repo::remove(c, &gone)).await?;
 
         let changed: Vec<(String, i64)> = found
