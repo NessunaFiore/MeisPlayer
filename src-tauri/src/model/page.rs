@@ -62,4 +62,14 @@ pub struct Page {
     /// Biografía de un artista.
     pub description: Option<String>,
     pub sections: Vec<Section>,
+    /// Token para seguir trayendo bloques en playlists largas.
+    pub continuation: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PageChunk {
+    pub items: Vec<Entry>,
+    pub continuation: Option<String>,
 }

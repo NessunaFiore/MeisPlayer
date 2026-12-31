@@ -9,4 +9,8 @@ bannerUrl: string | null,
 /**
  * Biografía de un artista.
  */
-description: string | null, sections: Array<Section>, };
+description: string | null, sections: Array<Section>, 
+/**
+ * Token para seguir trayendo bloques en playlists largas.
+ */
+continuation: string | null, };

@@ -1,6 +1,4 @@
-import { ArrowLeft, Play } from 'lucide-react';
-import { useMemo } from 'react';
-import { Button } from '../../components/ui/Button/Button';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '../../components/ui/Card/Card';
 import { CardGrid } from '../../components/ui/CardGrid/CardGrid';
 import { EmptyState } from '../../components/ui/StateView/StateView';
@@ -9,41 +7,66 @@ import { useT } from '../../i18n';
 import { queue } from '../../services/ipc/player';
 import { useUi } from '../../stores/ui';
 import type { Track } from '../../types/generated/Track';
+import { ArtistHero } from '../explore/ArtistHero';
 import own from '../explore/explore.module.css';
-import styles from '../view.module.css';
 import { albumsOf, artistsOf } from './groups';
 import { SongList } from './SongList';
 import { useArtistPhotos } from './useArtistPhotos';
+
+const PAGE_SIZE = 60;
 
 export function GroupsTab({ kind, songs }: { kind: 'albums' | 'artists'; songs: Track[] }) {
   const t = useT();
   const { group, showLibrary } = useUi();
   const groups = useMemo(() => (kind === 'albums' ? albumsOf(songs) : artistsOf(songs)), [kind, songs]);
   const photos = useArtistPhotos(songs.length, kind === 'artists');
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const sentinel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setLimit(PAGE_SIZE);
+  }, [kind, groups.length]);
+
+  useEffect(() => {
+    const node = sentinel.current;
+    if (!node || limit >= groups.length) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setLimit((prev) => Math.min(groups.length, prev + PAGE_SIZE));
+        }
+      },
+      { rootMargin: '400px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [limit, groups.length]);
+
   const current = groups.find((g) => g.key === group);
   if (current) {
+    const photo = (kind === 'artists' ? photos[current.title] : undefined) ?? current.coverUrl ?? undefined;
     return (
-      <>
-        <div className={styles.row}>
-          <Button onClick={() => showLibrary(kind)}>
-            <ArrowLeft size={16} aria-hidden />
-            {t('explore.back')}
-          </Button>
-          <h2>{current.title}</h2>
-          <Button onClick={() => void queue.replace(current.tracks, 0)}>
-            <Play size={16} aria-hidden />
-            {t('explore.playAll')}
-          </Button>
-        </div>
-        <SongList tracks={current.tracks} />
-      </>
+      <SongList
+        tracks={current.tracks}
+        header={
+          <ArtistHero
+            name={current.title}
+            photo={photo}
+            round={kind === 'artists'}
+            onBack={() => showLibrary(kind)}
+            loading={false}
+            onPlay={current.tracks.length ? () => void queue.replace(current.tracks, 0) : undefined}
+          />
+        }
+      />
     );
   }
   if (!groups.length) return <EmptyState />;
+  const visible = groups.slice(0, limit);
   return (
     <div className={own.scroll}>
       <CardGrid>
-        {groups.map((g) => (
+        {visible.map((g) => (
           <Card
             key={g.key}
             title={g.title}
@@ -56,6 +79,7 @@ export function GroupsTab({ kind, songs }: { kind: 'albums' | 'artists'; songs: 
           />
         ))}
       </CardGrid>
+      {limit < groups.length && <div ref={sentinel} aria-hidden style={{ height: 1 }} />}
     </div>
   );
 }

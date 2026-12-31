@@ -105,7 +105,7 @@
   "support.contact": "Contato no Discord: mermer45",
   "toast.saveFailed": "Não foi possível salvar as configurações",
   "toast.demo": "Disponível em uma fase posterior",
-  "library.openFiles": "Abrir arquivos",
+  "library.openFiles": "Abrir arquivo",
   "menu.playNow": "Reproduzir agora",
   "menu.addToQueue": "Adicionar à fila",
   "menu.remove": "Remover da fila",
@@ -428,5 +428,12 @@
   "playlists.offlineEmpty": "Ainda não há músicas completas em cache.",
   "wrapped.q1": "Jan – Mar {year}",
   "wrapped.q2": "Abr – Jun {year}",
-  "wrapped.q3": "Jul – Set {year}"
+  "wrapped.q3": "Jul – Set {year}",
+  "playlists.deleteConfirm": "Excluir a playlist «{name}»? Esta ação não pode ser desfeita.",
+  "common.cancel": "Cancelar",
+  "spotify.importAll": "Importar todas",
+  "spotify.ready": "Pronta",
+  "spotify.queued": "Na fila",
+  "spotify.importedCount": "{done} de {total} importadas",
+  "spotify.importFromSettings": "Importar em Configurações"
 }

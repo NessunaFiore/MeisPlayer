@@ -14,6 +14,7 @@ import { useMenu } from '../../stores/menu';
 import { SeekBar } from '../player/SeekBar';
 import { trackActions } from '../player/trackActions';
 import { TransportControls } from '../player/TransportControls';
+import { QueuePanel } from '../queue/QueuePanel';
 import { MiniLyrics } from './MiniLyrics';
 import styles from './MiniPlayer.module.css';
 import { VolumeControl } from './VolumeControl';
@@ -67,6 +68,9 @@ export function MiniApp() {
           </span>
         </div>
         <SeekBar />
+        <div className={styles.queueWrap}>
+          <QueuePanel />
+        </div>
         <footer className={styles.controls}>
           <TransportControls />
         </footer>

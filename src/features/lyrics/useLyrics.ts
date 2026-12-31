@@ -11,7 +11,8 @@ export function useLyrics(track: Track | undefined) {
     queryKey: key,
     queryFn: () => (track ? lyrics.get(track) : null),
     enabled: !!track,
-    staleTime: Infinity,
+    retry: 1,
+    staleTime: (q) => (q.state.data ? Infinity : 0),
   });
   const set = (doc: LyricsDoc | null) => client.setQueryData(key, doc);
   return { doc: query.data ?? null, loading: !!track && query.isPending, set };

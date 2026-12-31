@@ -3,7 +3,7 @@ use tauri::State;
 use crate::app::AppState;
 use crate::error::{AppError, AppResult};
 use crate::history::ARTISTS;
-use crate::model::{Entry, Page, Section, Track, TrackRef};
+use crate::model::{Entry, Page, PageChunk, Section, Track, TrackRef};
 
 /// Primero, «Tus artistas». Después, con cuenta: el inicio tal cual; sin cuenta: historial local y novedades.
 #[tauri::command]
@@ -40,7 +40,15 @@ pub async fn explore_browse(
     id: String,
     params: Option<String>,
 ) -> AppResult<Page> {
-    state.innertube.collection(&id, params.as_deref()).await
+    state
+        .innertube
+        .collection_first(&id, params.as_deref())
+        .await
+}
+
+#[tauri::command]
+pub async fn explore_more(state: State<'_, AppState>, token: String) -> AppResult<PageChunk> {
+    state.innertube.continuation_chunk(&token).await
 }
 
 /// La página de un artista del que solo se sabe el nombre. Sin secciones: no se encontró.

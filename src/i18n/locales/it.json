@@ -428,5 +428,12 @@
   "playlists.offlineEmpty": "Non ci sono ancora brani completi in cache.",
   "wrapped.q1": "Gen – Mar {year}",
   "wrapped.q2": "Apr – Giu {year}",
-  "wrapped.q3": "Lug – Set {year}"
+  "wrapped.q3": "Lug – Set {year}",
+  "playlists.deleteConfirm": "Eliminare la playlist «{name}»? Questa azione non può essere annullata.",
+  "common.cancel": "Annulla",
+  "spotify.importAll": "Importa tutte",
+  "spotify.ready": "Pronta",
+  "spotify.queued": "In coda",
+  "spotify.importedCount": "{done} di {total} importate",
+  "spotify.importFromSettings": "Importa da Impostazioni"
 }

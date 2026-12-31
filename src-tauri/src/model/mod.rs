@@ -13,7 +13,7 @@ pub use download::{
     SpotifyMode, SpotifyStatus,
 };
 pub use lyrics::{LyricLine, LyricsDoc, LyricsSource};
-pub use page::{Collection, CollectionKind, Entry, Page, Section};
+pub use page::{Collection, CollectionKind, Entry, Page, PageChunk, Section};
 pub use player::{PlayerState, PlayerStatus, QueueItem, QueueSnapshot, RepeatMode};
 pub use profile::Profile;
 #[cfg(test)]

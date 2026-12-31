@@ -12,12 +12,8 @@ pub async fn lyrics_get(state: State<'_, AppState>, track: Track) -> AppResult<O
     if let Some(found) = lyrics::discover(&state.lyrics, &track).await {
         return Ok(Some(found));
     }
-    // La búsqueda en internet solo si el usuario la activó.
-    if state.db.call(crate::settings::load).await?.lyrics_online {
-        let http = &state.downloads.tools.http;
-        return Ok(lyrics::search(&state.lyrics, http, &track).await);
-    }
-    Ok(None)
+    let http = &state.downloads.tools.http;
+    Ok(lyrics::search(&state.lyrics, http, &track).await)
 }
 
 #[tauri::command]

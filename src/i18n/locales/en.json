@@ -105,7 +105,7 @@
   "support.contact": "Contact on Discord: mermer45",
   "toast.saveFailed": "Settings could not be saved",
   "toast.demo": "Coming in a later phase",
-  "library.openFiles": "Open files",
+  "library.openFiles": "Open file",
   "menu.playNow": "Play now",
   "menu.addToQueue": "Add to queue",
   "menu.remove": "Remove from queue",
@@ -428,5 +428,12 @@
   "playlists.offlineEmpty": "No complete cached songs yet.",
   "wrapped.q1": "Jan – Mar {year}",
   "wrapped.q2": "Apr – Jun {year}",
-  "wrapped.q3": "Jul – Sep {year}"
+  "wrapped.q3": "Jul – Sep {year}",
+  "playlists.deleteConfirm": "Delete playlist “{name}”? This action cannot be undone.",
+  "common.cancel": "Cancel",
+  "spotify.importAll": "Import all",
+  "spotify.ready": "Ready",
+  "spotify.queued": "Queued",
+  "spotify.importedCount": "{done} of {total} imported",
+  "spotify.importFromSettings": "Import from Settings"
 }

@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use super::client::Client;
 use super::parse::{cover, entries, first, page, text};
 use crate::error::AppResult;
-use crate::model::{Collection, CollectionKind, Entry, Page};
+use crate::model::{Collection, CollectionKind, Entry, Page, PageChunk};
 
 /// Límite de peticiones de continuación por página.
 const HOME_PAGES: usize = 3;
@@ -50,6 +50,29 @@ impl Client {
             .retain(|section| section.title.is_empty() || !section.items.iter().all(is_mood));
         explore.sections.extend(moods.sections);
         Ok(explore)
+    }
+
+    /// Primer bloque inmediato de una playlist, álbum, artista o categoría (con token para seguir cargando).
+    pub async fn collection_first(&self, id: &str, params: Option<&str>) -> AppResult<Page> {
+        let response = self.browse_raw(id, params).await?;
+        let mut result = page(&response);
+        if let Some(list) = artist_songs(&response) {
+            self.more_songs(&mut result, &list).await;
+            return Ok(result);
+        }
+        result.continuation = continuation(&response);
+        Ok(result)
+    }
+
+    /// Siguiente bloque de pistas para una playlist larga.
+    pub async fn continuation_chunk(&self, token: &str) -> AppResult<PageChunk> {
+        let more = self
+            .post("browse", json!({ "continuation": token }), true)
+            .await?;
+        Ok(PageChunk {
+            items: entries(&more),
+            continuation: continuation(&more),
+        })
     }
 
     /// Playlist, álbum, artista o categoría. Las listas largas se completan.

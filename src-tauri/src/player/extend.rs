@@ -55,6 +55,16 @@ impl Controller {
         self.queue_changed()
     }
 
+    /// Quita una canción de las recomendaciones pendientes antes de que suene.
+    pub fn remove_suggestion(&mut self, track_id: &str) -> Vec<Effect> {
+        let before = self.suggested.tracks.len();
+        self.suggested.tracks.retain(|t| t.id != track_id);
+        if self.suggested.tracks.len() == before {
+            return vec![];
+        }
+        self.queue_changed()
+    }
+
     /// Todas pasan a la cola y suena la elegida.
     pub fn play_suggestion(&mut self, track_id: &str) -> Vec<Effect> {
         let tracks = std::mem::take(&mut self.suggested).tracks;
@@ -258,5 +268,16 @@ mod tests {
         let again = c.snapshot().suggestions;
         let titles: Vec<_> = again.iter().map(|t| t.title.as_str()).collect();
         assert_eq!(titles, ["0", "1"]);
+    }
+
+    #[test]
+    fn removing_a_suggestion_drops_only_that_track() {
+        let mut c = playing(2);
+        c.suggest("q2", tracks(10..13));
+        assert!(!c.remove_suggestion("ytmusic:11").is_empty());
+        let snap = c.snapshot();
+        let ids: Vec<_> = snap.suggestions.iter().map(|t| t.id.as_str()).collect();
+        assert_eq!(ids, ["ytmusic:10", "ytmusic:12"]);
+        assert!(c.remove_suggestion("ytmusic:99").is_empty());
     }
 }

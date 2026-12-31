@@ -10,6 +10,7 @@ import { queue } from '../../services/ipc/player';
 import { useSession } from '../../services/queries/session';
 import { useUi } from '../../stores/ui';
 import own from '../explore/explore.module.css';
+import { CollectionView } from '../explore/CollectionView';
 import styles from '../view.module.css';
 import { NameForm } from './NameForm';
 import { OfflinePlaylistDetail } from './OfflinePlaylistDetail';
@@ -22,7 +23,7 @@ export function PlaylistsTab() {
   const t = useT();
   const report = useReport();
   const client = useQueryClient();
-  const { open, navigate, group, showLibrary } = useUi();
+  const { group, showLibrary } = useUi();
   const connected = useSession().data?.connected ?? false;
   const saved = useQuery({ queryKey: ['playlists'], queryFn: playlists.list });
   const offline = useQuery({ queryKey: ['playlists', 'offline'], queryFn: playlists.offlineTracks });
@@ -34,6 +35,11 @@ export function PlaylistsTab() {
   });
   const offlineTracks = offline.data ?? [];
   if (group === 'offline') return <OfflinePlaylistDetail tracks={offlineTracks} onBack={() => showLibrary('playlists')} />;
+  if (group?.startsWith('account:')) {
+    const remoteId = group.slice('account:'.length);
+    const remote = account.data?.find((c) => c.id === remoteId);
+    if (remote) return <CollectionView key={remote.id} collection={remote} onBack={() => showLibrary('playlists')} />;
+  }
   const current = saved.data?.find((list) => String(list.id) === group);
   if (current) return <PlaylistDetail list={current} onBack={() => showLibrary('playlists')} />;
 
@@ -60,7 +66,9 @@ export function PlaylistsTab() {
               onPlay={() => void queue.replace(offlineTracks, 0)}
             />
           )}
-          {saved.data?.map((list) => (
+          {saved.data
+            ?.filter((list) => !list.source?.startsWith('spotify:'))
+            .map((list) => (
             <Card
               key={list.id}
               title={list.favorites ? t('playlists.favorites') : list.name}
@@ -87,10 +95,7 @@ export function PlaylistsTab() {
                 subtitle={collection.subtitle}
                 tone={toneOf(collection.id)}
                 src={collection.coverUrl ?? undefined}
-                onClick={() => {
-                  navigate('explore');
-                  open(collection);
-                }}
+                onClick={() => showLibrary('playlists', `account:${collection.id}`)}
                 onPlay={() => playCollection(collection)}
                 onContextMenu={(event) => collectionMenu(event, collection, t, true)}
               />

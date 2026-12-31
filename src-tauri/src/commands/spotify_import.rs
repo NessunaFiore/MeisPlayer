@@ -1,5 +1,7 @@
 //! Tus listas de Spotify: cada canción se busca en YouTube Music y se guarda como lista propia.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use futures_util::stream::{self, StreamExt};
 use serde::Serialize;
 use serde_json::json;
@@ -15,6 +17,16 @@ use crate::spotify::{self, SpotifyPlaylist};
 
 /// Búsquedas a la vez: suficientes para ir rápido sin que YouTube frene.
 const WORKERS: usize = 4;
+
+static IMPORTING: AtomicBool = AtomicBool::new(false);
+
+struct ImportGuard;
+
+impl Drop for ImportGuard {
+    fn drop(&mut self) {
+        IMPORTING.store(false, Ordering::Release);
+    }
+}
 
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -36,7 +48,15 @@ pub async fn spotify_import(
     state: State<'_, AppState>,
     id: String,
     name: String,
+    cover_url: Option<String>,
 ) -> AppResult<ImportResult> {
+    if IMPORTING
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        return Err(AppError::RateLimited);
+    }
+    let _guard = ImportGuard;
     let songs = spotify::playlist_songs(&state.downloads.tools.http, &state.spotify, &id).await?;
     let total = songs.len();
     let innertube = &state.innertube;
@@ -97,6 +117,23 @@ pub async fn spotify_import(
             Ok(id)
         })
         .await?;
+    // Conserva la portada original de la playlist de Spotify si tiene una.
+    if let Some(url) = cover_url.filter(|u| u.starts_with("https://")) {
+        if let Ok(resp) = state.downloads.tools.http.get(&url).send().await {
+            if resp.status().is_success() {
+                if let Ok(bytes) = resp.bytes().await {
+                    let _ = std::fs::create_dir_all(&state.playlist_covers);
+                    let file_name = format!("spotify_{playlist_id}.jpg");
+                    if std::fs::write(state.playlist_covers.join(&file_name), &bytes).is_ok() {
+                        let _ = state
+                            .db
+                            .call(move |c| playlists::set_cover(c, playlist_id, Some(&file_name)))
+                            .await;
+                    }
+                }
+            }
+        }
+    }
     Ok(ImportResult {
         playlist_id,
         found,

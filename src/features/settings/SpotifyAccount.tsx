@@ -6,11 +6,11 @@ import { useReport } from '../../hooks/useReport';
 import { useT } from '../../i18n';
 import { spotify } from '../../services/ipc/downloads';
 import { useSpotifyLists, useSpotifyStatus } from '../../services/queries/downloads';
-import { useUi } from '../../stores/ui';
 import type { SpotifyStatus } from '../../types/generated/SpotifyStatus';
 import styles from '../downloads/Downloads.module.css';
 import view from '../view.module.css';
 import { SpotifyGuide } from './SpotifyGuide';
+import { SpotifyImportList } from './SpotifyImportList';
 import { codeOf, spotifyErrorKey } from './spotifyError';
 
 /** Con la API: claves y permiso en un solo paso; conectada, solo queda desconectar. */
@@ -20,7 +20,6 @@ export function SpotifyAccount({ status }: { status: SpotifyStatus }) {
   const client = useQueryClient();
   const account = useSpotifyStatus();
   const lists = useSpotifyLists(status.authorized);
-  const showLibrary = useUi((s) => s.showLibrary);
   const [id, setId] = useState('');
   const [secret, setSecret] = useState('');
   const [waiting, setWaiting] = useState(false);
@@ -50,20 +49,17 @@ export function SpotifyAccount({ status }: { status: SpotifyStatus }) {
           {t(lists.isError ? spotifyErrorKey(codeOf(lists.error)) : 'spotify.connected')}
         </p>
         <div className={styles.bar}>
-          {lists.isError ? (
+          {lists.isError && (
             <>
               <Button variant="primary" onClick={() => void after(spotify.setMode('public'))}>
                 {t('spotify.usePublic')}
               </Button>
               <Button onClick={() => void lists.refetch()}>{t('state.retry')}</Button>
             </>
-          ) : (
-            <Button variant="primary" onClick={() => showLibrary('playlists')}>
-              {t('spotify.seeLists')}
-            </Button>
           )}
           {disconnect}
         </div>
+        {!lists.isError && lists.data && <SpotifyImportList lists={lists.data} />}
       </>
     );
   }

@@ -1,5 +1,12 @@
 # Cambios
 
+## 6.3.4
+- Spotify: botón «Abrir el panel de Spotify» habilitado; las playlists de Spotify se importan directamente desde Ajustes (una a una o en cola con «Importar todas», conservando su portada y bloqueando cargas paralelas) y en Biblioteca aparecen solo las listas ya listas para abrir y reproducir sin duplicarse en «Guardadas».
+- Biblioteca: las listas «De tu cuenta» se abren dentro de Biblioteca con carga progresiva por bloques para listas enormes (1.400+ pistas); las playlists, álbumes y artistas muestran encabezado visual con portada y confirmación antes de eliminar una lista.
+- Panel lateral y letras: el color predominante de la portada cubre todo el cuerpo del panel lateral de borde a borde debajo de la barra superior (`Cola | Letra`), y las canciones buscan su letra automáticamente al sonar.
+- Ventana flotante: ancho bloqueado y alto adaptable para ver la cola de reproducción o ajustar dinámicamente las líneas de letra al estirarla hacia abajo.
+- Cola de reproducción: ahora también se pueden quitar canciones de las recomendaciones pendientes (con el botón `×` o clic derecho → «Quitar»).
+
 ## 6.3.3
 - Biblioteca → Playlists: nueva lista dinámica «Sin conexión» que se actualiza automáticamente con las canciones en línea guardadas al 100 % en la caché local de audio.
 - Spotify: al tocar una playlist ya importada se abre directamente sin volver a importarla (clic derecho para sincronizar); las canciones que no se encuentren en YouTube Music quedan registradas en Descargas → Historial (Fallidas).

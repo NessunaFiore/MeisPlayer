@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { LyricsPanel } from '../../../features/lyrics/LyricsPanel';
 import { QueuePanel } from '../../../features/queue/QueuePanel';
 import { toneOf } from '../../../hooks/tone';
+import { useTint } from '../../../hooks/useTint';
 import { useT } from '../../../i18n';
 import { usePlayer } from '../../../stores/player';
 import { CoverImage } from '../../ui/CoverImage/CoverImage';
@@ -15,6 +16,7 @@ export function RightPanel({ tab }: { tab: PanelTab }) {
   const togglePanel = useUi((s) => s.togglePanel);
   const closePanel = useUi((s) => s.closePanel);
   const track = usePlayer((s) => s.player.item?.track);
+  const tint = useTint(track?.coverUrl, 'panel');
   return (
     <aside className={styles.panel}>
       <div className={styles.head}>
@@ -28,13 +30,13 @@ export function RightPanel({ tab }: { tab: PanelTab }) {
         />
         <IconButton icon={X} label={t('panel.close')} onClick={closePanel} />
       </div>
-      <div className={styles.body}>
+      <div className={styles.body} {...(tab === 'lyrics' ? tint : {})}>
         {tab === 'queue' ? (
           <QueuePanel />
         ) : (
           <div className={styles.lyrics}>
             {track && <CoverImage key={track.id} src={track.coverUrl ?? undefined} tone={toneOf(track.id)} className={styles.cover} />}
-            <LyricsPanel />
+            <LyricsPanel bare />
           </div>
         )}
       </div>

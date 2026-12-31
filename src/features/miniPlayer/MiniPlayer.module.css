@@ -12,4 +12,8 @@
 .lyrics li { flex: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: 0.55; }
 .lyrics li[aria-current='true'] { opacity: 1; font-weight: var(--weight-bold); }
 .noLyrics { display: flex; flex: 1; align-items: center; justify-content: center; text-align: center; font-size: var(--text-xs); color: var(--color-text-muted); }
-.controls { display: flex; justify-content: center; margin-top: auto; }
+.queueWrap { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
+.queueWrap * { scrollbar-width: none; }
+.queueWrap::-webkit-scrollbar, .queueWrap *::-webkit-scrollbar { display: none; }
+@media (max-height: 240px) { .queueWrap { display: none; } }
+.controls { display: flex; justify-content: center; flex: none; }

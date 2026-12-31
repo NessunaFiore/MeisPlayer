@@ -105,7 +105,7 @@
   "support.contact": "Contacto por Discord: mermer45",
   "toast.saveFailed": "No se pudieron guardar los ajustes",
   "toast.demo": "Disponible en una fase posterior",
-  "library.openFiles": "Abrir archivos",
+  "library.openFiles": "Abrir archivo",
   "menu.playNow": "Reproducir ahora",
   "menu.addToQueue": "Añadir a la cola",
   "menu.remove": "Quitar de la cola",
@@ -428,5 +428,12 @@
   "playlists.offlineEmpty": "Aún no hay canciones completas en caché.",
   "wrapped.q1": "Ene – Mar {year}",
   "wrapped.q2": "Abr – Jun {year}",
-  "wrapped.q3": "Jul – Sep {year}"
+  "wrapped.q3": "Jul – Sep {year}",
+  "playlists.deleteConfirm": "¿Eliminar la lista «{name}»? Esta acción no se puede deshacer.",
+  "common.cancel": "Cancelar",
+  "spotify.importAll": "Importar todas",
+  "spotify.ready": "Lista",
+  "spotify.queued": "En cola",
+  "spotify.importedCount": "{done} de {total} importadas",
+  "spotify.importFromSettings": "Importar desde Configuración"
 }

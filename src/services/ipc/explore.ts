@@ -1,5 +1,6 @@
 import type { Collection } from '../../types/generated/Collection';
 import type { Page } from '../../types/generated/Page';
+import type { PageChunk } from '../../types/generated/PageChunk';
 import type { PlaylistSummary } from '../../types/generated/PlaylistSummary';
 import type { Track } from '../../types/generated/Track';
 import { call } from './invoke';
@@ -11,6 +12,7 @@ export const explore = {
     if (kind === 'search') return call<Page>('explore_artist', { name: title });
     return call<Page>('explore_browse', { id, params });
   },
+  more: (token: string) => call<PageChunk>('explore_more', { token }),
   startRadio: (track: Track) => call<null>('queue_start_radio', { track }),
 };
 

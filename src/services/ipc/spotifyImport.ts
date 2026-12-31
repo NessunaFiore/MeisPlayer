@@ -4,5 +4,6 @@ import { call } from './invoke';
 
 export const spotifyImport = {
   playlists: () => call<SpotifyPlaylist[]>('spotify_playlists'),
-  import: (id: string, name: string) => call<ImportResult>('spotify_import', { id, name }),
+  import: (id: string, name: string, coverUrl: string | null = null) =>
+    call<ImportResult>('spotify_import', { id, name, coverUrl }),
 };

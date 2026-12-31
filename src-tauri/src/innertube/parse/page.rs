@@ -82,6 +82,7 @@ pub fn page(response: &Value) -> Page {
             })
             .filter(|section| !section.items.is_empty())
             .collect(),
+        continuation: None,
     };
     fill_from_header(&mut page);
     page

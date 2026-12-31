@@ -1,1 +1,2 @@
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--size-card), 1fr)); gap: var(--space-2); }
+.grid > * { content-visibility: auto; contain-intrinsic-size: 160px 210px; }

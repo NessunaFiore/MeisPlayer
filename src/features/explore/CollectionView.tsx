@@ -1,14 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Download, ListPlus, ListStart, Play } from 'lucide-react';
+import { Download, ListPlus, ListStart } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/Button/Button';
 import { TableSkeleton } from '../../components/ui/Skeleton/Skeleton';
 import { QueryView } from '../../components/ui/StateView/QueryView';
 import { useT } from '../../i18n';
-import { playlists } from '../../services/ipc/explore';
+import { explore, playlists } from '../../services/ipc/explore';
 import { queue } from '../../services/ipc/player';
 import { useSession } from '../../services/queries/session';
 import { useUi } from '../../stores/ui';
 import type { Collection } from '../../types/generated/Collection';
+import type { Entry } from '../../types/generated/Entry';
 import type { Section } from '../../types/generated/Section';
 import { downloadTracks } from '../downloads/startDownload';
 import { canSave, enqueue, listOf, saveCollection } from '../library/playlistMenu';
@@ -70,29 +72,72 @@ function Contents({ sections, extra }: { sections: Section[]; extra: Section[] }
   );
 }
 
-export function CollectionView({ collection }: { collection: Collection }) {
+export function CollectionView({ collection, onBack }: { collection: Collection; onBack?: () => void }) {
   if (collection.kind === 'artist' || collection.kind === 'search') return <ArtistView collection={collection} />;
-  return <ListView collection={collection} />;
+  return <ListView collection={collection} onBack={onBack} />;
 }
 
-function ListView({ collection }: { collection: Collection }) {
+const MAX_CHUNKS = 25;
+
+function ListView({ collection, onBack }: { collection: Collection; onBack?: () => void }) {
   const t = useT();
-  const back = useUi((s) => s.back);
+  const storeBack = useUi((s) => s.back);
+  const back = onBack ?? storeBack;
   const opened = useUi((s) => s.opened);
-  const parent = opened.length >= 2 ? opened[opened.length - 2] : undefined;
+  const parent = !onBack && opened.length >= 2 ? opened[opened.length - 2] : undefined;
   const fromArtist = parent && (parent.kind === 'artist' || parent.kind === 'search') ? parent : undefined;
   const options = collectionQuery(collection);
   const page = useQuery(options);
-  const sections = useQuery({ ...options, select: (data) => data.sections });
+  const [moreItems, setMoreItems] = useState<Entry[]>([]);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  // Carga progresiva por bloques en playlists largas (p. ej. 1400+ pistas) sin bloquear la primera vista.
+  useEffect(() => {
+    setMoreItems([]);
+    const firstToken = page.data?.continuation;
+    if (!firstToken) {
+      setLoadingMore(false);
+      return;
+    }
+    let alive = true;
+    setLoadingMore(true);
+    void (async () => {
+      let token: string | null = firstToken;
+      for (let i = 0; i < MAX_CHUNKS && token && alive; i++) {
+        try {
+          const chunk = await explore.more(token);
+          if (!alive) break;
+          if (chunk.items.length > 0) setMoreItems((prev) => [...prev, ...chunk.items]);
+          token = chunk.continuation;
+        } catch {
+          break;
+        }
+      }
+      if (alive) setLoadingMore(false);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [collection.id, page.data?.continuation]);
+
+  const sections = useQuery({
+    ...options,
+    select: (data): Section[] => {
+      const [first, ...rest] = data.sections;
+      if (!first || moreItems.length === 0) return data.sections;
+      return [{ ...first, items: [...first.items, ...moreItems] }, ...rest];
+    },
+  });
   const artistPage = useQuery({ ...collectionQuery(fromArtist ?? collection), enabled: !!fromArtist });
   const connected = useSession().data?.connected ?? false;
   const account = useQuery({ queryKey: ['accountPlaylists'], queryFn: playlists.account, enabled: connected, retry: 1 });
   // Las de la cuenta ya salen en la biblioteca.
   const inLibrary = account.data?.some(({ id }) => id === collection.id) ?? false;
   const named = { ...collection, title: page.data?.title ?? collection.title };
-  const all = (page.data?.sections ?? []).flatMap(tracksOf);
+  const mergedSections = sections.data ?? [];
+  const all = mergedSections.flatMap(tracksOf);
   // Las demás secciones son sugerencias.
-  const songs = (page.data?.sections ?? []).slice(0, 1).flatMap(tracksOf);
+  const songs = mergedSections.slice(0, 1).flatMap(tracksOf);
   // Los botones ya ocupan su sitio mientras carga, para que la tabla no baje al llegar.
   const waiting = page.isPending && collection.kind !== 'mood';
   const cover = collection.coverUrl ?? page.data?.coverUrl ?? undefined;
@@ -124,41 +169,21 @@ function ListView({ collection }: { collection: Collection }) {
   return (
     <div className={styles.view}>
       <div className={own.scroll}>
-        {fromArtist ? (
-          <>
-            <ArtistHero
-              name={named.title}
-              photo={cover}
-              banner={banner}
-              round={false}
-              artist={{ name: artistPage.data?.title ?? fromArtist.title, photo: artistPhoto }}
-              onBack={back}
-              loading={waiting}
-              onPlay={all.length > 0 ? () => void queue.replace(all, 0) : undefined}
-            />
-            {bio && <Biography text={bio} />}
-            <div className={styles.row}>{actions}</div>
-          </>
-        ) : (
-          <div className={styles.head}>
-            <div className={styles.row}>
-              <Button onClick={back}>
-                <ArrowLeft size={16} aria-hidden />
-                {t('explore.back')}
-              </Button>
-              <h1 className={styles.title}>{named.title}</h1>
-            </div>
-            <div className={styles.row}>
-              {(waiting || all.length > 0) && (
-                <Button disabled={waiting} onClick={() => void queue.replace(all, 0)}>
-                  <Play size={16} aria-hidden />
-                  {t('explore.playAll')}
-                </Button>
-              )}
-              {actions}
-            </div>
-          </div>
-        )}
+        <ArtistHero
+          name={named.title}
+          photo={cover ?? songs[0]?.coverUrl ?? undefined}
+          banner={banner}
+          round={false}
+          artist={fromArtist ? { name: artistPage.data?.title ?? fromArtist.title, photo: artistPhoto } : undefined}
+          onBack={back}
+          loading={waiting}
+          onPlay={all.length > 0 ? () => void queue.replace(all, 0) : undefined}
+        />
+        {bio && <Biography text={bio} />}
+        <div className={styles.row}>
+          {actions}
+          {loadingMore && <span className={styles.muted}>{t('state.loading')} ({songs.length}…)</span>}
+        </div>
         <QueryView query={sections} skeleton={collection.kind === 'mood' ? <RowsSkeleton /> : <TableSkeleton />}>
           {(items) => <Contents sections={items} extra={extra} />}
         </QueryView>

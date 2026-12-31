@@ -15,6 +15,7 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         config.label = LABEL.to_owned();
         (config.width, config.height) = SIZE;
         (config.min_width, config.min_height) = (Some(SIZE.0), Some(SIZE.1));
+        config.max_width = Some(SIZE.0);
         config.center = false;
         config.decorations = false;
         config.transparent = true;

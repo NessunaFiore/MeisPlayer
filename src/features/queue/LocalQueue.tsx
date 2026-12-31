@@ -71,7 +71,7 @@ export function LocalQueue({ by }: { by?: Partial<Record<string, string>> }) {
               </span>
               <span className={styles.muted}>{item.track.durationMs ? formatTime(item.track.durationMs) : ''}</span>
             </button>
-            {by && item.itemId !== current && (
+            {item.itemId !== current && (
               <IconButton icon={X} label={t('menu.remove')} onClick={() => void queue.remove(item.itemId)} />
             )}
           </li>

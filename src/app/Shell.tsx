@@ -22,6 +22,7 @@ import { ViewOutlet } from './ViewOutlet';
 export function Shell() {
   const panel = useUi((s) => s.panel);
   const top = useUi((s) => s.view === 'library');
+  const libraryDetail = useUi((s) => s.view === 'library' && s.group !== null && s.libraryTab !== 'songs');
   /** Karaoke queda solo para la letra: sin reproductor, buscador ni panel. */
   const karaoke = useUi((s) => s.view === 'lyrics');
   usePlayback();
@@ -36,7 +37,7 @@ export function Shell() {
     <div className={styles.shell} data-player={karaoke ? 'none' : top ? 'top' : 'bottom'}>
       <Sidebar />
       <div className={styles.workspace} data-panel={panel ?? undefined}>
-        <TopBar floating={karaoke} />
+        {!libraryDetail && <TopBar floating={karaoke} />}
         <div className={styles.content}>
           <main className={styles.main}>
             <ViewOutlet />

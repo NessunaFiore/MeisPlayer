@@ -20,6 +20,10 @@ export function TopBar({ floating = false }: { floating?: boolean }) {
 
   const applySearch = (term: string, save = false) => {
     setQuery(term);
+    if (!term.trim()) {
+      if (view === 'search') navigate('explore');
+      return;
+    }
     navigate('search');
     clearOpened();
     if (save) addHistory('explore', term);

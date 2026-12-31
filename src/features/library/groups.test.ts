@@ -35,6 +35,10 @@ describe('biblioteca', () => {
     expect(groups).toHaveLength(1);
     expect(groups[0]?.subtitle).toBe('Ramona');
     expect(groups[0]?.tracks).toHaveLength(3);
+    const artists = artistsOf(album);
+    expect(artists).toHaveLength(1);
+    expect(artists[0]?.title).toBe('Ramona');
+    expect(artists[0]?.tracks).toHaveLength(3);
   });
 
   it('limpia sufijos temáticos de YouTube (- Tema, - Topic) en álbumes y artistas', () => {

@@ -1,6 +1,6 @@
 [package]
 name = "meisplayer"
-version = "6.3.3"
+version = "6.3.4"
 description = "MeisPlayer"
 edition = "2021"
 
@@ -41,8 +41,8 @@ ts-rs = "10"
 
 [profile.release]
 opt-level = "s"
-lto = true
-codegen-units = 1
+lto = "thin"
+codegen-units = 16
 strip = true
 panic = "abort"
 

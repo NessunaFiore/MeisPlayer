@@ -1,6 +1,6 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Heart } from 'lucide-react';
-import { useMemo, useRef, type CSSProperties, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { formatTime } from '../../../hooks/format';
 import { toneOf } from '../../../hooks/tone';
 import { warmOnHover } from '../../../hooks/warm';
@@ -22,32 +22,54 @@ type Props = {
   numbered?: boolean;
   /** Se desplaza con la página, sin barra propia. Solo para listas cortas. */
   flow?: boolean;
+  /** Cabecera opcional que se desplaza junto con la tabla virtualizada (hero + acciones). */
+  header?: ReactNode;
   favorites: string[];
   onFavorite: (row: Track) => void;
 };
 
 /** Lista virtualizada: solo existen en el DOM las filas visibles. */
-export function TrackTable({ rows, activeId, onPlay, onMenu, numbered, flow, favorites, onFavorite }: Props) {
+export function TrackTable({ rows, activeId, onPlay, onMenu, numbered, flow, header, favorites, onFavorite }: Props) {
   const t = useT();
   const loved = useMemo(() => new Set(favorites), [favorites]);
   const scroller = useRef<HTMLDivElement>(null);
+  const space = useRef<HTMLDivElement>(null);
+  const [margin, setMargin] = useState(0);
+  useEffect(() => {
+    if (!header || !space.current) {
+      setMargin(0);
+      return;
+    }
+    const update = () => setMargin(space.current?.offsetTop ?? 0);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(space.current.parentElement ?? space.current);
+    return () => observer.disconnect();
+  }, [header]);
   const virtual = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroller.current,
     estimateSize: () => ROW_HEIGHT,
     overscan: flow ? rows.length : 8,
+    scrollMargin: margin,
   });
 
   return (
     <div className={`${styles.table} ${numbered ? styles.numbered : ''} ${flow ? styles.flow : ''}`} style={{ '--number-width': `${String(rows.length).length + 0.5}ch` } as CSSProperties}>
-      <TableHead numbered={numbered} />
+      {!header && <TableHead numbered={numbered} />}
       <div ref={scroller} className={styles.scroller}>
-        <div className={styles.space} style={{ height: virtual.getTotalSize() }}>
+        {header && (
+          <>
+            <div className={styles.header}>{header}</div>
+            <TableHead numbered={numbered} />
+          </>
+        )}
+        <div ref={space} className={styles.space} style={{ height: virtual.getTotalSize() }}>
           {virtual.getVirtualItems().map((item) => {
             const row = rows[item.index];
             if (!row) return null;
             return (
-              <div key={row.id} className={styles.item} data-active={row.id === activeId} style={{ transform: `translateY(${item.start}px)` }} onContextMenu={(e) => onMenu?.(e, row)}>
+              <div key={row.id} className={styles.item} data-active={row.id === activeId} style={{ transform: `translateY(${item.start - virtual.options.scrollMargin}px)` }} onContextMenu={(e) => onMenu?.(e, row)}>
               <button
                 type="button"
                 className={styles.row}
