@@ -138,13 +138,27 @@ impl Scanner {
         if !root.is_dir() {
             return Ok(());
         }
+        let (mut total, mut failed) = (0, 0);
+        let result = self.index(&folder, root, &mut total, &mut failed).await;
+        // Pase lo que pase, la interfaz tiene que saber que terminó.
+        self.finished(&folder, total, failed);
+        result
+    }
+
+    async fn index(
+        &self,
+        folder: &str,
+        root: PathBuf,
+        total: &mut usize,
+        failed: &mut usize,
+    ) -> AppResult<()> {
         let (found, unreadable) = tokio::task::spawn_blocking(move || walk(&root))
             .await
             .map_err(|e| AppError::Internal(e.to_string()))?;
         let known = self.db.call(repo::known).await?;
         let excluded = self.db.call(repo::excluded).await?;
 
-        let gone = gone(&known, &folder, &found, &unreadable);
+        let gone = gone(&known, folder, &found, &unreadable);
         self.db.call(move |c| repo::remove(c, &gone)).await?;
 
         let changed: Vec<(String, i64)> = found
@@ -153,21 +167,20 @@ impl Scanner {
                 !excluded.contains(path) && known.get(path).map(|(_, m)| m) != Some(mtime)
             })
             .collect();
-        let total = changed.len();
+        *total = changed.len();
         let mut waiting = changed.into_iter();
         let mut running = JoinSet::new();
         let mut batch = Vec::new();
         let mut scanned = 0;
-        let mut failed = 0;
-        if total > 0 {
-            self.progress(&folder, 0, total);
+        if *total > 0 {
+            self.progress(folder, 0, *total);
         }
         loop {
             while running.len() < WORKERS {
                 let Some((path, mtime)) = waiting.next() else {
                     break;
                 };
-                let (folder, covers) = (folder.clone(), self.covers.clone());
+                let (folder, covers) = (folder.to_owned(), self.covers.clone());
                 running.spawn(async move { read(&path, &folder, mtime, &covers).await });
             }
             let Some(result) = running.join_next().await else {
@@ -177,26 +190,24 @@ impl Scanner {
             match result {
                 Ok(Ok(entry)) => batch.push(entry),
                 Ok(Err(error)) => {
-                    failed += 1;
+                    *failed += 1;
                     tracing::warn!(code = error.code(), "archivo de audio ilegible");
                 }
                 Err(error) => {
-                    failed += 1;
+                    *failed += 1;
                     tracing::warn!(%error, "lectura interrumpida");
                 }
             }
-            if batch.len() >= BATCH || scanned == total {
+            if batch.len() >= BATCH || scanned == *total {
                 let ready = std::mem::take(&mut batch);
                 self.db.call(move |c| repo::upsert(c, &ready)).await?;
             }
             // Cada pocas canciones, para que la barra avance a la vista.
-            if scanned % 5 == 0 && scanned < total {
-                self.progress(&folder, scanned, total);
+            if scanned % 5 == 0 && scanned < *total {
+                self.progress(folder, scanned, *total);
             }
         }
-        self.backfill(&folder).await?;
-        self.finished(&folder, total, failed);
-        Ok(())
+        self.backfill(folder).await
     }
 
     /// Las pistas heredadas de v5 pueden no tener miniatura todavía.
@@ -234,16 +245,5 @@ impl Scanner {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn finds_the_watched_folder_of_a_download() {
-        let folders = [r"C:\Musica".to_owned()];
-        let found = owner(&folders, Path::new(r"c:\musica\Nuevas\a.mp3")).expect("dentro");
-        assert_eq!(found.0, folders[0]);
-        assert_eq!(found.1, Path::new(r"C:\Musica\Nuevas\a.mp3"));
-        // Un nombre parecido no es la misma carpeta.
-        assert!(owner(&folders, Path::new(r"C:\Musica 2\a.mp3")).is_none());
-    }
-}
+#[path = "scanner_tests.rs"]
+mod tests;
