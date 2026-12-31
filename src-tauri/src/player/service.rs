@@ -244,7 +244,12 @@ impl PlayerService {
                 .current()
                 .and_then(|item| self.media.error_for(&item.track))
                 .unwrap_or("source_unavailable");
-            controller.failed(generation, code)
+            // En una sala, la cola la manda la party: no se salta nada por cuenta propia.
+            if self.in_room.load(Ordering::Relaxed) {
+                controller.hold(generation, code)
+            } else {
+                controller.failed(generation, code)
+            }
         });
     }
 }

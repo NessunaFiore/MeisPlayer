@@ -90,3 +90,57 @@ fn removing_the_current_track_loads_the_next() {
     });
     assert!(effects.iter().any(|e| matches!(e, Effect::Load { .. })));
 }
+
+fn title(c: &Controller) -> String {
+    c.state().item.map(|i| i.track.title).unwrap_or_default()
+}
+
+fn fail(c: &mut Controller) -> Vec<Effect> {
+    c.failed(c.generation, "source_unavailable")
+}
+
+#[test]
+fn skips_a_track_that_cannot_play() {
+    let mut c = controller(3);
+    let effects = fail(&mut c);
+    assert_eq!(title(&c), "1");
+    assert_eq!(c.state().status, PlayerStatus::Loading);
+    assert!(effects.contains(&Effect::Queue));
+}
+
+#[test]
+fn stops_after_too_many_failures_in_a_row() {
+    let mut c = controller(10);
+    for _ in 0..4 {
+        fail(&mut c);
+    }
+    assert_eq!(title(&c), "3");
+    assert_eq!(c.state().status, PlayerStatus::Error);
+}
+
+#[test]
+fn a_track_that_plays_restores_the_skip_budget() {
+    let mut c = controller(10);
+    for _ in 0..3 {
+        fail(&mut c);
+    }
+    c.report(c.generation, PlayerStatus::Playing, 100, None);
+    fail(&mut c);
+    assert_eq!(title(&c), "4");
+}
+
+#[test]
+fn keeps_the_error_on_the_last_track() {
+    let mut c = controller(1);
+    fail(&mut c);
+    assert_eq!(c.state().status, PlayerStatus::Error);
+}
+
+#[test]
+fn does_not_skip_while_paused() {
+    let mut c = controller(3);
+    c.pause();
+    fail(&mut c);
+    assert_eq!(title(&c), "0");
+    assert_eq!(c.state().status, PlayerStatus::Error);
+}

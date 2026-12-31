@@ -1,8 +1,11 @@
 //! Lo que informa el motor de audio. Los avisos de cargas anteriores se descartan.
 
 use super::{Controller, Effect};
-use crate::model::PlayerStatus;
+use crate::model::{PlayerStatus, RepeatMode};
 use crate::player::transport::Move;
+
+/// Saltos seguidos antes de parar (sin conexión fallarían todas).
+const MAX_SKIPS: u8 = 3;
 
 impl Controller {
     /// El motor de audio se (re)conectó: hay que volver a darle la pista.
@@ -27,6 +30,9 @@ impl Controller {
         }
         let changed =
             status != self.status || (duration_ms.is_some() && duration_ms != self.duration_ms);
+        if status == PlayerStatus::Playing {
+            self.skipped = 0;
+        }
         self.status = status;
         self.position_ms = position_ms;
         self.duration_ms = duration_ms.or(self.duration_ms);
@@ -65,10 +71,29 @@ impl Controller {
         self.follow(movement)
     }
 
+    /// Salta la pista que no se puede reproducir, sin recorrer toda la cola si fallan todas.
     pub fn failed(&mut self, generation: u32, code: &str) -> Vec<Effect> {
+        let wanted = matches!(self.status, PlayerStatus::Playing | PlayerStatus::Loading);
+        if generation != self.generation || !wanted || self.playlist.repeat() == RepeatMode::One {
+            return self.hold(generation, code);
+        }
+        if self.skipped < MAX_SKIPS {
+            let movement = self.advance(false);
+            if movement == Move::Changed {
+                self.skipped += 1;
+                self.touch();
+                return self.follow(movement);
+            }
+        }
+        self.hold(generation, code)
+    }
+
+    /// Se queda en la pista y muestra el error.
+    pub fn hold(&mut self, generation: u32, code: &str) -> Vec<Effect> {
         if generation != self.generation {
             return vec![];
         }
+        self.skipped = 0;
         self.loaded = false;
         self.status = PlayerStatus::Error;
         self.error = Some(code.to_owned());

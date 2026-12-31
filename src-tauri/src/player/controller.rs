@@ -42,6 +42,8 @@ pub struct Controller {
     seeks: u32,
     /// La última terminó y no había más.
     pub(super) finished: bool,
+    /// Pistas saltadas seguidas por no poder reproducirse.
+    skipped: u8,
     version: u32,
 }
 
@@ -62,6 +64,7 @@ impl Controller {
             suggested: Suggested::default(),
             seeks: 0,
             finished: false,
+            skipped: 0,
             version: 0,
         }
     }
