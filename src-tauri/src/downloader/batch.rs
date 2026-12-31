@@ -1,9 +1,11 @@
 //! La lista de descargas y su copia en disco.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::error::{AppError, AppResult};
-use crate::model::{Batch, Job, JobStatus, ListRef, Song};
+use crate::model::{Batch, DownloadOptions, Job, JobStatus, ListRef, Song};
 
 fn same(job: &Job, song: &Song) -> bool {
     let link = !song.link.is_empty() && job.song.link == song.link;
@@ -93,6 +95,53 @@ pub fn retry_failed(batch: &mut Batch) {
             job.status = JobStatus::Pending;
             job.reason = None;
         }
+    }
+}
+
+/// Anota lo pedido. Verdadero si hay que arrancar quien descargue.
+pub fn request(
+    batch: &mut Batch,
+    options: DownloadOptions,
+    songs: Option<Vec<Song>>,
+    stop: &AtomicBool,
+) -> bool {
+    let idle = !batch.running;
+    // Si se había pulsado detener, esto empieza de cero con quien sigue en marcha.
+    let stopping = stop.swap(false, Ordering::AcqRel);
+    if idle || stopping {
+        batch.options = options;
+        batch.running = true;
+        batch.paused = false;
+        batch.direct = songs.is_some();
+    }
+    match songs {
+        Some(songs) => add(batch, songs, None, true),
+        None => {
+            batch.direct = false;
+            retry_failed(batch);
+        }
+    }
+    idle
+}
+
+/// Cierra la ronda. Verdadero si todavía queda trabajo.
+pub fn finish(batch: &mut Batch, stop: &AtomicBool, broken: bool) -> bool {
+    let stopped = broken || stop.load(Ordering::Acquire);
+    let more = !stopped && next(batch).is_some();
+    if !more {
+        (batch.running, batch.paused, batch.direct) = (false, false, false);
+    }
+    more
+}
+
+/// La canción en curso no se pudo terminar de anotar.
+pub fn abort(batch: &mut Batch, id: u32, reason: &str) {
+    let working = |j: &&mut Job| {
+        j.id == id && matches!(j.status, JobStatus::Downloading | JobStatus::Converting)
+    };
+    if let Some(job) = batch.jobs.iter_mut().find(working) {
+        job.status = JobStatus::Failed;
+        job.reason = Some(reason.to_owned());
     }
 }
 
@@ -202,5 +251,48 @@ mod tests {
         assert!(!loaded.running);
         assert_eq!(next(&loaded), Some(1));
         assert_eq!(loaded.jobs[1].id, 2);
+    }
+
+    fn asked(id: &str) -> Option<Vec<Song>> {
+        Some(vec![Song {
+            video_id: Some(id.to_owned()),
+            ..Song::default()
+        }])
+    }
+
+    #[test]
+    fn songs_asked_while_stopping_are_downloaded() {
+        let stop = AtomicBool::new(false);
+        let mut batch = Batch::default();
+        assert!(request(
+            &mut batch,
+            DownloadOptions::default(),
+            asked("a"),
+            &stop
+        ));
+        batch.jobs[0].status = JobStatus::Downloading;
+        stop.store(true, Ordering::Release);
+        // El mismo que descargaba sigue: no se arranca otro.
+        assert!(!request(
+            &mut batch,
+            DownloadOptions::default(),
+            asked("b"),
+            &stop
+        ));
+        complete(&mut batch.jobs[1]);
+        assert!(finish(&mut batch, &stop, false));
+        assert_eq!(next(&batch), Some(2));
+    }
+
+    #[test]
+    fn an_aborted_song_can_be_asked_again() {
+        let mut batch = Batch::default();
+        add(&mut batch, asked("a").unwrap_or_default(), None, true);
+        batch.jobs[0].status = JobStatus::Converting;
+        abort(&mut batch, 1, "io");
+        assert_eq!(batch.jobs[0].status, JobStatus::Failed);
+        assert_eq!(batch.jobs[0].reason.as_deref(), Some("io"));
+        add(&mut batch, asked("a").unwrap_or_default(), None, true);
+        assert_eq!(batch.jobs[0].status, JobStatus::Pending);
     }
 }
