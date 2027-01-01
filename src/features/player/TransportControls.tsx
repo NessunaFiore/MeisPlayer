@@ -1,19 +1,17 @@
-import { Heart, Loader, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react';
+import { Loader, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { IconButton } from '../../components/ui/IconButton/IconButton';
 import { useT } from '../../i18n';
 import { player, queue } from '../../services/ipc/player';
-import { favoriteLabel, useFavorites } from '../../services/queries/favorites';
 import { usePlayer } from '../../stores/player';
 import type { RepeatMode } from '../../types/generated/RepeatMode';
 import styles from './TransportControls.module.css';
 
 const NEXT: Record<RepeatMode, RepeatMode> = { off: 'all', all: 'one', one: 'off' };
 
-export function TransportControls() {
+/** [children] va detrás de repetir. */
+export function TransportControls({ children }: { children?: ReactNode }) {
   const t = useT();
-  const { favorites, onFavorite } = useFavorites();
-  const track = usePlayer((s) => s.player.item?.track);
-  const favorite = track !== undefined && favorites.includes(track.id);
   const status = usePlayer((s) => s.player.status);
   const shuffle = usePlayer((s) => s.queue.shuffle);
   const repeat = usePlayer((s) => s.queue.repeat);
@@ -31,7 +29,7 @@ export function TransportControls() {
         active={repeat !== 'off'}
         onClick={() => void queue.setRepeat(NEXT[repeat])}
       />
-      <IconButton icon={Heart} label={t(favoriteLabel(favorite))} active={favorite} filled={favorite} disabled={!track} onClick={() => track && onFavorite(track)} />
+      {children}
     </div>
   );
 }

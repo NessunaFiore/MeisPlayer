@@ -5,7 +5,7 @@ import { player } from '../../services/ipc/player';
 import { usePlayer } from '../../stores/player';
 import styles from './VolumeControl.module.css';
 
-/** Solo el icono; al pasar por encima aparece la barra, en vertical. */
+/** Solo el icono; al pasar por encima aparece la barra, hacia la derecha. */
 export function VolumeControl() {
   const t = useT();
   const volume = usePlayer((s) => (s.player.muted ? 0 : s.player.volume));
@@ -21,7 +21,6 @@ export function VolumeControl() {
           step={0.05}
           value={volume}
           aria-label={t('player.volume')}
-          aria-orientation="vertical"
           onChange={(event) => void player.setVolume(Number(event.target.value))}
         />
       </div>

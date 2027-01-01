@@ -19,6 +19,7 @@ import { errorKey } from './errorKey';
 import styles from './PlayerBar.module.css';
 import { SeekBar } from './SeekBar';
 import { trackActions } from './trackActions';
+import { FavoriteButton } from './FavoriteButton';
 import { TransportControls } from './TransportControls';
 
 /** En Biblioteca va arriba, como en v5; en el resto de pestañas, abajo. */
@@ -66,7 +67,9 @@ export function PlayerBar({ top = false }: { top?: boolean }) {
       <div className={styles.center}>
         <div className={styles.controls}>
           <Equalizer below={top} />
-          <TransportControls />
+          <TransportControls>
+            <FavoriteButton />
+          </TransportControls>
         </div>
         <SeekBar />
       </div>

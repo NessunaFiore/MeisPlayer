@@ -11,6 +11,7 @@ import { mini } from '../../services/ipc/mini';
 import { player } from '../../services/ipc/player';
 import { connectPlayer, usePlayer } from '../../stores/player';
 import { useMenu } from '../../stores/menu';
+import { FavoriteButton } from '../player/FavoriteButton';
 import { SeekBar } from '../player/SeekBar';
 import { trackActions } from '../player/trackActions';
 import { TransportControls } from '../player/TransportControls';
@@ -43,6 +44,7 @@ export function MiniApp() {
       <header className={styles.bar} data-tauri-drag-region>
         <IconButton icon={MicVocal} label={t('player.lyrics')} active={lyrics} onClick={() => setLyrics(!lyrics)} />
         <VolumeControl />
+        <FavoriteButton />
         <IconButton
           icon={Ellipsis}
           label={t('mini.more')}

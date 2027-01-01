@@ -1,4 +1,5 @@
-.volume { position: relative; display: flex; flex-direction: column; align-items: center; }
-.popup { position: absolute; top: 100%; z-index: var(--z-toast); visibility: hidden; opacity: 0; padding: var(--space-2) var(--space-1); border-radius: var(--radius-full); background: var(--color-record); transition: opacity var(--motion-fast) var(--ease), visibility var(--motion-fast); }
-.volume:hover .popup, .volume:focus-within .popup { visibility: visible; opacity: 1; }
-.slider { width: var(--space-5); height: 88px; writing-mode: vertical-lr; direction: rtl; accent-color: var(--color-accent); cursor: pointer; }
+/* La barra tapa los botones de al lado; espera un poco para no abrirse al pasar hacia ellos. */
+.volume { position: relative; display: flex; align-items: center; }
+.popup { position: absolute; left: 100%; z-index: var(--z-toast); display: flex; align-items: center; width: calc(3.75 * var(--size-control)); height: var(--size-control); visibility: hidden; opacity: 0; padding: 0 var(--space-2); border-radius: var(--radius-full); background: var(--color-record); transition: opacity var(--motion-fast) var(--ease), visibility var(--motion-fast); }
+.volume:hover .popup, .volume:active .popup, .volume:has(:focus-visible) .popup { visibility: visible; opacity: 1; transition-delay: 200ms; }
+.slider { width: 100%; min-width: 0; margin: 0; accent-color: var(--color-accent); cursor: pointer; }
