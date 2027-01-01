@@ -3,13 +3,13 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::UNIX_EPOCH;
 
 use serde_json::json;
 use tokio::task::JoinSet;
 
+use super::covers;
 use super::repo::{self, Entry};
-use super::{covers, is_audio};
+use super::walk::{lower, seconds, walk};
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
 use crate::events::EventSink;
@@ -17,40 +17,8 @@ use crate::events::EventSink;
 const WORKERS: usize = 6;
 const BATCH: usize = 100;
 
-/// Archivos de audio bajo `root`, con su fecha. Las subcarpetas ilegibles se omiten.
-fn walk(root: &Path) -> Vec<(String, i64)> {
-    let mut found = Vec::new();
-    let mut pending = vec![root.to_path_buf()];
-    while let Some(dir) = pending.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            // `file_type` no sigue enlaces: así no hay ciclos.
-            match entry.file_type() {
-                Ok(kind) if kind.is_dir() => pending.push(path),
-                Ok(kind) if kind.is_file() && is_audio(&path) => {
-                    let modified = seconds(entry.metadata().and_then(|m| m.modified()));
-                    found.push((path.to_string_lossy().into_owned(), modified));
-                }
-                _ => {}
-            }
-        }
-    }
-    found
-}
-
-fn seconds(modified: std::io::Result<std::time::SystemTime>) -> i64 {
-    modified
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_secs() as i64)
-}
-
 /// La carpeta vigilada que contiene `file`, con la ruta del archivo tal como la daría un recorrido.
 fn owner(folders: &[String], file: &Path) -> Option<(String, PathBuf)> {
-    let lower = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
     let folder = folders
         .iter()
         .find(|f| lower(file).starts_with(lower(Path::new(f))))?;
@@ -161,41 +129,50 @@ impl Scanner {
         if !root.is_dir() {
             return Ok(());
         }
+        let mut count = (0, 0);
+        let result = self.index(&folder, root, &mut count).await;
+        // Salga bien o mal, la pantalla tiene que saber que terminó.
+        self.finished(&folder, count.0, count.1);
+        result
+    }
+
+    /// Anota en `(total, failed)` cuántas canciones había que leer y cuántas no se pudo.
+    async fn index(
+        &self,
+        folder: &str,
+        root: PathBuf,
+        (total, failed): &mut (usize, usize),
+    ) -> AppResult<()> {
         let found = tokio::task::spawn_blocking(move || walk(&root))
             .await
             .map_err(|e| AppError::Internal(e.to_string()))?;
         let known = self.db.call(repo::known).await?;
         let excluded = self.db.call(repo::excluded).await?;
 
-        let present: HashSet<&str> = found.iter().map(|(p, _)| p.as_str()).collect();
-        let gone: Vec<String> = known
-            .iter()
-            .filter(|(path, (owner, _))| *owner == folder && !present.contains(path.as_str()))
-            .map(|(path, _)| path.clone())
-            .collect();
+        let gone = found.gone(folder, &known);
         self.db.call(move |c| repo::remove(c, &gone)).await?;
 
         let changed: Vec<(String, i64)> = found
+            .songs
             .into_iter()
             .filter(|(path, mtime)| {
                 !excluded.contains(path) && known.get(path).map(|(_, m)| m) != Some(mtime)
             })
             .collect();
-        let total = changed.len();
+        *total = changed.len();
         let mut waiting = changed.into_iter();
         let mut running = JoinSet::new();
         let mut batch = Vec::new();
         let mut scanned = 0;
-        let mut failed = 0;
-        if total > 0 {
-            self.progress(&folder, 0, total);
+        if *total > 0 {
+            self.progress(folder, 0, *total);
         }
         loop {
             while running.len() < WORKERS {
                 let Some((path, mtime)) = waiting.next() else {
                     break;
                 };
-                let (folder, covers) = (folder.clone(), self.covers.clone());
+                let (folder, covers) = (folder.to_owned(), self.covers.clone());
                 running.spawn(async move { read(&path, &folder, mtime, &covers).await });
             }
             let Some(result) = running.join_next().await else {
@@ -205,26 +182,24 @@ impl Scanner {
             match result {
                 Ok(Ok(entry)) => batch.push(entry),
                 Ok(Err(error)) => {
-                    failed += 1;
+                    *failed += 1;
                     tracing::warn!(code = error.code(), "archivo de audio ilegible");
                 }
                 Err(error) => {
-                    failed += 1;
+                    *failed += 1;
                     tracing::warn!(%error, "lectura interrumpida");
                 }
             }
-            if batch.len() >= BATCH || scanned == total {
+            if batch.len() >= BATCH || scanned == *total {
                 let ready = std::mem::take(&mut batch);
                 self.db.call(move |c| repo::upsert(c, &ready)).await?;
             }
             // Cada pocas canciones, para que la barra avance a la vista.
-            if scanned % 5 == 0 && scanned < total {
-                self.progress(&folder, scanned, total);
+            if scanned % 5 == 0 && scanned < *total {
+                self.progress(folder, scanned, *total);
             }
         }
-        self.backfill(&folder).await?;
-        self.finished(&folder, total, failed);
-        Ok(())
+        self.backfill(folder).await
     }
 
     /// Las pistas heredadas de v5 pueden no tener miniatura todavía.
@@ -273,5 +248,30 @@ mod tests {
         assert_eq!(found.1, Path::new(r"C:\Musica\Nuevas\a.mp3"));
         // Un nombre parecido no es la misma carpeta.
         assert!(owner(&folders, Path::new(r"C:\Musica 2\a.mp3")).is_none());
+    }
+
+    #[derive(Default)]
+    struct Notices(std::sync::Mutex<Vec<serde_json::Value>>);
+
+    impl EventSink for Notices {
+        fn emit(&self, _: &str, payload: serde_json::Value) {
+            self.0.lock().expect("avisos").push(payload);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_scan_says_it_ended() {
+        let root = std::env::temp_dir().join(format!("meis-scan-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("carpeta");
+        let db = Db::open(&root.join("test.db")).expect("db");
+        let broken = |c: &mut rusqlite::Connection| Ok(c.execute_batch("DROP TABLE tracks")?);
+        db.call(broken).await.expect("romper");
+        let notices = Arc::new(Notices::default());
+        let scanner = Scanner::new(db, root.clone(), notices.clone());
+        let result = scanner.scan(root.to_string_lossy().into_owned()).await;
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(result.is_err());
+        let heard = notices.0.lock().expect("avisos");
+        assert_eq!(heard.last().expect("aviso")["done"], true);
     }
 }
