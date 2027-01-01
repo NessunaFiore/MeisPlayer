@@ -26,19 +26,25 @@ impl Hub {
                 playing,
             } => {
                 let (hub, device) = (self.clone(), device.to_owned());
+                let turn = self.outlet.turn();
                 tokio::spawn(async move {
-                    let found = hub.finder.resolve(tracks).await.unwrap_or_default();
-                    if found.is_empty() {
-                        let _ = hub.send(&device, Message::Refused);
-                        return;
-                    }
-                    hub.player
-                        .apply(|c| c.take_over(found, position_ms, playing));
+                    hub.take(&device, tracks, position_ms, playing, turn).await;
                 });
             }
             Message::Refused => {
-                self.player.apply(Controller::play);
+                if self.outlet.handed() {
+                    self.player.apply(Controller::play);
+                } else {
+                    self.forget_heard(device);
+                }
                 self.sink.emit("link://refused", serde_json::Value::Null);
+            }
+            Message::Enqueue { tracks } => {
+                let hub = self.clone();
+                tokio::spawn(async move {
+                    let found = hub.finder.resolve(tracks).await.unwrap_or_default();
+                    hub.player.apply(|c| c.edit(|q| q.play_next(found)));
+                });
             }
             message @ (Message::ListIndex { .. }
             | Message::ListTracks { .. }
@@ -52,6 +58,44 @@ impl Hub {
             | Message::Upcoming { .. }
             | Message::WrappedSync { .. }
             | Message::OpenWrapped { .. } => {}
+        }
+    }
+
+    /// La primera suena en cuanto se encuentra; las demás se añaden detrás al ir apareciendo.
+    async fn take(
+        &self,
+        device: &str,
+        mut tracks: Vec<LinkTrack>,
+        position_ms: u32,
+        playing: bool,
+        turn: u32,
+    ) {
+        let rest = tracks.split_off(tracks.len().min(1));
+        let mut first = self.finder.resolve(tracks).await.unwrap_or_default();
+        let found = !first.is_empty();
+        if found && self.outlet.is(turn) {
+            let track = std::mem::take(&mut first);
+            self.player
+                .apply(|c| c.take_over(track, position_ms, playing));
+        }
+        let mark = self.player.read(|c| c.state().item.map(|i| i.item_id));
+        let more = self.finder.resolve(rest).await.unwrap_or_default();
+        if !self.outlet.is(turn) {
+            return;
+        }
+        match (found, more.is_empty()) {
+            (true, true) => {}
+            // Si entretanto se eligió otra cosa, esta cola ya no es la suya.
+            (true, false) => self.player.apply(|c| {
+                let queue = c.snapshot().items;
+                if queue.iter().any(|i| Some(&i.item_id) == mark.as_ref()) {
+                    c.edit(|q| q.add(more))
+                } else {
+                    Vec::new()
+                }
+            }),
+            (false, false) => self.player.apply(|c| c.take_over(more, 0, playing)),
+            (false, true) => drop(self.send(device, Message::Refused)),
         }
     }
 
@@ -102,10 +146,6 @@ impl Hub {
         sent.then_some(()).ok_or(AppError::NotFound)
     }
 
-    pub fn command(&self, device: &str, action: Action, value: Option<f64>) -> AppResult<()> {
-        self.send(device, Message::Command { action, value })
-    }
-
     /// Pide al teléfono que pase aquí lo que tiene puesto.
     pub fn pull(&self, device: &str) -> AppResult<()> {
         self.send(device, Message::Pull)
@@ -126,6 +166,7 @@ impl Hub {
                 playing,
             },
         )?;
+        self.outlet.hand(true);
         self.player.apply(Controller::pause);
         Ok(())
     }
@@ -191,12 +232,10 @@ impl Hub {
     pub(super) async fn watch(&self) {
         loop {
             tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            let moved = self.review();
             let lost = {
                 let mut inner = self.lock();
                 let before = inner.links.len();
-                if before == 0 {
-                    continue;
-                }
                 let (mut now, version) = self.player.read(|c| (playback(c), c.version()));
                 now.party.clone_from(&inner.party);
                 let player = &self.player;
@@ -206,7 +245,7 @@ impl Hub {
                 });
                 before != inner.links.len()
             };
-            if lost {
+            if lost || moved {
                 self.notify();
             }
         }

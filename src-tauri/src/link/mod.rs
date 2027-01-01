@@ -8,6 +8,7 @@ mod crypto;
 mod discovery;
 mod hub;
 mod orders;
+mod outlet;
 mod pairing;
 mod protocol;
 mod qr;

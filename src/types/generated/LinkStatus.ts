@@ -13,4 +13,8 @@ address: string | null, code: string | null,
 /**
  * Lo mismo en forma de QR: filas de unos y ceros.
  */
-qr: Array<string> | null, devices: Array<LinkDevice>, };
+qr: Array<string> | null, 
+/**
+ * El teléfono que lleva la música, si no la lleva este equipo.
+ */
+active: string | null, devices: Array<LinkDevice>, };

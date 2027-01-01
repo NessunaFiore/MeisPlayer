@@ -95,7 +95,7 @@ What each notice shown by the app means.
 | Message | Meaning | What to do |
 | :--- | :--- | :--- |
 | Your session has expired. | Google closed the YouTube Music session. | Sign in again. |
-| The phone could not find those songs. They keep playing here. | The linked phone couldn't find those songs. | Try with online songs. |
+| The phone could not find those songs. | The linked phone couldn't find those songs. | Try with online songs. |
 | That code doesn't exist or the party is over. | The party code doesn't exist or the party ended. | Ask for a new one. |
 | The connection to the party was lost. | The party was cut off and couldn't be rejoined. | Join again with the code. |
 | Could not check. Try again later. | GitHub couldn't be reached. | Retry later or download from Releases. |
@@ -164,7 +164,7 @@ Qué significa cada aviso que puede mostrar la aplicación.
 | Mensaje | Qué significa | Qué hacer |
 | :--- | :--- | :--- |
 | La sesión ha caducado. | Google cerró la sesión de YouTube Music. | Iniciar sesión otra vez. |
-| El teléfono no encontró esas canciones. Siguen sonando aquí. | El teléfono vinculado no pudo encontrar esas canciones. | Probar con canciones en línea. |
+| El teléfono no encontró esas canciones. | El teléfono vinculado no pudo encontrar esas canciones. | Probar con canciones en línea. |
 | Ese código no existe o la party ya terminó. | El código de la party no existe o ya terminó. | Pedir uno nuevo. |
 | Se perdió la conexión con la party. | Se cortó la party y no se pudo volver a entrar. | Entrar otra vez con el código. |
 | No se pudo comprobar. Inténtalo más tarde. | No se pudo consultar GitHub. | Reintentar más tarde o descargar desde Releases. |

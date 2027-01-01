@@ -68,7 +68,7 @@ export function stubCall(command: string, args?: Record<string, unknown>): unkno
     case 'spotify_status':
       return { mode: 'public', hasKeys: false, authorized: false };
     case 'link_status':
-      return { listening: false, name: 'PC', address: null, code: null, qr: null, devices: [] };
+      return { listening: false, name: 'PC', address: null, code: null, qr: null, active: null, devices: [] };
     case 'party_status':
       return { url: null, qr: null, guests: [], by: {} };
     case 'online_status':

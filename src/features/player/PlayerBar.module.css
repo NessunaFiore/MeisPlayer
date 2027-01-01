@@ -5,6 +5,7 @@
 .title, .artist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .title { font-weight: var(--weight-medium); }
 .artist { color: var(--color-text-muted); font-size: var(--text-sm); }
+.away { display: flex; align-items: center; gap: var(--space-1); overflow: hidden; white-space: nowrap; color: var(--color-accent); font-size: var(--text-xs); }
 .center { display: grid; justify-items: center; justify-self: center; width: 100%; max-width: 460px; }
 /* El ecualizador hace pareja con el corazón: tres botones a cada lado, y play en el centro. */
 .controls { position: relative; display: flex; align-items: center; gap: var(--space-2); }

@@ -3,7 +3,11 @@
 use serde::Serialize;
 use ts_rs::TS;
 
+use super::connection::Connection;
+use super::hub::Hub;
 use super::protocol::{LinkTrack, Playback};
+use super::qr;
+use super::store::Device;
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -28,5 +32,51 @@ pub struct LinkStatus {
     pub code: Option<String>,
     /// Lo mismo en forma de QR: filas de unos y ceros.
     pub qr: Option<Vec<String>>,
+    /// El teléfono que lleva la música, si no la lleva este equipo.
+    pub active: Option<String>,
     pub devices: Vec<LinkDevice>,
+}
+
+impl Hub {
+    pub fn status(&self) -> LinkStatus {
+        let inner = self.lock();
+        let device = |saved: &Device| {
+            let link = inner
+                .links
+                .iter()
+                .find(|l| l.device == saved.id && l.active() && l.open());
+            LinkDevice {
+                id: saved.id.clone(),
+                name: saved.name.clone(),
+                online: link.is_some(),
+                playback: link.and_then(Connection::heard),
+                upcoming: link.map(|l| l.upcoming.clone()).unwrap_or_default(),
+            }
+        };
+        let code = inner
+            .pairing
+            .as_ref()
+            .filter(|p| p.alive())
+            .map(|p| p.code.clone());
+        LinkStatus {
+            listening: !inner.tasks.is_empty(),
+            name: self.name.clone(),
+            address: inner.address.clone(),
+            qr: inner
+                .address
+                .as_deref()
+                .zip(code.as_deref())
+                .and_then(|(address, code)| qr::rows(address, code)),
+            code,
+            active: self.outlet.device(),
+            devices: inner.store.devices().iter().map(device).collect(),
+        }
+    }
+
+    pub(super) fn notify(&self) {
+        match serde_json::to_value(self.status()) {
+            Ok(value) => self.sink.emit("link://changed", value),
+            Err(error) => tracing::error!(%error, "vinculación no serializable"),
+        }
+    }
 }

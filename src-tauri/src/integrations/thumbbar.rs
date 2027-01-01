@@ -14,7 +14,6 @@ use windows::Win32::UI::WindowsAndMessaging::{RegisterWindowMessageW, WM_COMMAND
 
 use super::thumbicons::{icon, Glyph};
 use crate::app::{window, AppState};
-use crate::player::Controller;
 
 const PREVIOUS: u32 = 1;
 const TOGGLE: u32 = 2;
@@ -78,11 +77,11 @@ unsafe extern "system" fn procedure(
         let clicked = (wparam.0 & 0xFFFF) as u32;
         if let Some(app) = APP.with_borrow(Clone::clone) {
             tauri::async_runtime::spawn(async move {
-                let player = app.state::<AppState>().player.clone();
+                let state = app.state::<AppState>();
                 match clicked {
-                    PREVIOUS => player.apply(Controller::previous),
-                    TOGGLE => player.apply(Controller::toggle),
-                    NEXT => player.apply(Controller::next),
+                    PREVIOUS => state.previous(),
+                    TOGGLE => state.toggle(),
+                    NEXT => state.next(),
                     _ => {}
                 }
             });

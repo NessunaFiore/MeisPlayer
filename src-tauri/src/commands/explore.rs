@@ -93,6 +93,8 @@ pub async fn queue_start_radio(state: State<'_, AppState>, track: Track) -> AppR
     let mut tracks = state.innertube.radio(&format!("RDAMVM{video_id}")).await?;
     tracks.retain(|other| other.id != track.id);
     tracks.insert(0, track);
-    state.player.apply(|c| c.replace(tracks, 0, true));
+    if !state.link.play_there(&tracks) {
+        state.player.apply(|c| c.replace(tracks, 0, true));
+    }
     Ok(())
 }

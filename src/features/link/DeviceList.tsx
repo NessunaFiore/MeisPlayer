@@ -13,11 +13,12 @@ type Status = 'link.playing' | 'link.paused' | 'link.offline' | 'link.moveHere' 
 export function DeviceList({ devices }: { devices: LinkDevice[] }) {
   const t = useT();
   const report = useReport();
-  const hasSong = usePlayer((s) => s.player.item !== null);
-  const status = usePlayer((s) => s.player.status);
+  const hasSong = usePlayer((s) => s.here.item !== null);
+  const status = usePlayer((s) => s.here.status);
+  const active = usePlayer((s) => s.away?.id);
   const here = status === 'playing' || status === 'loading';
-  const remote = devices.find((d) => d.online && d.playback?.playing) ?? devices.find((d) => d.online && d.playback?.track);
-  const away = !here && Boolean(remote?.playback?.playing || (remote && !hasSong));
+  const remote = devices.find((d) => d.id === active) ?? devices.find((d) => d.online && d.playback?.track);
+  const away = !here && Boolean(active || (remote && !hasSong));
   const phone = (device: LinkDevice): Status => {
     if (!device.online) return 'link.offline';
     if (device.playback?.playing) return 'link.playing';

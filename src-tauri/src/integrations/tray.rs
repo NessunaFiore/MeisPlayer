@@ -6,7 +6,6 @@ use tauri::{AppHandle, Manager};
 
 use super::texts::Texts;
 use crate::app::{window, AppState};
-use crate::player::Controller;
 
 const ID: &str = "meis";
 
@@ -34,9 +33,9 @@ async fn chosen(app: AppHandle, id: String) {
     let done = match id.as_str() {
         "show" => return window::focus(&app),
         "exit" => return app.exit(0),
-        "toggle" => return state.player.apply(Controller::toggle),
-        "next" => return state.player.apply(Controller::next),
-        "previous" => return state.player.apply(Controller::previous),
+        "toggle" => return state.toggle(),
+        "next" => return state.next(),
+        "previous" => return state.previous(),
         "pause" => state.downloads.pause().await,
         "resume" => state.downloads.unpause().await,
         _ => return,

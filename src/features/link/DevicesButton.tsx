@@ -8,7 +8,6 @@ import { party } from '../../services/ipc/party';
 import { useLink } from '../../services/queries/link';
 import { DeviceList } from './DeviceList';
 import styles from './link.module.css';
-import { RemoteCard } from './RemoteCard';
 
 /** Botón del reproductor: aparece cuando hay algún teléfono vinculado. */
 export function DevicesButton({ below }: { below: boolean }) {
@@ -36,9 +35,6 @@ export function DevicesButton({ below }: { below: boolean }) {
               <span>{t('party.remote', { name: device.name })}</span>
               <Button onClick={() => void report(party.open(device.id))}>{t('party.open')}</Button>
             </div>
-          ))}
-          {status.devices.filter((d) => d.online && d.playback?.track).map((device) => (
-            <RemoteCard key={device.id} device={device} />
           ))}
         </div>
       )}

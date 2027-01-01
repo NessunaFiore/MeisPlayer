@@ -22,6 +22,7 @@ export function LocalQueue({ by }: { by?: Partial<Record<string, string>> }) {
   const t = useT();
   const snapshot = usePlayer((s) => s.queue);
   const { items, currentItemId: current, shuffle } = snapshot;
+  const away = usePlayer((s) => s.away !== null);
   const openMenu = useMenu((s) => s.open);
   const shown = playOrder(snapshot);
   const playing = shown.findIndex((item) => item.itemId === current);
@@ -30,12 +31,12 @@ export function LocalQueue({ by }: { by?: Partial<Record<string, string>> }) {
     shown.map((item) => item.itemId),
     (id, to) => void queue.move(id, to),
     playing + 1,
-    !shuffle && playing >= 0,
+    !away && !shuffle && playing >= 0,
   );
   if (items.length === 0) return <EmptyState />;
 
   // En aleatorio el orden lo pone el sorteo: reordenar a mano no cambiaría lo que suena.
-  const movable = (item: QueueItem) => !shuffle && shown.indexOf(item) > playing;
+  const movable = (item: QueueItem) => !away && !shuffle && shown.indexOf(item) > playing;
   const at = (item: QueueItem) => items.findIndex((other) => other.itemId === item.itemId);
   const menu = (event: MouseEvent, item: QueueItem) => {
     const index = at(item);
@@ -48,7 +49,7 @@ export function LocalQueue({ by }: { by?: Partial<Record<string, string>> }) {
             { label: t('menu.moveDown'), icon: ArrowDown, run: () => void queue.move(item.itemId, index + 1) },
           ]
         : []),
-      { label: t('menu.remove'), icon: Trash2, run: () => void queue.remove(item.itemId) },
+      ...(away && item.itemId === current ? [] : [{ label: t('menu.remove'), icon: Trash2, run: () => void queue.remove(item.itemId) }]),
     ]);
   };
 
@@ -61,7 +62,7 @@ export function LocalQueue({ by }: { by?: Partial<Record<string, string>> }) {
               type="button"
               className={styles.row}
               aria-current={item.itemId === current}
-              onClick={() => void queue.jump(item.itemId)}
+              onClick={() => void (away && item.itemId === current ? undefined : queue.jump(item.itemId))}
               onContextMenu={(event) => menu(event, item)}
             >
               <CoverImage src={item.track.coverUrl ?? undefined} tone={toneOf(item.track.id)} className={styles.cover} />

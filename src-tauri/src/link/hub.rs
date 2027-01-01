@@ -9,12 +9,11 @@ use tokio::task::JoinHandle;
 use super::connection::Connection;
 use super::crypto;
 use super::discovery;
+use super::outlet::Outlet;
 use super::pairing::Pairing;
 use super::protocol::{Challenge, Message, PairRequest, Paired, Up};
-use super::qr;
 use super::relay;
 use super::server;
-use super::status::{LinkDevice, LinkStatus};
 use super::store::{Device, Store};
 use super::sync::ListSync;
 use super::tracks::Finder;
@@ -23,12 +22,12 @@ use crate::events::EventSink;
 use crate::player::PlayerService;
 
 pub(super) struct Inner {
-    store: Store,
-    pairing: Option<Pairing>,
+    pub(super) store: Store,
+    pub(super) pairing: Option<Pairing>,
     pair_task: Option<JoinHandle<()>>,
     pub(super) links: Vec<Connection>,
-    tasks: Vec<JoinHandle<()>>,
-    address: Option<String>,
+    pub(super) tasks: Vec<JoinHandle<()>>,
+    pub(super) address: Option<String>,
     /// Dirección de la party abierta aquí.
     pub(super) party: Option<String>,
 }
@@ -41,7 +40,8 @@ pub struct Hub {
     pub(super) sync: ListSync,
     pub(super) player: Arc<PlayerService>,
     pub(super) sink: Arc<dyn EventSink>,
-    name: String,
+    pub(super) name: String,
+    pub(super) outlet: Outlet,
 }
 
 impl Hub {
@@ -68,6 +68,7 @@ impl Hub {
             player,
             sink,
             name: std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".to_owned()),
+            outlet: Outlet::default(),
         }))
     }
 
@@ -135,47 +136,6 @@ impl Hub {
 
     pub fn info(&self) -> serde_json::Value {
         serde_json::json!({ "app": "meisplayer", "id": self.lock().store.id(), "name": self.name })
-    }
-
-    pub fn status(&self) -> LinkStatus {
-        let inner = self.lock();
-        let device = |saved: &Device| {
-            let link = inner
-                .links
-                .iter()
-                .find(|l| l.device == saved.id && l.active() && l.open());
-            LinkDevice {
-                id: saved.id.clone(),
-                name: saved.name.clone(),
-                online: link.is_some(),
-                playback: link.and_then(|l| l.playback.clone()),
-                upcoming: link.map(|l| l.upcoming.clone()).unwrap_or_default(),
-            }
-        };
-        let code = inner
-            .pairing
-            .as_ref()
-            .filter(|p| p.alive())
-            .map(|p| p.code.clone());
-        LinkStatus {
-            listening: !inner.tasks.is_empty(),
-            name: self.name.clone(),
-            address: inner.address.clone(),
-            qr: inner
-                .address
-                .as_deref()
-                .zip(code.as_deref())
-                .and_then(|(address, code)| qr::rows(address, code)),
-            code,
-            devices: inner.store.devices().iter().map(device).collect(),
-        }
-    }
-
-    pub(super) fn notify(&self) {
-        match serde_json::to_value(self.status()) {
-            Ok(value) => self.sink.emit("link://changed", value),
-            Err(error) => tracing::error!(%error, "vinculación no serializable"),
-        }
     }
 
     pub fn start_pairing(self: &Arc<Self>) -> AppResult<()> {
@@ -277,7 +237,7 @@ impl Hub {
             let first = !link.active();
             let message = link.accept(up)?;
             match &message {
-                Message::State { playback } => link.playback = Some(playback.clone()),
+                Message::State { playback } => link.hear(playback.clone()),
                 Message::Upcoming { tracks } => link.upcoming.clone_from(tracks),
                 _ => {}
             }
@@ -290,6 +250,7 @@ impl Hub {
             self.sync_wrapped(device.to_owned());
         }
         self.obey(device, message);
+        self.review();
         self.notify();
         Ok(())
     }

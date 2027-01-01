@@ -11,7 +11,7 @@ use crate::events::EventSink;
 use crate::innertube::Client;
 use crate::library::Scanner;
 use crate::link::{Finder, Hub};
-use crate::model::{Language, Settings};
+use crate::model::{Language, Settings, Skin};
 use crate::paths::DataDir;
 use crate::player::{Controller, PlayQueue, PlayerService};
 use crate::session::SessionManager;
@@ -133,6 +133,7 @@ impl AppState {
         let online = crate::online::Online::new(finder(), player.clone(), sink.clone())?;
         let lists = crate::link::ListSync::new(finder(), saved, sink.clone());
         let link = Hub::open(data.links(), finder(), lists, player.clone(), sink.clone())?;
+        link.set_alone(settings.skin == Skin::Vinyl);
         if let Err(error) = link.set_enabled(settings.link_enabled).await {
             tracing::warn!(%error, "no se pudo abrir la vinculación");
         }
@@ -166,6 +167,25 @@ impl AppState {
         })
     }
 
+    /// Las tres órdenes de los botones de Windows, donde esté la música.
+    pub fn toggle(&self) {
+        if !self.link.steer_toggle() {
+            self.player.apply(Controller::toggle);
+        }
+    }
+
+    pub fn next(&self) {
+        if !self.link.steer(crate::link::Action::Next, None) {
+            self.player.apply(Controller::next);
+        }
+    }
+
+    pub fn previous(&self) {
+        if !self.link.steer(crate::link::Action::Previous, None) {
+            self.player.apply(Controller::previous);
+        }
+    }
+
     /// Aplica en caliente los ajustes que afectan al audio.
     pub async fn settings_changed(&self, settings: &Settings) -> AppResult<()> {
         self.resolver
@@ -187,6 +207,7 @@ impl AppState {
         }
         self.innertube
             .set_language(language_code(settings.language));
+        self.link.set_alone(settings.skin == Skin::Vinyl);
         self.link.set_enabled(settings.link_enabled).await?;
         self.cache.set_limit(settings.cache_limit_mb);
         self.cache.trim(self.media.pinned()).await

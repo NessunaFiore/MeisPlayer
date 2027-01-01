@@ -6,6 +6,7 @@ import { downloads } from '../../services/ipc/downloads';
 import { explore } from '../../services/ipc/explore';
 import { queue } from '../../services/ipc/player';
 import type { MenuEntry } from '../../stores/menu';
+import { isOnlyThere } from '../../stores/phonePlayer';
 import { useToasts } from '../../stores/toast';
 import type { Track } from '../../types/generated/Track';
 
@@ -13,6 +14,7 @@ type T = (key: MessageKey) => string;
 
 /** Acciones comunes a cualquier pista; las de streaming añaden radio, descarga y enlace. */
 export function trackActions(track: Track, t: T): MenuEntry[] {
+  if (isOnlyThere(track)) return [];
   const entries: MenuEntry[] = [
     { label: t('menu.playNow'), icon: Play, run: () => void queue.playNow(track) },
     { label: t('menu.addToQueue'), icon: ListStart, run: () => void queue.add([track]) },

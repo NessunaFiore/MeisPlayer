@@ -105,6 +105,10 @@ pub enum Message {
         position_ms: u32,
         playing: bool,
     },
+    /// Que suenen a continuación.
+    Enqueue {
+        tracks: Vec<LinkTrack>,
+    },
     /// "Pásame lo que tienes".
     Pull,
     /// No se encontró ninguna de las canciones recibidas.

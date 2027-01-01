@@ -4,7 +4,7 @@ use tauri::State;
 
 use crate::app::AppState;
 use crate::error::AppResult;
-use crate::link::{forget, Action, LinkStatus};
+use crate::link::{forget, LinkStatus};
 
 #[tauri::command]
 pub async fn link_status(state: State<'_, AppState>) -> AppResult<LinkStatus> {
@@ -24,16 +24,6 @@ pub async fn link_pair(state: State<'_, AppState>, on: bool) -> AppResult<()> {
 pub async fn link_forget(state: State<'_, AppState>, device: String) -> AppResult<()> {
     state.link.forget(&device)?;
     state.db.call(move |c| forget(c, &device)).await
-}
-
-#[tauri::command]
-pub async fn link_command(
-    state: State<'_, AppState>,
-    device: String,
-    action: Action,
-    value: Option<f64>,
-) -> AppResult<()> {
-    state.link.command(&device, action, value)
 }
 
 /// Seguir en el teléfono.

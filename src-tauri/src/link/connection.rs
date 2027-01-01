@@ -25,7 +25,9 @@ pub struct Connection {
     told_queue: Option<u32>,
     spoke: Instant,
     /// Lo que suena en el teléfono.
-    pub playback: Option<Playback>,
+    playback: Option<Playback>,
+    /// Cuándo lo contó.
+    heard_at: Instant,
     pub upcoming: Vec<LinkTrack>,
 }
 
@@ -48,6 +50,7 @@ impl Connection {
             told_queue: None,
             spoke: Instant::now(),
             playback: None,
+            heard_at: Instant::now(),
             upcoming: Vec::new(),
         })
     }
@@ -55,6 +58,22 @@ impl Connection {
     /// El teléfono ya demostró que tiene la clave en esta conexión.
     pub fn active(&self) -> bool {
         self.received > 0
+    }
+
+    pub fn hear(&mut self, playback: Playback) {
+        self.playback = Some(playback);
+        self.heard_at = Instant::now();
+    }
+
+    /// Lo que suena en el teléfono, con el minuto por el que va ahora.
+    pub fn heard(&self) -> Option<Playback> {
+        let mut now = self.playback.clone()?;
+        if now.playing {
+            let run = u32::try_from(self.heard_at.elapsed().as_millis()).unwrap_or(u32::MAX);
+            let end = now.duration_ms.filter(|d| *d > 0).unwrap_or(u32::MAX);
+            now.position_ms = now.position_ms.saturating_add(run).min(end);
+        }
+        Some(now)
     }
 
     pub fn open(&self) -> bool {
@@ -128,6 +147,8 @@ fn changed(old: &Playback, now: &Playback, elapsed: Duration) -> bool {
         || old.playing != now.playing
         || old.loading != now.loading
         || old.duration_ms != now.duration_ms
+        || old.shuffle != now.shuffle
+        || old.repeat != now.repeat
         || (old.volume - now.volume).abs() > 0.004
         || expected.abs_diff(now.position_ms) > DRIFT_MS
         || (now.playing && elapsed >= REFRESH)

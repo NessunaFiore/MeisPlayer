@@ -1,4 +1,4 @@
-import { ListMusic, MicVocal, PictureInPicture2, Volume2, VolumeX, X } from 'lucide-react';
+import { ListMusic, MicVocal, PictureInPicture2, Smartphone, Volume2, VolumeX, X } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { CoverImage } from '../../components/ui/CoverImage/CoverImage';
 import { IconButton } from '../../components/ui/IconButton/IconButton';
@@ -26,6 +26,7 @@ export function PlayerBar({ top = false }: { top?: boolean }) {
   const t = useT();
   const item = usePlayer((s) => s.player.item);
   const error = usePlayer((s) => (s.player.status === 'error' ? s.player.error : null));
+  const away = usePlayer((s) => s.away);
   const volume = usePlayer((s) => (s.player.muted ? 0 : s.player.volume));
   const muted = usePlayer((s) => s.player.muted);
   const { panel, togglePanel, navigate } = useUi();
@@ -52,8 +53,13 @@ export function PlayerBar({ top = false }: { top?: boolean }) {
               ) : (
                 <span className={styles.artist}>{item.track.artists.join(', ')}</span>
               )}
+              {away && (
+                <span className={styles.away}>
+                  <Smartphone size={12} aria-hidden /> {t('link.playingOn', { name: away.name })}
+                </span>
+              )}
             </span>
-            <IconButton icon={X} label={t('queue.clear')} onClick={() => void queue.clear()} />
+            {!away && <IconButton icon={X} label={t('queue.clear')} onClick={() => void queue.clear()} />}
           </>
         )}
       </div>
