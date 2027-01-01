@@ -4,6 +4,9 @@ import type { CSSProperties } from 'react';
 const STAGE = { x: 60, y: 12, width: 1092, height: 800 };
 
 export const STAGE_PX = { width: 680, height: 498 };
+/** Franja de arriba para los botones de la ventana. */
+export const KEYS_HEIGHT = 30;
+export const KEYS_LEFT = 554;
 export const CATALOG_WIDTH = 360;
 /** Alto de la ventana con la hoja desplegada bajo la carátula. */
 export const INSERT_HEIGHT = 604;

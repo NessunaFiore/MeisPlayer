@@ -11,6 +11,10 @@ export async function closeWindow(): Promise<void> {
   if (isTauri()) await getCurrentWindow().close();
 }
 
+export async function minimizeWindow(): Promise<void> {
+  if (isTauri()) await getCurrentWindow().minimize();
+}
+
 /** Sale de la aplicación, sin quedarse en la bandeja. */
 export async function quitApp(): Promise<void> {
   if (isTauri()) await invoke('app_quit');
@@ -24,8 +28,8 @@ export async function setFullscreen(on: boolean): Promise<void> {
   if (isTauri()) await getCurrentWindow().setFullscreen(on);
 }
 
-/** La apariencia vinilo abre su propia ventana, sin marco ni fondo. */
-export function isVinylWindow(): boolean {
+/** Los temas con aspecto propio abren su ventana, sin marco ni fondo. */
+export function isSkinWindow(): boolean {
   return isTauri() && getCurrentWindow().label === 'vinyl';
 }
 
