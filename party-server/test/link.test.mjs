@@ -128,3 +128,31 @@ test('canal de emparejamiento opaco reenvía intercambio ECDH y caduca en alarm'
   assert.equal(pc.server.closed?.code, 4000);
   assert.equal(ph.server.closed?.code, 4000);
 });
+
+test('guarda el saludo del teléfono hasta que entra la PC', async () => {
+  const relay = new LinkRelay(new FakeCtx(), {});
+  const hello = JSON.stringify({ t: 'hello', device: 'phone_alpha', hello: 'SEALED' });
+  const phone = await connect(relay, '/link/pc-my_pc_1234?role=phone&device=phone_alpha');
+  await relay.webSocketMessage(phone.server, hello);
+  const pc = await connect(relay, '/link/pc-my_pc_1234?role=pc');
+  assert.deepEqual(pc.server.sent, [hello]);
+  // Una sola vez: si la PC vuelve a entrar, el saludo viejo ya no sirve.
+  const again = await connect(relay, '/link/pc-my_pc_1234?role=pc');
+  assert.deepEqual(again.server.sent, []);
+});
+
+test('avisa al teléfono si la PC no llega, y no molesta si está', async () => {
+  const ctx = new FakeCtx();
+  const relay = new LinkRelay(ctx, {});
+  const offline = JSON.stringify({ relay: 'peer', online: false });
+  const phone = await connect(relay, '/link/pc-my_pc_1234?role=phone&device=phone_alpha');
+  assert.ok(ctx.alarm - Date.now() < 10_000);
+  await relay.alarm();
+  assert.ok(phone.server.sent.includes(offline));
+
+  await connect(relay, '/link/pc-my_pc_1234?role=pc');
+  assert.ok(ctx.alarm - Date.now() > 3600_000);
+  phone.server.sent.length = 0;
+  await relay.alarm();
+  assert.ok(!phone.server.sent.includes(offline));
+});

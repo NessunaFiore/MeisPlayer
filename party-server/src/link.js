@@ -4,6 +4,9 @@ const MAX_MESSAGE = 512 * 1024;
 const MAX_PHONES = 5;
 const PAIR_TTL = 5 * 60_000;
 const IDLE_TTL = 2 * 3600_000;
+/** Lo que un teléfono espera a su PC; la app se rinde a los 10 s. */
+const PC_WAIT = 6_000;
+const MAX_HELLO = 1024;
 const DEVICE = /^[A-Za-z0-9_-]{4,64}$/;
 
 /**
@@ -46,10 +49,17 @@ export class LinkRelay extends DurableObject {
 
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ role, device, pairing });
-    await this.ctx.storage.setAlarm(Date.now() + (pairing ? PAIR_TTL : IDLE_TTL));
+    const waiting = role === 'phone' && !pairing && !this.pc();
+    // Otro teléfono que ya esperaba conserva su plazo.
+    if (!waiting || this.phones().length === 1) {
+      await this.ctx.storage.setAlarm(Date.now() + (pairing ? PAIR_TTL : waiting ? PC_WAIT : IDLE_TTL));
+    }
 
     if (role === 'pc') {
-      for (const s of this.phones()) this.notify(s, true);
+      for (const s of this.phones()) {
+        this.greet(server, s);
+        this.notify(s, true);
+      }
     } else if (this.pc()) {
       this.notify(server, true);
     }
@@ -75,6 +85,14 @@ export class LinkRelay extends DurableObject {
     try { socket.send(JSON.stringify({ relay: 'peer', online })); } catch { /* cerrado */ }
   }
 
+  /** Entrega a la PC el saludo del teléfono que llegó antes que ella. */
+  greet(pc, phone) {
+    const { hello, ...info } = phone.deserializeAttachment();
+    if (!hello) return;
+    phone.serializeAttachment(info);
+    try { pc.send(hello); } catch { /* pc desconectada */ }
+  }
+
   async webSocketMessage(socket, raw) {
     if (typeof raw !== 'string' || raw.length > MAX_MESSAGE) return socket.close(1009, 'big');
     const info = socket.deserializeAttachment();
@@ -84,6 +102,8 @@ export class LinkRelay extends DurableObject {
       const pc = this.pc();
       if (pc) {
         try { pc.send(raw); } catch { /* pc desconectada */ }
+      } else if (!info.pairing && raw.length <= MAX_HELLO && raw.includes('"hello"')) {
+        socket.serializeAttachment({ ...info, hello: raw });
       }
       return;
     }
@@ -139,6 +159,8 @@ export class LinkRelay extends DurableObject {
           try { s.close(4000, 'expired'); } catch { /* cerrado */ }
         }
       } else {
+        // La PC no llegó: el teléfono lo sabe y vuelve a intentarlo más tarde.
+        if (!this.pc()) for (const s of this.phones()) this.notify(s, false);
         await this.ctx.storage.setAlarm(Date.now() + IDLE_TTL);
       }
     }

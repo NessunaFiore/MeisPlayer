@@ -14,6 +14,8 @@ Mantener ambos servicios en un solo Worker con **2 clases Durable Object separad
 | `ROOMS` | `Room` (`src/room.js`, `src/party.js`) | `v1` | `POST /rooms`, `WS /rooms/:code` | Party Online: cola compartida, reproducción sincronizada y semillas (`seeds`, máx. 3 `videoId` por miembro) para recomendaciones conjuntas. |
 | `LINKS` | `LinkRelay` (`src/link.js`) | `v2` | `WS /link/pair-:sha256_32hex`, `WS /link/pc-:pcId` | Puente ciego cifrado E2E (WebSocket Hibernation, hasta 5 teléfonos simultáneos por PC, máx. 512 KB/frame) para emparejar y controlar dispositivos en redes distintas cuando falla LAN. |
 
+- Si el teléfono entra antes que la PC, el puente guarda su saludo (`hello`, cifrado) y se lo entrega cuando ella entra; si no llega en 6 s, avisa `online: false` y el teléfono reintenta más tarde.
+
 ## Seguridad, privacidad y consumo
 - **Cifrado real de extremo a extremo (ECDH P-256 + LinkCrypto):** el canal de emparejamiento usa un identificador opaco (`PBKDF2-SHA256(code, "meis-pair-channel", 100.000 vueltas)` truncado a 32 hex; el código nunca aparece en la URL) y negocia una clave efímera **ECDH P-256** entre PC y teléfono mezclada con el código. El Worker jamás puede derivar la clave permanente ni leer mensajes.
 - **Payloads grandes de Wrapped:** límite de frame en **512 KB** para soportar resúmenes anuales de hasta 400 canciones sin cortes.
