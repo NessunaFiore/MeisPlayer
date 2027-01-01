@@ -10,6 +10,7 @@ import type { Entry } from '../../types/generated/Entry';
 import type { Track } from '../../types/generated/Track';
 import { collectionMenu, playCollection } from '../library/playlistMenu';
 import { trackActions } from '../player/trackActions';
+import { look } from './kind';
 
 /** Una canción suena con el resto de su sección; una colección se abre. */
 export function EntryCard({ entry, siblings, photo }: { entry: Entry; siblings: Track[]; photo?: string }) {
@@ -39,10 +40,12 @@ export function EntryCard({ entry, siblings, photo }: { entry: Entry; siblings: 
   }
 
   const { collection } = entry;
+  const { shape, subtitle } = look(collection);
   return (
     <Card
       title={collection.title}
-      subtitle={collection.subtitle}
+      subtitle={subtitle}
+      shape={shape}
       tone={toneOf(collection.id)}
       round={collection.kind === 'artist' || collection.kind === 'search'}
       src={collection.coverUrl ?? photo}

@@ -1,6 +1,10 @@
-.card { display: grid; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-lg); text-align: left; min-width: 0; }
+.card { display: grid; align-content: start; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-lg); text-align: left; min-width: 0; }
 .card:hover { background: var(--color-surface-raised); }
-.art { position: relative; margin-bottom: var(--space-2); }
+.art { position: relative; isolation: isolate; margin-bottom: var(--space-2); }
+.art[data-shape]::before, .art[data-shape]::after { content: ''; position: absolute; z-index: -1; }
+.art[data-shape='disc']::before { inset: 6% calc(-1 * var(--space-4)) 6% auto; aspect-ratio: 1; border: 1px solid var(--color-text-muted); border-radius: var(--radius-full); background: repeating-radial-gradient(circle, var(--disc, var(--color-selected)) 0 2px, color-mix(in srgb, var(--disc, var(--color-selected)) 55%, var(--color-text-muted)) 3px 4px); }
+.art[data-shape='stack']::before { inset: calc(-1 * var(--space-2)) var(--space-4) 50%; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-accent) 30%, var(--color-surface-raised)); }
+.art[data-shape='stack']::after { inset: calc(-1 * var(--space-1)) var(--space-2) 50%; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-accent) 60%, var(--color-surface-raised)); }
 .play {
   position: absolute; right: var(--space-2); bottom: var(--space-2); display: grid; place-items: center;
   width: var(--size-control-lg); height: var(--size-control-lg); border-radius: var(--radius-full);

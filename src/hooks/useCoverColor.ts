@@ -4,6 +4,11 @@ import { dominantColor } from './dominant';
 const SIDE = 32;
 const known = new Map<string, string | null>();
 
+/** La misma portada en pequeño: para saber su color basta con eso. */
+export function thumbnail(cover: string): string {
+  return /googleusercontent\.com|ggpht\.com/.test(cover) ? cover.replace(/=w\d+-h\d+/, '=w60-h60') : cover;
+}
+
 function read(cover: string, done: (color: string | null) => void): () => void {
   const image = new Image();
   image.crossOrigin = 'anonymous';
