@@ -12,13 +12,14 @@ use crate::error::{AppError, AppResult};
 
 type Job = Box<dyn FnOnce(&mut Connection) + Send>;
 
-const MIGRATIONS: [&str; 6] = [
+const MIGRATIONS: [&str; 7] = [
     include_str!("migrations/0001_init.sql"),
     include_str!("migrations/0002_playback.sql"),
     include_str!("migrations/0003_history_playlists.sql"),
     include_str!("migrations/0004_library.sql"),
     include_str!("migrations/0005_downloads.sql"),
     include_str!("migrations/0006_artist_photos.sql"),
+    include_str!("migrations/0007_link_sync.sql"),
 ];
 
 #[derive(Clone)]

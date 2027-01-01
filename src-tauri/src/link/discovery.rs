@@ -4,7 +4,7 @@ use tokio::net::UdpSocket;
 
 use crate::error::AppResult;
 
-pub const PORT: u16 = 47_814;
+pub const PORT: u16 = 47_814 + crate::channel::PORT_SHIFT;
 const QUESTION: &[u8] = b"MEISPLAYER?";
 
 /// Contesta mientras viva la tarea. La respuesta no lleva nada privado.

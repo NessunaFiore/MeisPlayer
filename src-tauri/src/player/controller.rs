@@ -42,6 +42,7 @@ pub struct Controller {
     seeks: u32,
     /// La última terminó y no había más.
     pub(super) finished: bool,
+    pub(super) consecutive_errors: u8,
     version: u32,
 }
 
@@ -62,6 +63,7 @@ impl Controller {
             suggested: Suggested::default(),
             seeks: 0,
             finished: false,
+            consecutive_errors: 0,
             version: 0,
         }
     }
@@ -128,6 +130,7 @@ impl Controller {
         if self.playlist.queue().current().is_none() {
             return vec![];
         }
+        self.consecutive_errors = 0;
         if !self.loaded || self.status == PlayerStatus::Error {
             return self.load(self.position_ms, true);
         }
@@ -154,6 +157,7 @@ impl Controller {
         self.generation += 1;
         self.loaded = false;
         self.finished = false;
+        self.consecutive_errors = 0;
         self.position_ms = 0;
         self.error = None;
         self.status = if self.playlist.queue().current().is_some() {
@@ -178,6 +182,7 @@ impl Controller {
     }
 
     pub fn next(&mut self) -> Vec<Effect> {
+        self.consecutive_errors = 0;
         let movement = self.advance(false);
         self.touch();
         self.follow(movement)
@@ -241,6 +246,7 @@ impl Controller {
     }
 
     pub fn replace(&mut self, tracks: Vec<Track>, start: usize, autoplay: bool) -> Vec<Effect> {
+        self.consecutive_errors = 0;
         self.playlist.replace(tracks, start);
         self.suggested = Suggested::default();
         let mut effects = self.queue_changed();
@@ -283,13 +289,11 @@ impl Controller {
     }
 }
 
-#[path = "controller_reports.rs"]
-mod reports;
-
 #[path = "controller_party.rs"]
 mod party;
+#[path = "controller_reports.rs"]
+mod reports;
 pub use party::{Seen, Wanted};
-
 #[cfg(test)]
 #[path = "controller_tests.rs"]
 mod tests;

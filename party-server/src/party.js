@@ -15,6 +15,14 @@ const millis = (value) => (Number.isFinite(value) ? Math.min(Math.max(0, Math.ro
 
 export const person = ({ name, photo: url }) => ({ name: text(name, 24), photo: photo(url) });
 
+/** Hasta 3 semillas de YouTube por persona para recomendaciones conjuntas en la party. */
+export const seeds = (raw) =>
+  (Array.isArray(raw) ? raw : [])
+    .map((id) => match(VIDEO, id))
+    .filter(Boolean)
+    .filter((id, i, arr) => arr.indexOf(id) === i)
+    .slice(0, 3);
+
 /** Solo lo necesario para que cada app encuentre la canción. */
 export function song(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -70,7 +78,8 @@ export function apply(state, message, who, now) {
     }
     case 'addMany': {
       if (!Array.isArray(message.tracks)) return 'invalid';
-      const answers = message.tracks.slice(0, 50).map((track) => apply(state, { t: 'add', track }, who, now));
+      const end = message.end === true;
+      const answers = message.tracks.slice(0, 50).map((track) => apply(state, { t: 'add', track, end }, who, now));
       // Las repetidas se saltan; solo es un error si no entró ninguna.
       return answers.includes(null) ? null : (answers.at(-1) ?? 'invalid');
     }

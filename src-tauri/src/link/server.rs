@@ -17,7 +17,7 @@ use super::hub::Hub;
 use super::protocol::PairRequest;
 use crate::error::{AppError, AppResult};
 
-const PORT: u16 = 47_813;
+const PORT: u16 = 47_813 + crate::channel::PORT_SHIFT;
 
 /// Si otro programa ocupa el puerto, prueba los siguientes que no usa el descubrimiento.
 pub async fn bind() -> AppResult<TcpListener> {

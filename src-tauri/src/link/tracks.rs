@@ -66,6 +66,15 @@ pub struct Finder {
 impl Finder {
     /// Primero la biblioteca y después YouTube Music. Las que no aparecen se omiten.
     pub async fn resolve(&self, tracks: Vec<LinkTrack>) -> AppResult<Vec<Track>> {
+        let found = self.resolve_each(tracks).await?;
+        Ok(found.into_iter().filter_map(|t| t.ok().flatten()).collect())
+    }
+
+    /// Una respuesta por canción. `None`: no existe; un error: no se pudo buscar.
+    pub async fn resolve_each(
+        &self,
+        tracks: Vec<LinkTrack>,
+    ) -> AppResult<Vec<AppResult<Option<Track>>>> {
         let covers = self.covers.clone();
         let mut library = HashMap::new();
         if tracks.iter().any(|t| t.video_id.is_none()) {
@@ -75,25 +84,24 @@ impl Finder {
             }
         }
         let library = &library;
-        let found: Vec<Option<Track>> = futures_util::stream::iter(tracks)
+        Ok(futures_util::stream::iter(tracks)
             .map(|wanted| async move {
                 if let Some(track) = direct(&wanted) {
-                    return Some(track);
+                    return Ok(Some(track));
                 }
                 match library.get(&signature(&wanted.title, wanted.artists.first())) {
-                    Some(track) => Some(track.clone()),
+                    Some(track) => Ok(Some(track.clone())),
                     None => self.search(&wanted).await,
                 }
             })
             .buffered(4)
             .collect()
-            .await;
-        Ok(found.into_iter().flatten().collect())
+            .await)
     }
 
-    async fn search(&self, wanted: &LinkTrack) -> Option<Track> {
+    async fn search(&self, wanted: &LinkTrack) -> AppResult<Option<Track>> {
         let query = format!("{} {}", wanted.artists.join(" "), wanted.title);
-        let found = self.client.search_songs(query.trim()).await.ok()?;
+        let found = self.client.search_songs(query.trim()).await?;
         let candidates = found
             .iter()
             .map(|t| Candidate {
@@ -103,7 +111,8 @@ impl Finder {
             })
             .collect();
         let best = rank(&wanted.title, wanted.duration_ms, candidates);
-        let best = best.first()?;
-        found.into_iter().find(|t| &t.id == best)
+        Ok(best
+            .first()
+            .and_then(|best| found.into_iter().find(|t| &t.id == best)))
     }
 }

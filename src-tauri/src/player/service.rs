@@ -235,6 +235,14 @@ impl PlayerService {
         }
     }
 
+    /// Canciones parecidas a `track` usando el mismo motor de recomendaciones local.
+    pub async fn similar_to(
+        &self,
+        track: &crate::model::Track,
+    ) -> crate::error::AppResult<Vec<crate::model::Track>> {
+        self.similar.to(track).await
+    }
+
     /// Motivo por el que el motor de audio no pudo reproducir la pista actual.
     pub fn fail(self: &Arc<Self>, generation: u32) {
         self.apply(|controller| {
@@ -244,7 +252,7 @@ impl PlayerService {
                 .current()
                 .and_then(|item| self.media.error_for(&item.track))
                 .unwrap_or("source_unavailable");
-            controller.failed(generation, code)
+            controller.failed(generation, code, self.in_room.load(Ordering::Relaxed))
         });
     }
 }

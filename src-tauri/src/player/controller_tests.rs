@@ -90,3 +90,68 @@ fn removing_the_current_track_loads_the_next() {
     });
     assert!(effects.iter().any(|e| matches!(e, Effect::Load { .. })));
 }
+
+#[test]
+fn skips_failed_track_up_to_three_times_and_stops() {
+    let mut c = controller(5);
+    for expected in ["1", "2", "3"] {
+        let effects = c.failed(c.generation, "not_found", false);
+        assert!(effects
+            .iter()
+            .any(|e| matches!(e, Effect::Load { autoplay: true, .. })));
+        assert_eq!(
+            c.state().item.map(|i| i.track.title),
+            Some(expected.to_owned())
+        );
+    }
+    // Cuarto fallo seguido: se detiene en error para no recorrer toda la cola sin conexión.
+    c.failed(c.generation, "not_found", false);
+    assert_eq!(c.state().status, PlayerStatus::Error);
+    assert_eq!(c.state().item.map(|i| i.track.title), Some("3".to_owned()));
+}
+
+#[test]
+fn does_not_skip_when_paused_repeat_one_or_in_room() {
+    let mut paused = controller(3);
+    paused.pause();
+    paused.failed(paused.generation, "not_found", false);
+    assert_eq!(paused.state().status, PlayerStatus::Error);
+    assert_eq!(
+        paused.state().item.map(|i| i.track.title),
+        Some("0".to_owned())
+    );
+
+    let mut repeat_one = controller(3);
+    repeat_one.edit(|q| q.set_repeat(crate::model::RepeatMode::One));
+    repeat_one.failed(repeat_one.generation, "not_found", false);
+    assert_eq!(repeat_one.state().status, PlayerStatus::Error);
+    assert_eq!(
+        repeat_one.state().item.map(|i| i.track.title),
+        Some("0".to_owned())
+    );
+
+    let mut party = controller(3);
+    party.failed(party.generation, "not_found", true);
+    assert_eq!(party.state().status, PlayerStatus::Error);
+    assert_eq!(
+        party.state().item.map(|i| i.track.title),
+        Some("0".to_owned())
+    );
+}
+
+#[test]
+fn resets_error_skip_counter_after_playing() {
+    let mut c = controller(6);
+    c.failed(c.generation, "not_found", false);
+    c.failed(c.generation, "not_found", false);
+    assert_eq!(c.state().item.map(|i| i.track.title), Some("2".to_owned()));
+    c.report(c.generation, PlayerStatus::Playing, 1000, None);
+    // Tras reproducir bien, vuelve a tener 3 saltos disponibles.
+    for expected in ["3", "4", "5"] {
+        c.failed(c.generation, "not_found", false);
+        assert_eq!(
+            c.state().item.map(|i| i.track.title),
+            Some(expected.to_owned())
+        );
+    }
+}

@@ -30,17 +30,19 @@ pub struct Join {
     me: String,
     name: String,
     photo: Option<String>,
+    seeds: Vec<String>,
     host_key: Option<String>,
 }
 
 impl Join {
-    pub fn new(me: String, who: Me, host_key: Option<String>) -> Self {
+    pub fn new(me: String, who: Me, seeds: Vec<String>, host_key: Option<String>) -> Self {
         let (name, photo) = (who.name, who.photo);
         Self {
             t: "join",
             me,
             name,
             photo,
+            seeds,
             host_key,
         }
     }
@@ -77,6 +79,8 @@ pub(super) struct Session {
     pub(super) waiting: Option<Instant>,
     /// Canciones con las que empieza la sala; hasta que estén, no se toca lo que suena.
     pub(super) starting: usize,
+    /// Último elemento de la sala para el que ya se pidieron recomendaciones conjuntas.
+    pub(super) extended_for: Option<String>,
     pub(super) outbox: Vec<Request>,
 }
 
@@ -95,6 +99,7 @@ pub async fn run(
         found: HashMap::new(),
         waiting: None,
         starting: 0,
+        extended_for: None,
         outbox: vec![],
     };
     if ticket.join.host_key.is_some() {

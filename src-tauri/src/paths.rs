@@ -11,7 +11,7 @@ impl DataDir {
         let root = match std::env::var_os("MEIS_DATA_DIR") {
             Some(custom) => PathBuf::from(custom),
             None => std::env::var_os("APPDATA")
-                .map(|base| PathBuf::from(base).join("MeisPlayer"))
+                .map(|base| PathBuf::from(base).join(crate::channel::NAME))
                 .ok_or(AppError::InvalidInput("APPDATA no está definido"))?,
         };
         std::fs::create_dir_all(&root)?;

@@ -11,9 +11,11 @@ mod orders;
 mod pairing;
 mod protocol;
 mod qr;
+mod relay;
 mod server;
 mod status;
 mod store;
+mod sync;
 mod tracks;
 
 pub use discovery::local_address;
@@ -23,4 +25,5 @@ pub use protocol::Action;
 pub use protocol::LinkTrack;
 pub use qr::web as web_qr;
 pub use status::LinkStatus;
+pub use sync::{forget, ListSync};
 pub use tracks::{outgoing, Finder};

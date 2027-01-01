@@ -175,7 +175,14 @@ pub fn start(app: AppHandle, settings: Settings) -> Sender<Message> {
     let text = |key: &str| config[key].as_str().unwrap_or_default().to_owned();
     let mut worker = Worker {
         app,
-        client_id: text("client_id"),
+        client_id: {
+            let id = text("app_public_client_id");
+            if id.is_empty() {
+                text("client_id")
+            } else {
+                id
+            }
+        },
         fallback: text("large_image_fallback"),
         settings,
         state: None,

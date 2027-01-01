@@ -85,7 +85,7 @@ impl Integrations {
             let total = done + batch::waiting(&batch).count();
             tray::tooltip(app, &format!("{} {done}/{total}", t.downloading));
         } else if finished {
-            tray::tooltip(app, "MeisPlayer");
+            tray::tooltip(app, crate::channel::NAME);
             if announce {
                 let failed = |j: &&Job| j.status == JobStatus::Failed && !old.contains(&j.id);
                 let good = done - batch.jobs.iter().filter(failed).count();

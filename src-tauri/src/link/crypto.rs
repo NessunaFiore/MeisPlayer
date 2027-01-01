@@ -5,7 +5,9 @@ use std::num::NonZeroU32;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM, NONCE_LEN};
+use ring::agreement::{self, EphemeralPrivateKey, UnparsedPublicKey, ECDH_P256};
 use ring::pbkdf2;
+use ring::rand::SystemRandom;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
@@ -27,6 +29,57 @@ pub fn encode(bytes: &[u8]) -> String {
 
 pub fn decode(text: &str) -> AppResult<Vec<u8>> {
     STANDARD.decode(text.trim()).map_err(|_| BAD)
+}
+
+/// Canal de emparejamiento (32 hex). Se deriva despacio, como la clave, para que
+/// quien vea el canal no pueda probar todos los códigos mientras el suyo sigue vivo.
+pub fn pair_channel_id(code: &str) -> String {
+    use std::fmt::Write;
+    let key = from_code(code, b"meis-pair-channel");
+    key[..16].iter().fold(String::new(), |mut out, b| {
+        let _ = write!(out, "{b:02x}");
+        out
+    })
+}
+
+/// Par efímero ECDH P-256 para que el servidor jamás pueda derivar la clave de emparejamiento.
+pub struct EcdhPair {
+    private: EphemeralPrivateKey,
+    public: Vec<u8>,
+}
+
+impl EcdhPair {
+    pub fn generate() -> AppResult<Self> {
+        let rng = SystemRandom::new();
+        let private = EphemeralPrivateKey::generate(&ECDH_P256, &rng).map_err(|_| BAD)?;
+        let public = private
+            .compute_public_key()
+            .map_err(|_| BAD)?
+            .as_ref()
+            .to_vec();
+        Ok(Self { private, public })
+    }
+
+    pub fn public_b64(&self) -> String {
+        encode(&self.public)
+    }
+
+    pub fn agree(self, peer_pub_b64: &str) -> AppResult<Key> {
+        let peer_bytes = decode(peer_pub_b64)?;
+        if peer_bytes.len() != 65 || peer_bytes[0] != 0x04 {
+            return Err(BAD);
+        }
+        let peer = UnparsedPublicKey::new(&ECDH_P256, &peer_bytes);
+        agreement::agree_ephemeral(self.private, &peer, |shared| {
+            let mut key = [0u8; 32];
+            if shared.len() != 32 {
+                return Err(BAD);
+            }
+            key.copy_from_slice(shared);
+            Ok(key)
+        })
+        .map_err(|_| BAD)?
+    }
 }
 
 /// Clave a partir del código que se escribe a mano.
@@ -94,5 +147,16 @@ mod tests {
         assert_eq!(encode(&key), "lPDrnj+nfHDFxuaVF2xKxSr7W7FSj6LCC4CbDapWtOU=");
         let sealed = "YWJjZGVmZ2hpamtse1R3I5hqq+Tt17urjUFkEgGY33WT";
         assert_eq!(open::<String>(&key, "pc", sealed).expect("open"), "mei");
+    }
+
+    #[test]
+    fn ecdh_and_opaque_channel_id() {
+        let ch = pair_channel_id("ABCD2345");
+        // El mismo valor está en las pruebas de Android.
+        assert_eq!(ch, "04c16bf305dd9866f64648eee7fd62dc");
+        let a = EcdhPair::generate().expect("a");
+        let b = EcdhPair::generate().expect("b");
+        let (a_pub, b_pub) = (a.public_b64(), b.public_b64());
+        assert_eq!(a.agree(&b_pub).expect("ab"), b.agree(&a_pub).expect("ba"));
     }
 }

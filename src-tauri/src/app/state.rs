@@ -104,7 +104,7 @@ impl AppState {
             settings.cache_limit_mb,
         )?);
         let http_for_photos = http.clone();
-        let media = Media::start(cache.clone(), resolver.clone(), http, saved).await?;
+        let media = Media::start(cache.clone(), resolver.clone(), http, saved.clone()).await?;
 
         let mut controller = Controller::new(PlayQueue::new(fastrand::Rng::new()));
         if let Some(saved) = db.call(crate::player::load).await? {
@@ -131,7 +131,8 @@ impl AppState {
             client: innertube.clone(),
         };
         let online = crate::online::Online::new(finder(), player.clone(), sink.clone())?;
-        let link = Hub::open(data.links(), finder(), player.clone(), sink.clone())?;
+        let lists = crate::link::ListSync::new(finder(), saved, sink.clone());
+        let link = Hub::open(data.links(), finder(), lists, player.clone(), sink.clone())?;
         if let Err(error) = link.set_enabled(settings.link_enabled).await {
             tracing::warn!(%error, "no se pudo abrir la vinculación");
         }

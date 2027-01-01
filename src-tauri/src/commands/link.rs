@@ -4,7 +4,7 @@ use tauri::State;
 
 use crate::app::AppState;
 use crate::error::AppResult;
-use crate::link::{Action, LinkStatus};
+use crate::link::{forget, Action, LinkStatus};
 
 #[tauri::command]
 pub async fn link_status(state: State<'_, AppState>) -> AppResult<LinkStatus> {
@@ -22,7 +22,8 @@ pub async fn link_pair(state: State<'_, AppState>, on: bool) -> AppResult<()> {
 
 #[tauri::command]
 pub async fn link_forget(state: State<'_, AppState>, device: String) -> AppResult<()> {
-    state.link.forget(&device)
+    state.link.forget(&device)?;
+    state.db.call(move |c| forget(c, &device)).await
 }
 
 #[tauri::command]

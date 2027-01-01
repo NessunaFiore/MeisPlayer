@@ -1,6 +1,7 @@
 mod app;
 mod artists;
 mod cache;
+mod channel;
 mod commands;
 mod db;
 mod downloader;

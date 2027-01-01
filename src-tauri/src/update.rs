@@ -72,6 +72,10 @@ fn pick(release: Release, current: &str) -> Option<Installer> {
 }
 
 pub async fn newer(http: &reqwest::Client) -> AppResult<Option<Installer>> {
+    // Lo publicado es la versión normal: la beta no debe instalarla encima.
+    if crate::channel::BETA {
+        return Ok(None);
+    }
     let response = http
         .get(LATEST)
         .header("User-Agent", "MeisPlayer")

@@ -24,8 +24,9 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         config.maximizable = false;
         config.background_color = None;
         let window = WebviewWindowBuilder::from_config(app, &config)?.build()?;
-        // Recuerda dónde estaba, pero siempre se abre pequeña.
+        // Recuerda dónde estaba, pero siempre se abre pequeña y dentro de pantalla.
         window.set_size(LogicalSize::new(SIZE.0, SIZE.1))?;
+        super::window::ensure_visible(&window);
     }
     if let Some(main) = app.get_webview_window("main") {
         main.hide()?;

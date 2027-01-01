@@ -2,7 +2,6 @@
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
 
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -10,28 +9,28 @@ use tokio::task::JoinHandle;
 use super::connection::Connection;
 use super::crypto;
 use super::discovery;
-use super::orders::{playback, upcoming};
 use super::pairing::Pairing;
 use super::protocol::{Challenge, Message, PairRequest, Paired, Up};
 use super::qr;
+use super::relay;
 use super::server;
 use super::status::{LinkDevice, LinkStatus};
 use super::store::{Device, Store};
+use super::sync::ListSync;
 use super::tracks::Finder;
 use crate::error::{AppError, AppResult};
 use crate::events::EventSink;
 use crate::player::PlayerService;
 
-const WATCH: Duration = Duration::from_millis(300);
-
 pub(super) struct Inner {
     store: Store,
     pairing: Option<Pairing>,
+    pair_task: Option<JoinHandle<()>>,
     pub(super) links: Vec<Connection>,
     tasks: Vec<JoinHandle<()>>,
     address: Option<String>,
     /// Dirección de la party abierta aquí.
-    party: Option<String>,
+    pub(super) party: Option<String>,
 }
 
 pub struct Hub {
@@ -39,6 +38,7 @@ pub struct Hub {
     /// Evita que dos cambios de ajuste seguidos abran dos veces.
     switching: tokio::sync::Mutex<()>,
     pub(super) finder: Finder,
+    pub(super) sync: ListSync,
     pub(super) player: Arc<PlayerService>,
     pub(super) sink: Arc<dyn EventSink>,
     name: String,
@@ -48,6 +48,7 @@ impl Hub {
     pub fn open(
         file: PathBuf,
         finder: Finder,
+        sync: ListSync,
         player: Arc<PlayerService>,
         sink: Arc<dyn EventSink>,
     ) -> AppResult<Arc<Self>> {
@@ -55,6 +56,7 @@ impl Hub {
             inner: Mutex::new(Inner {
                 store: Store::open(file)?,
                 pairing: None,
+                pair_task: None,
                 links: Vec::new(),
                 tasks: Vec::new(),
                 address: None,
@@ -62,6 +64,7 @@ impl Hub {
             }),
             switching: tokio::sync::Mutex::new(()),
             finder,
+            sync,
             player,
             sink,
             name: std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".to_owned()),
@@ -87,9 +90,12 @@ impl Hub {
             let hub = self.clone();
             let mut inner = self.lock();
             inner.address = address.map(|ip| format!("{ip}:{port}"));
+            let relay_hub = self.clone();
             inner.tasks = vec![
                 tokio::spawn(server::serve(listener, self.clone())),
                 tokio::spawn(async move { hub.watch().await }),
+                tokio::spawn(relay::run(relay_hub)),
+                tokio::spawn(self.clone().keep_lists_equal()),
                 tokio::spawn(async move {
                     if let Err(error) = discovery::answer(info).await {
                         tracing::warn!(%error, "sin búsqueda automática en la red");
@@ -99,6 +105,9 @@ impl Hub {
         } else {
             let mut inner = self.lock();
             inner.tasks.drain(..).for_each(|task| task.abort());
+            if let Some(task) = inner.pair_task.take() {
+                task.abort();
+            }
             inner.links.clear();
             inner.pairing = None;
             inner.address = None;
@@ -114,6 +123,14 @@ impl Hub {
     /// Se cuenta a los teléfonos vinculados.
     pub fn set_party(&self, url: Option<String>) {
         self.lock().party = url;
+    }
+
+    pub(super) fn pc_id(&self) -> String {
+        self.lock().store.id().to_owned()
+    }
+
+    pub(super) fn has_devices(&self) -> bool {
+        !self.lock().store.devices().is_empty()
     }
 
     pub fn info(&self) -> serde_json::Value {
@@ -154,21 +171,35 @@ impl Hub {
         }
     }
 
-    fn notify(&self) {
+    pub(super) fn notify(&self) {
         match serde_json::to_value(self.status()) {
             Ok(value) => self.sink.emit("link://changed", value),
             Err(error) => tracing::error!(%error, "vinculación no serializable"),
         }
     }
 
-    pub fn start_pairing(&self) -> AppResult<()> {
-        self.lock().pairing = Some(Pairing::new()?);
+    pub fn start_pairing(self: &Arc<Self>) -> AppResult<()> {
+        let pairing = Pairing::new()?;
+        let code = pairing.code.clone();
+        {
+            let mut inner = self.lock();
+            if let Some(task) = inner.pair_task.take() {
+                task.abort();
+            }
+            inner.pairing = Some(pairing);
+            inner.pair_task = Some(tokio::spawn(relay::pair_channel(self.clone(), code)));
+        }
         self.notify();
         Ok(())
     }
 
     pub fn stop_pairing(&self) {
-        self.lock().pairing = None;
+        let mut inner = self.lock();
+        if let Some(task) = inner.pair_task.take() {
+            task.abort();
+        }
+        inner.pairing = None;
+        drop(inner);
         self.notify();
     }
 
@@ -184,10 +215,18 @@ impl Hub {
 
     /// Entrega al teléfono su clave definitiva, cifrada con la del código.
     pub fn pair(&self, request: &PairRequest) -> AppResult<String> {
+        self.pair_with_extra(request, &[])
+    }
+
+    /// Emparejamiento online con secreto efímero ECDH (el servidor nunca deriva la clave).
+    pub(super) fn pair_with_extra(&self, req: &PairRequest, extra: &[u8]) -> AppResult<String> {
         let answer = {
             let mut inner = self.lock();
-            let pairing = inner.pairing.as_mut().ok_or(AppError::AuthRequired)?;
-            let (temporary, name) = pairing.check(request)?;
+            let (temporary, name) = inner
+                .pairing
+                .as_mut()
+                .ok_or(AppError::AuthRequired)?
+                .check_with_extra(req, extra)?;
             let key: crypto::Key = crypto::random()?;
             let paired = Paired {
                 id: inner.store.id().to_owned(),
@@ -196,7 +235,7 @@ impl Hub {
             };
             let answer = crypto::seal(&temporary, "pc", &paired)?;
             inner.store.add(Device {
-                id: request.device.clone(),
+                id: req.device.clone(),
                 name,
                 key,
             })?;
@@ -253,30 +292,5 @@ impl Hub {
         self.obey(device, message);
         self.notify();
         Ok(())
-    }
-
-    /// Mientras haya alguien conectado, le cuenta lo que cambia aquí.
-    async fn watch(&self) {
-        loop {
-            tokio::time::sleep(WATCH).await;
-            let lost = {
-                let mut inner = self.lock();
-                let before = inner.links.len();
-                if before == 0 {
-                    continue;
-                }
-                let (mut now, version) = self.player.read(|c| (playback(c), c.version()));
-                now.party.clone_from(&inner.party);
-                let player = &self.player;
-                inner.links.retain_mut(|link| {
-                    link.open()
-                        && (!link.active() || link.tell(&now, version, || player.read(upcoming)))
-                });
-                before != inner.links.len()
-            };
-            if lost {
-                self.notify();
-            }
-        }
     }
 }

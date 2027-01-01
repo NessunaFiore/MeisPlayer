@@ -1,13 +1,13 @@
 //! Copia la sala en el reproductor y nota lo que se toca aquí.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use super::mirror::{Change, Mirror};
-use super::protocol::{add_all, Mode, Request, RoomState};
+use super::protocol::{add_all, add_all_at, Mode, Request, RoomState};
 use super::session::Session;
 use crate::link::outgoing;
-use crate::model::Track;
+use crate::model::{Track, TrackRef};
 use crate::player::Wanted;
 
 /// Lo más que se espera la respuesta a un cambio de aquí.
@@ -112,6 +112,106 @@ impl Session {
             effects
         });
         self.mirror = mirror;
+        self.maybe_extend(&state).await;
+    }
+
+    /// Cuando la sala llega a la última canción, el anfitrión mezcla recomendaciones de todos.
+    async fn maybe_extend(&mut self, state: &RoomState) {
+        if !self.online.status().host || !state.playing {
+            return;
+        }
+        let Some(last) = state.queue.last() else {
+            return;
+        };
+        if state.current.as_deref() != Some(last.id.as_str())
+            || self.extended_for.as_deref() == Some(last.id.as_str())
+        {
+            return;
+        }
+        self.extended_for = Some(last.id.clone());
+
+        // Intercala semillas de todos los participantes + la última canción de la sala.
+        let mut seeds: Vec<String> = Vec::new();
+        for round in 0..3 {
+            for member in &state.members {
+                if let Some(id) = member.seeds.get(round) {
+                    if !seeds.contains(id) {
+                        seeds.push(id.clone());
+                    }
+                }
+            }
+        }
+        if let Some(id) = last.track.video_id.as_ref() {
+            if !seeds.contains(id) {
+                seeds.push(id.clone());
+            }
+        }
+        seeds.truncate(3);
+        if seeds.is_empty() {
+            return;
+        }
+
+        let mut pools: Vec<Vec<Track>> = Vec::new();
+        for vid in seeds {
+            let probe = Track {
+                id: format!("ytmusic:{vid}"),
+                source: TrackRef::Stream { video_id: vid },
+                title: String::new(),
+                artists: vec![],
+                album: None,
+                duration_ms: None,
+                cover_url: None,
+                cover_key: None,
+            };
+            let res = tokio::time::timeout(
+                Duration::from_secs(6),
+                self.online.player.similar_to(&probe),
+            )
+            .await;
+            if let Ok(Ok(list)) = res {
+                if !list.is_empty() {
+                    pools.push(list);
+                }
+            }
+        }
+        if pools.is_empty() {
+            return;
+        }
+
+        let mut seen_ids: HashSet<String> = state
+            .queue
+            .iter()
+            .filter_map(|i| i.track.video_id.clone())
+            .collect();
+        let mut seen_titles: HashSet<String> = state
+            .queue
+            .iter()
+            .map(|i| i.track.title.trim().to_lowercase())
+            .collect();
+        let mut chosen = Vec::new();
+        let max_len = pools.iter().map(Vec::len).max().unwrap_or(0);
+        'outer: for idx in 0..max_len {
+            for pool in &pools {
+                let Some(track) = pool.get(idx) else {
+                    continue;
+                };
+                let vid = match &track.source {
+                    TrackRef::Stream { video_id } => video_id.clone(),
+                    TrackRef::Local { .. } => continue,
+                };
+                let key = track.title.trim().to_lowercase();
+                if !seen_ids.insert(vid) || !seen_titles.insert(key) {
+                    continue;
+                }
+                chosen.push(outgoing(track));
+                if chosen.len() >= 8 {
+                    break 'outer;
+                }
+            }
+        }
+        if !chosen.is_empty() {
+            self.outbox.extend(add_all_at(chosen, true));
+        }
     }
 
     /// Busca las canciones nuevas. Las que traen el id de YouTube no necesitan red.

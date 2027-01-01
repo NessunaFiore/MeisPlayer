@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { apply, empty, person } from './party.js';
+import { apply, empty, person, seeds } from './party.js';
 
 const MEMBERS = 20;
 const MESSAGE = 4096;
@@ -92,7 +92,7 @@ export class Room extends DurableObject {
     const host = typeof message.hostKey === 'string' && (await digest(message.hostKey)) === this.state.hostKey;
     // Reconexión: la conexión anterior de la misma app se cierra.
     for (const old of this.ctx.getWebSockets()) if (old !== socket && old.deserializeAttachment()?.id === id) { old.serializeAttachment(null); old.close(4002, 'replaced'); }
-    socket.serializeAttachment({ id, ...person(message), host });
+    socket.serializeAttachment({ id, ...person(message), seeds: seeds(message.seeds), host });
     if (host && this.state.player === null) this.state.player = id;
     await this.ctx.storage.put('state', this.state);
     await this.ctx.storage.setAlarm(this.state.ends);

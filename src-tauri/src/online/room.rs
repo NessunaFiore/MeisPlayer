@@ -100,8 +100,9 @@ impl Online {
     }
 
     async fn enter(self: &Arc<Self>, code: String, host: Option<String>, me: Me) -> AppResult<()> {
+        let seeds = self.local_seeds().await;
         let ticket = session::Ticket {
-            join: session::Join::new(random_code::<24>()?, me, host.clone()),
+            join: session::Join::new(random_code::<24>()?, me, seeds, host.clone()),
             code: code.clone(),
         };
         // La primera conexión se espera: así un código malo da error aquí mismo.
@@ -129,6 +130,46 @@ impl Online {
             open.task = Some(task);
         }
         Ok(())
+    }
+
+    /// Hasta 3 ids de YouTube recientes (cola actual o historial) para recomendaciones conjuntas.
+    async fn local_seeds(&self) -> Vec<String> {
+        let mut seeds = Vec::with_capacity(3);
+        let from_queue = self.player.read(|c| {
+            c.snapshot()
+                .items
+                .into_iter()
+                .filter_map(|i| match i.track.source {
+                    crate::model::TrackRef::Stream { video_id } => Some(video_id),
+                    crate::model::TrackRef::Local { .. } => None,
+                })
+                .collect::<Vec<_>>()
+        });
+        for id in from_queue {
+            if is_yt_id(&id) && !seeds.contains(&id) {
+                seeds.push(id);
+                if seeds.len() >= 3 {
+                    return seeds;
+                }
+            }
+        }
+        let recent = self
+            .finder
+            .db
+            .call(|c| crate::history::recent_tracks(c, 20))
+            .await
+            .unwrap_or_default();
+        for track in recent {
+            if let crate::model::TrackRef::Stream { video_id } = track.source {
+                if is_yt_id(&video_id) && !seeds.contains(&video_id) {
+                    seeds.push(video_id);
+                    if seeds.len() >= 3 {
+                        break;
+                    }
+                }
+            }
+        }
+        seeds
     }
 
     pub fn ask(&self, request: Request) -> AppResult<()> {
@@ -172,6 +213,13 @@ impl Online {
             Err(error) => tracing::error!(%error, "party online no serializable"),
         }
     }
+}
+
+fn is_yt_id(id: &str) -> bool {
+    id.len() == 11
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
 }
 
 /// Admite minúsculas, espacios y guiones, y el texto del QR.

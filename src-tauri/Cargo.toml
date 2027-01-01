@@ -1,12 +1,13 @@
 [package]
 name = "meisplayer"
-version = "6.3.4"
+version = "6.4.0"
 description = "MeisPlayer"
 edition = "2021"
 
 [lib]
 name = "meisplayer_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+# Los otros formatos solo sirven para móviles y alargan cada compilación.
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

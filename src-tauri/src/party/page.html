@@ -273,6 +273,7 @@ function confirmRemove(t, cancel) {
 }
 
 $('whoF').onsubmit = (e) => { e.preventDefault(); nick = $('nick').value.trim(); store.set('meis.name', nick); $('who').close(); refresh(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { rev = -1; refresh(); } });
 if (!nick) $('who').showModal();
 </script>
 </body>

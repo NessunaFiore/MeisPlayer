@@ -1,5 +1,15 @@
 # Cambios
 
+## 6.4.0
+- Vinculación híbrida (LAN + Online): si el teléfono y la PC están en redes distintas o bloqueados por el cortafuegos, el vínculo y el emparejamiento por código usan automáticamente un puente WebSocket cifrado de extremo a extremo en `party-server` (sin exponer datos al servidor).
+- Listas sincronizadas: con un teléfono vinculado, Favoritos y las listas guardadas se mantienen iguales en los dos, también al quitar canciones, renombrar o borrar una lista. Lo cambiado sin conexión se iguala al volver a conectarse. Solo viajan los datos de las canciones; los archivos de música no se tocan.
+- Sincronización de cola mejorada: el control remoto entre dispositivos añade quitar canciones de la cola (`Remove`), aleatorio (`Shuffle`) y repetir (`Repeat`); la party local se resincroniza al instante al volver a la pestaña.
+- Party online: recomendaciones conjuntas automáticas al llegar a la última canción, mezclando semillas anónimas de los participantes con la app para que la música no se corte.
+- Reproducción: salto automático a la siguiente canción si una pista falla (hasta 3 saltos seguidos; no salta en pausa, con repetir una ni en party online).
+- Ventanas: si la ventana principal o la flotante quedaron en un segundo monitor desconectado, se recuperan automáticamente en la pantalla activa.
+- Easter egg de Foxy: animación transparente sincronizada exactamente con el grito y cubierta por prueba unitaria.
+- Limpieza interna: renombrado del identificador público de Discord (`app_public_client_id`) y eliminada la carpeta obsoleta `recursos/NO TOCAR/`.
+
 ## 6.3.4
 - Spotify: botón «Abrir el panel de Spotify» habilitado; las playlists de Spotify se importan directamente desde Ajustes (una a una o en cola con «Importar todas», conservando su portada y bloqueando cargas paralelas) y en Biblioteca aparecen solo las listas ya listas para abrir y reproducir sin duplicarse en «Guardadas».
 - Biblioteca: las listas «De tu cuenta» se abren dentro de Biblioteca con carga progresiva por bloques para listas enormes (1.400+ pistas); las playlists, álbumes y artistas muestran encabezado visual con portada y confirmación antes de eliminar una lista.

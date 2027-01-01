@@ -49,7 +49,7 @@ async fn chosen(app: AppHandle, id: String) {
 pub fn create(app: &AppHandle, t: &Texts) -> tauri::Result<()> {
     let mut builder = TrayIconBuilder::with_id(ID)
         .menu(&menu(app, t)?)
-        .tooltip("MeisPlayer")
+        .tooltip(crate::channel::NAME)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| {
             // Fuera del hilo de la interfaz: el reproductor necesita tokio.

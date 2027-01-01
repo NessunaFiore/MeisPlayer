@@ -6,7 +6,7 @@ use super::hub::Hub;
 use super::protocol::{Action, LinkTrack, Message, Playback, WrappedSyncEntry};
 use super::tracks::outgoing;
 use crate::error::{AppError, AppResult};
-use crate::model::PlayerStatus;
+use crate::model::{PlayerStatus, RepeatMode};
 use crate::player::Controller;
 
 const UPCOMING: usize = 60;
@@ -40,7 +40,13 @@ impl Hub {
                 self.player.apply(Controller::play);
                 self.sink.emit("link://refused", serde_json::Value::Null);
             }
-            Message::Hello { .. }
+            message @ (Message::ListIndex { .. }
+            | Message::ListTracks { .. }
+            | Message::ListApplied { .. }) => self.sync.push(device, message),
+            Message::ListWant { .. }
+            | Message::ListPatch { .. }
+            | Message::ListDrop { .. }
+            | Message::Hello { .. }
             | Message::Ping
             | Message::State { .. }
             | Message::Upcoming { .. }
@@ -61,6 +67,27 @@ impl Hub {
             Action::Jump => {
                 let id = c.snapshot().upcoming_ids.get(whole as usize).cloned();
                 id.map(|id| c.jump(&id)).unwrap_or_default()
+            }
+            Action::Remove => {
+                let id = c.snapshot().upcoming_ids.get(whole as usize).cloned();
+                id.map(|id| {
+                    c.edit(|q| {
+                        q.remove(&id);
+                    })
+                })
+                .unwrap_or_default()
+            }
+            Action::Shuffle => {
+                let next = !c.playlist.shuffle();
+                c.edit(|q| q.set_shuffle(next))
+            }
+            Action::Repeat => {
+                let next = match c.playlist.repeat() {
+                    RepeatMode::Off => RepeatMode::All,
+                    RepeatMode::All => RepeatMode::One,
+                    RepeatMode::One => RepeatMode::Off,
+                };
+                c.edit(|q| q.set_repeat(next))
             }
         });
     }
@@ -159,6 +186,31 @@ impl Hub {
         }
         sent
     }
+
+    /// Mientras haya alguien conectado, le cuenta lo que cambia aquí.
+    pub(super) async fn watch(&self) {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            let lost = {
+                let mut inner = self.lock();
+                let before = inner.links.len();
+                if before == 0 {
+                    continue;
+                }
+                let (mut now, version) = self.player.read(|c| (playback(c), c.version()));
+                now.party.clone_from(&inner.party);
+                let player = &self.player;
+                inner.links.retain_mut(|link| {
+                    link.open()
+                        && (!link.active() || link.tell(&now, version, || player.read(upcoming)))
+                });
+                before != inner.links.len()
+            };
+            if lost {
+                self.notify();
+            }
+        }
+    }
 }
 
 pub(super) fn playback(controller: &Controller) -> Playback {
@@ -170,6 +222,8 @@ pub(super) fn playback(controller: &Controller) -> Playback {
         position_ms: state.position_ms,
         duration_ms: state.duration_ms,
         volume: if state.muted { 0.0 } else { state.volume },
+        shuffle: controller.playlist.shuffle(),
+        repeat: controller.playlist.repeat(),
         party: None,
     }
 }

@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::model::RepeatMode;
+
 /// Canción tal como viaja: sin rutas ni datos del equipo.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
@@ -27,6 +29,10 @@ pub struct Playback {
     pub position_ms: u32,
     pub duration_ms: Option<u32>,
     pub volume: f32,
+    #[serde(default)]
+    pub shuffle: bool,
+    #[serde(default)]
+    pub repeat: RepeatMode,
     /// Dirección de la party que tiene abierta.
     pub party: Option<String>,
 }
@@ -45,6 +51,12 @@ pub enum Action {
     Volume,
     /// Posición dentro de las siguientes; 0 es la próxima.
     Jump,
+    /// Quita la canción en esa posición dentro de las siguientes.
+    Remove,
+    /// Alterna aleatorio.
+    Shuffle,
+    /// Cambia el modo de repetición.
+    Repeat,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -53,6 +65,18 @@ pub struct WrappedSyncEntry {
     pub track: LinkTrack,
     pub plays: u32,
     pub duration_ms: u64,
+}
+
+/// Una lista del teléfono, sin sus canciones. La huella cambia con cualquier cambio.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListInfo {
+    pub id: i64,
+    pub name: String,
+    pub favorites: bool,
+    #[serde(default)]
+    pub source: Option<String>,
+    pub digest: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -91,6 +115,47 @@ pub enum Message {
         #[serde(default)]
         quarter: u8,
         entries: Vec<WrappedSyncEntry>,
+    },
+    /// Las listas que tiene el teléfono. `first`: acaba de conectarse.
+    ListIndex {
+        first: bool,
+        lists: Vec<ListInfo>,
+    },
+    /// El PC pide las canciones de estas listas.
+    ListWant {
+        ids: Vec<i64>,
+    },
+    /// Canciones de una lista del teléfono, por partes, con la clave que usa para cada una.
+    ListTracks {
+        id: i64,
+        digest: String,
+        last: bool,
+        tracks: Vec<LinkTrack>,
+        keys: Vec<String>,
+    },
+    /// Cambios para una lista del teléfono; con `id` 0, es una nueva.
+    ListPatch {
+        token: u32,
+        id: i64,
+        name: String,
+        source: Option<String>,
+        drop: Vec<String>,
+        add: Vec<LinkTrack>,
+        /// Claves en su orden final; "+0" es la primera añadida.
+        order: Vec<String>,
+        last: bool,
+    },
+    /// Clave de cada canción añadida: nula si no se encontró y vacía si hay que reintentar.
+    ListApplied {
+        token: u32,
+        id: i64,
+        before: String,
+        digest: String,
+        keys: Vec<Option<String>>,
+    },
+    /// La lista se borró en el PC.
+    ListDrop {
+        id: i64,
     },
     /// Pide al teléfono abrir Wrapped.
     OpenWrapped {
@@ -162,6 +227,27 @@ mod tests {
                 action: Action::Seek,
                 value: Some(1200.0)
             }
+        );
+        let index = r#"{"type":"listIndex","first":true,"lists":[{"id":1,"name":"favorites","favorites":true,"source":null,"digest":"a"}]}"#;
+        assert!(matches!(
+            serde_json::from_str::<Message>(index).expect("index"),
+            Message::ListIndex { first: true, lists } if lists[0].favorites
+        ));
+        let applied = r#"{"type":"listApplied","token":3,"id":9,"before":"a","digest":"b","keys":["k",null,""]}"#;
+        assert!(serde_json::from_str::<Message>(applied).is_ok());
+        let patch = Message::ListPatch {
+            token: 3,
+            id: 0,
+            name: "Viaje".to_owned(),
+            source: None,
+            drop: vec!["k".to_owned()],
+            add: vec![],
+            order: vec!["+0".to_owned()],
+            last: true,
+        };
+        assert_eq!(
+            serde_json::to_string(&patch).expect("json"),
+            r#"{"type":"listPatch","token":3,"id":0,"name":"Viaje","source":null,"drop":["k"],"add":[],"order":["+0"],"last":true}"#
         );
         let state = r#"{"type":"state","playback":{"playing":true,"track":{"title":"A"}}}"#;
         assert!(serde_json::from_str::<Message>(state).is_ok());

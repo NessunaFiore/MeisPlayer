@@ -37,16 +37,21 @@ impl Pairing {
         self.left > 0 && self.born.elapsed() < LIFE
     }
 
-    /// Clave temporal y nombre del teléfono, si escribió bien el código.
-    pub fn check(&mut self, request: &PairRequest) -> AppResult<(Key, String)> {
+    /// Clave temporal y nombre del teléfono; `extra_salt` añade el secreto ECDH en emparejamiento online.
+    pub fn check_with_extra(
+        &mut self,
+        request: &PairRequest,
+        extra_salt: &[u8],
+    ) -> AppResult<(Key, String)> {
         if !self.alive() {
             return Err(AppError::AuthRequired);
         }
         self.left -= 1;
-        let salt = crypto::decode(&request.salt)?;
+        let mut salt = crypto::decode(&request.salt)?;
         if salt.len() < 16 || request.device.is_empty() || request.device.len() > 64 {
             return Err(AppError::InvalidInput("vinculación incompleta"));
         }
+        salt.extend_from_slice(extra_salt);
         let key = crypto::from_code(&self.code, &salt);
         let named: Named = crypto::open(&key, "phone", &request.r#box)?;
         Ok((key, named.name.chars().take(40).collect()))
@@ -74,11 +79,14 @@ mod tests {
         let mut pairing = Pairing::new().expect("code");
         assert_eq!(pairing.code.len(), LENGTH);
         let right = request(&pairing.code);
-        assert_eq!(pairing.check(&right).expect("paired").1, "Teléfono");
+        assert_eq!(
+            pairing.check_with_extra(&right, &[]).expect("paired").1,
+            "Teléfono"
+        );
         let wrong = request("AAAAAAAA");
         for _ in 0..4 {
-            assert!(pairing.check(&wrong).is_err());
+            assert!(pairing.check_with_extra(&wrong, &[]).is_err());
         }
-        assert!(!pairing.alive() && pairing.check(&right).is_err());
+        assert!(!pairing.alive() && pairing.check_with_extra(&right, &[]).is_err());
     }
 }

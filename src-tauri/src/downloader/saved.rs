@@ -44,6 +44,13 @@ impl SavedFiles {
         self.lock().insert(video_id.to_owned(), path.to_owned());
     }
 
+    /// De qué canción en línea salió un archivo.
+    pub fn video_of(&self, file: &Path) -> Option<String> {
+        let files = self.lock();
+        let found = files.iter().find(|(_, path)| path.as_path() == file);
+        found.map(|(id, _)| id.clone())
+    }
+
     /// El archivo, si sigue en su sitio.
     pub fn get(&self, video_id: &str) -> Option<PathBuf> {
         self.lock().get(video_id).filter(|p| p.is_file()).cloned()
@@ -61,6 +68,7 @@ mod tests {
         let files = SavedFiles::default();
         files.insert("a", &path);
         assert_eq!(files.get("a"), Some(path.clone()));
+        assert_eq!(files.video_of(&path).as_deref(), Some("a"));
         std::fs::remove_file(path).expect("borrar");
         assert_eq!(files.get("a"), None);
     }

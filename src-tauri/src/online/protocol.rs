@@ -12,6 +12,8 @@ pub struct Member {
     pub id: String,
     pub name: String,
     pub photo: Option<String>,
+    #[serde(default)]
+    pub seeds: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -69,9 +71,11 @@ pub enum Request {
         track: LinkTrack,
         end: bool,
     },
-    /// Varias seguidas, a continuación. El mensaje no pasa de `MESSAGE` en el servidor.
+    /// Varias seguidas, a continuación; con `end`, al final de la cola.
     AddMany {
         tracks: Vec<LinkTrack>,
+        #[serde(default)]
+        end: bool,
     },
     Remove {
         id: String,
@@ -111,9 +115,14 @@ pub enum Request {
 const GROUP: usize = 3_600;
 
 /// Las canciones agregadas de una vez, en los mensajes que hagan falta.
-pub fn add_all(mut tracks: Vec<LinkTrack>) -> Vec<Request> {
+pub fn add_all(tracks: Vec<LinkTrack>) -> Vec<Request> {
+    add_all_at(tracks, false)
+}
+
+/// Igual que `add_all`, eligiendo si van a continuación o al final de la cola.
+pub fn add_all_at(mut tracks: Vec<LinkTrack>, end: bool) -> Vec<Request> {
     if tracks.len() < 2 {
-        let one = tracks.pop().map(|track| Request::Add { track, end: false });
+        let one = tracks.pop().map(|track| Request::Add { track, end });
         return one.into_iter().collect();
     }
     let mut groups: Vec<Vec<LinkTrack>> = vec![];
@@ -131,7 +140,7 @@ pub fn add_all(mut tracks: Vec<LinkTrack>) -> Vec<Request> {
     }
     groups
         .into_iter()
-        .map(|tracks| Request::AddMany { tracks })
+        .map(|tracks| Request::AddMany { tracks, end })
         .collect()
 }
 
@@ -167,7 +176,7 @@ mod tests {
         for request in &requests {
             let text = serde_json::to_string(request).expect("json");
             assert!(text.len() < 4_096 && text.starts_with(r#"{"t":"addMany""#));
-            if let Request::AddMany { tracks } = request {
+            if let Request::AddMany { tracks, .. } = request {
                 total += tracks.len();
             }
         }

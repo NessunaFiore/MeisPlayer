@@ -8,7 +8,11 @@ use windows::Win32::System::Registry::{
 use crate::error::{AppError, AppResult};
 
 const KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-const NAME: PCWSTR = w!("MeisPlayer");
+const NAME: PCWSTR = if crate::channel::BETA {
+    w!("MeisPlayer Beta")
+} else {
+    w!("MeisPlayer")
+};
 
 pub fn enabled() -> bool {
     // SAFETY: solo se pregunta si el valor existe; no se pasan búferes.

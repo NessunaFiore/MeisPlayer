@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { apply, empty, person, position, song } from '../src/party.js';
+import { apply, empty, person, position, seeds, song } from '../src/party.js';
 
 const ana = { id: 'a', name: 'Ana', photo: null };
 const track = (n) => ({ title: `t${n}`, videoId: String(n).padStart(11, '0') });
@@ -77,4 +77,9 @@ test('no acepta datos raros', () => {
   assert.equal(person({ name: 'x'.repeat(99), photo: 'https://evil.com/a' }).photo, null);
   assert.equal(person({ photo: 'https://yt3.ggpht.com/a' }).photo, 'https://yt3.ggpht.com/a');
   assert.equal(apply(empty(), { t: 'constructor' }, ana, 0), 'invalid');
+  assert.deepEqual(seeds(['dQw4w9WgXcQ', 'bad', 'dQw4w9WgXcQ', 'abcdefghijk', '12345678901', 'zzzzzzzzzzz']), [
+    'dQw4w9WgXcQ',
+    'abcdefghijk',
+    '12345678901',
+  ]);
 });

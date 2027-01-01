@@ -105,7 +105,7 @@ pub fn tracks(connection: &mut Connection, id: u32) -> AppResult<Vec<Track>> {
 }
 
 /// Sustituye el contenido; las repetidas se descartan.
-fn replace(connection: &mut Connection, id: u32, tracks: &[Track]) -> AppResult<()> {
+pub fn replace(connection: &mut Connection, id: u32, tracks: &[Track]) -> AppResult<()> {
     let transaction = connection.transaction()?;
     transaction.execute("DELETE FROM playlist_items WHERE playlist_id = ?1", [id])?;
     let mut seen = std::collections::HashSet::new();

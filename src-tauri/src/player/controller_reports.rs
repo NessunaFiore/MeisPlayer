@@ -1,8 +1,11 @@
 //! Lo que informa el motor de audio. Los avisos de cargas anteriores se descartan.
 
 use super::{Controller, Effect};
-use crate::model::PlayerStatus;
+use crate::model::{PlayerStatus, RepeatMode};
 use crate::player::transport::Move;
+
+/// Máximo de pistas seguidas que se saltan automáticamente al fallar.
+const MAX_ERROR_SKIPS: u8 = 3;
 
 impl Controller {
     /// El motor de audio se (re)conectó: hay que volver a darle la pista.
@@ -33,6 +36,9 @@ impl Controller {
         let mut effects = vec![Effect::Position];
         if changed {
             effects.push(Effect::State);
+        }
+        if status == PlayerStatus::Playing {
+            self.consecutive_errors = 0;
         }
         if status == PlayerStatus::Playing && !self.preloaded {
             self.preloaded = true;
@@ -65,9 +71,22 @@ impl Controller {
         self.follow(movement)
     }
 
-    pub fn failed(&mut self, generation: u32, code: &str) -> Vec<Effect> {
+    pub fn failed(&mut self, generation: u32, code: &str, in_room: bool) -> Vec<Effect> {
         if generation != self.generation {
             return vec![];
+        }
+        let was_playing = matches!(self.status, PlayerStatus::Playing | PlayerStatus::Loading);
+        let can_skip = was_playing
+            && !in_room
+            && self.playlist.repeat() != RepeatMode::One
+            && self.consecutive_errors < MAX_ERROR_SKIPS;
+        if can_skip {
+            let movement = self.advance(true);
+            self.touch();
+            if movement == Move::Changed {
+                self.consecutive_errors += 1;
+                return self.follow(movement);
+            }
         }
         self.loaded = false;
         self.status = PlayerStatus::Error;
