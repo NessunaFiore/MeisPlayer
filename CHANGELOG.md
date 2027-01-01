@@ -1,5 +1,13 @@
 # Cambios
 
+## 6.4.1
+- Un solo reproductor entre dispositivos vinculados: la barra, la ventana flotante, la cola y la letra muestran lo que suena en el teléfono, con su tiempo, y lo controlan. Lo que se elige en cualquiera de los dos suena donde está la música; si empieza en los dos, solo sigue uno.
+- «Dispositivos» solo muestra dónde suena la música: el reproductor de la app ya controla la del teléfono.
+- Ventana flotante: el volumen se abre hacia la derecha y el corazón pasa arriba, con lo que reproducir queda en el centro.
+- Al pasar la música, la primera canción suena en cuanto se encuentra y las demás se añaden detrás.
+- Descargas: lo que se pide mientras se detiene la descarga también baja, y una canción que no se pudo guardar queda fallida en vez de «descargando».
+- Biblioteca: si una subcarpeta no se puede leer, sus canciones se conservan. El escaneo avisa siempre que termina, aunque falle.
+
 ## 6.4.0
 - Vinculación híbrida (LAN + Online): si el teléfono y la PC están en redes distintas o bloqueados por el cortafuegos, el vínculo y el emparejamiento por código usan automáticamente un puente WebSocket cifrado de extremo a extremo en `party-server` (sin exponer datos al servidor).
 - Listas sincronizadas: con un teléfono vinculado, Favoritos y las listas guardadas se mantienen iguales en los dos, también al quitar canciones, renombrar o borrar una lista. Lo cambiado sin conexión se iguala al volver a conectarse. Solo viajan los datos de las canciones; los archivos de música no se tocan.
