@@ -71,7 +71,7 @@ impl Direct {
         if let Some(http) = &state.http {
             return Ok(http.clone());
         }
-        let http = reqwest::Client::builder()
+        let http = crate::net::client()
             .http1_only()
             .connect_timeout(Duration::from_secs(5))
             .read_timeout(Duration::from_secs(6))

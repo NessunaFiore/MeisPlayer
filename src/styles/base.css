@@ -12,6 +12,7 @@
 @import './themes/light.css';
 @import './themes/amoled.css';
 @import './themes/vinyl.css';
+@import './themes/cd.css';
 
 @font-face {
   font-family: 'Minecraft';

@@ -16,6 +16,7 @@ mod link;
 mod logging;
 mod lyrics;
 mod model;
+mod net;
 mod online;
 mod party;
 mod paths;

@@ -1,0 +1,6 @@
+.app { position: relative; overflow: hidden; }
+.canvas { position: absolute; left: 0; top: 0; width: 944px; height: 556px; pointer-events: none; }
+/* Sombra fija: calcularla sobre el lienzo en cada fotograma daba tirones. */
+.shadow { position: absolute; left: 548px; top: 100px; width: 364px; height: 336px; opacity: 0; background: var(--cd-shadow); filter: blur(13px); pointer-events: none; will-change: transform, opacity; }
+.hit { position: absolute; left: 544px; top: 84px; width: 372px; height: 346px; border-radius: var(--radius-sm); }
+.flat { position: absolute; left: 556px; top: 84px; width: 346px; height: 346px; border-radius: var(--radius-sm); }

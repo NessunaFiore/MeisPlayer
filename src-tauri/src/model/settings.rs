@@ -32,6 +32,7 @@ pub enum ThemeId {
 pub enum Skin {
     Standard,
     Vinyl,
+    Cd,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

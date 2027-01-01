@@ -1,0 +1,24 @@
+.walkman { position: absolute; left: 18px; top: 36px; width: 475px; height: 471px; color: var(--cd-sign); user-select: none; }
+.walkman[data-dark='true'] { color: var(--cd-sign-light); }
+.walkman > img { position: absolute; inset: 0; width: 475px; height: 471px; filter: drop-shadow(0 14px 14px var(--cd-shadow)); }
+.brand, .model { position: absolute; pointer-events: none; }
+.brand { left: 0; right: 0; top: 82px; text-align: center; font: 700 25px/30px var(--cd-type); letter-spacing: 0.5px; color: var(--cd-plate); text-shadow: 0 1px 1px var(--cd-shadow); }
+.model { left: 54px; top: 180px; font: italic 800 21px/24px var(--cd-type); }
+.key { position: absolute; background: var(--body) 0 0 / 475px 471px; transition: transform 0.07s, filter 0.07s; }
+.key:hover { filter: brightness(1.07); }
+.key:active { transform: scale(0.95); filter: brightness(0.76); }
+.key > b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 10px/1 var(--cd-type); color: var(--cd-sign); }
+.sign { position: absolute; transform: translateX(-50%); font: 700 9.5px/11px var(--cd-type); letter-spacing: 0.2px; white-space: nowrap; text-transform: uppercase; pointer-events: none; }
+.sign[data-plate='true'] { color: var(--cd-plate); }
+
+.screen { position: absolute; left: 52px; top: 224px; width: 115px; height: 44px; padding: 4px 6px; overflow: hidden; border-radius: 4px; color: var(--cd-lcd-ink); background: color-mix(in srgb, var(--cd-lcd) 20%, transparent); box-shadow: inset 0 2px 5px var(--cd-shadow); transition: background-color 0.3s; }
+.screen[data-lit='true'] { background: color-mix(in srgb, var(--cd-lcd-lit) 80%, transparent); }
+.top { display: flex; justify-content: space-between; align-items: end; height: 16px; font: 700 11px/12px Consolas, monospace; }
+.digits { height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; }
+.title { height: 14px; margin-top: 2px; overflow: hidden; white-space: nowrap; font: 700 12px/14px Consolas, monospace; }
+.title span { display: inline-block; }
+.title .moving { animation: stroll var(--time) linear 1s infinite alternate; }
+@keyframes stroll { 12% { transform: none; } 88%, to { transform: translateX(var(--far)); } }
+.line { display: block; width: 100%; height: 9px; padding: 3px 0; }
+.line i { display: block; height: 3px; background: currentColor; }
+@media (prefers-reduced-motion: reduce) { .title .moving { animation: none; } }

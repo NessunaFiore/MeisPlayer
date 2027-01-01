@@ -58,7 +58,9 @@ impl AppState {
             );
         }
         let settings = db.call(crate::settings::load).await?;
-        let http = reqwest::Client::builder()
+        // Los temas personalizados son solo un reproductor de la biblioteca.
+        crate::net::set_closed(settings.skin != Skin::Standard);
+        let http = crate::net::client()
             .connect_timeout(Duration::from_secs(10))
             .read_timeout(Duration::from_secs(30))
             .build()?;
@@ -133,8 +135,8 @@ impl AppState {
         let online = crate::online::Online::new(finder(), player.clone(), sink.clone())?;
         let lists = crate::link::ListSync::new(finder(), saved, sink.clone());
         let link = Hub::open(data.links(), finder(), lists, player.clone(), sink.clone())?;
-        link.set_alone(settings.skin == Skin::Vinyl);
-        if let Err(error) = link.set_enabled(settings.link_enabled).await {
+        link.set_alone(settings.skin != Skin::Standard);
+        if let Err(error) = link.set_enabled(links(&settings)).await {
             tracing::warn!(%error, "no se pudo abrir la vinculación");
         }
         let party = crate::party::Party::new(
@@ -207,11 +209,16 @@ impl AppState {
         }
         self.innertube
             .set_language(language_code(settings.language));
-        self.link.set_alone(settings.skin == Skin::Vinyl);
-        self.link.set_enabled(settings.link_enabled).await?;
+        self.link.set_alone(settings.skin != Skin::Standard);
+        self.link.set_enabled(links(settings)).await?;
         self.cache.set_limit(settings.cache_limit_mb);
         self.cache.trim(self.media.pinned()).await
     }
+}
+
+/// También la red de casa queda cerrada sin internet.
+fn links(settings: &Settings) -> bool {
+    settings.link_enabled && !crate::net::closed()
 }
 
 fn language_code(language: Option<Language>) -> &'static str {

@@ -54,6 +54,7 @@ impl YtDlp {
 
     /// Orden con las opciones comunes a toda invocación.
     pub fn command(&self) -> AppResult<Command> {
+        crate::net::check()?;
         let mut command = self.executable()?;
         let deno = crate::process::sidecar("deno")?;
         command
@@ -69,6 +70,7 @@ impl YtDlp {
 
     /// Actualiza una copia en la carpeta de datos; la instalada no se toca.
     pub async fn update(&self) -> AppResult<String> {
+        crate::net::check()?;
         let own = self.updated();
         if !own.exists() {
             std::fs::create_dir_all(&self.cache_dir)?;

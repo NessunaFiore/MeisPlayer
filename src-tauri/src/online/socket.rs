@@ -33,7 +33,7 @@ pub struct Socket(WebSocketStream<reqwest::Upgraded>);
 
 /// Las salas usan HTTP/1.1: la conexión cambia de protocolo.
 pub fn client() -> AppResult<reqwest::Client> {
-    Ok(reqwest::Client::builder()
+    Ok(crate::net::client()
         .http1_only()
         .connect_timeout(std::time::Duration::from_secs(10))
         .build()?)

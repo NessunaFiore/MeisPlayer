@@ -3,4 +3,4 @@
 /**
  * Apariencia completa de la app. Cambiarla exige reabrir la ventana.
  */
-export type Skin = "standard" | "vinyl";
+export type Skin = "standard" | "vinyl" | "cd";

@@ -58,6 +58,10 @@ pub fn run() {
                     tracing::warn!(code = error.code(), "no se pudo revisar la biblioteca");
                 }
             });
+            if crate::net::closed() {
+                tracing::info!(version = env!("CARGO_PKG_VERSION"), "inicio sin internet");
+                return Ok(());
+            }
             // Fotos de los artistas de la biblioteca, en segundo plano y sin prisa.
             app.state::<AppState>().artists.start();
             // Sesiones guardadas antes de tener foto de perfil.

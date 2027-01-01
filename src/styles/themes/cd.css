@@ -1,0 +1,14 @@
+/* El walkman: avisos en gris oscuro y los tonos de su pantalla y sus rótulos. */
+[data-skin='cd'] {
+  color-scheme: dark;
+  --color-bg: #17191c; --color-surface: #202327; --color-surface-raised: #2b2f34;
+  --color-text: #f2f4f6; --color-text-muted: #b9bfc6;
+  --color-accent: #9fd0ff; --color-accent-hover: #c3e2ff; --color-on-accent: #10202e;
+  --color-border: #4b5158; --color-hover: #33383e; --color-selected: #3c444d;
+  --color-on-selected: #ffffff; --color-track: #3a3f45;
+  --cd-type: 'Segoe UI', Arial, sans-serif;
+  --cd-sign: #25282c; --cd-sign-light: #eef0f2; --cd-plate: #f4f2ea;
+  --cd-lcd: #8fa76c; --cd-lcd-lit: #a9cc7c; --cd-lcd-ink: #101a0c;
+  --cd-shadow: rgba(0, 0, 0, 0.5);
+  --cd-barcode: #111111; --cd-paper: #ffffff; --cd-homemade: #f1eee4;
+}

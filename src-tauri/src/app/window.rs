@@ -4,9 +4,18 @@ use tauri::{App, Manager, WebviewWindow, WebviewWindowBuilder};
 
 use crate::model::Skin;
 
-/// La apariencia vinilo usa otra etiqueta para recordar su posición aparte.
+/// Los temas con aspecto propio usan otra etiqueta para recordar su posición aparte.
 pub const LABELS: [&str; 2] = ["main", "vinyl"];
-const VINYL_SIZE: (f64, f64) = (680.0, 498.0);
+
+/// Medida de la ventana sin marco de cada tema; la normal usa la de la configuración.
+const fn frameless(skin: Skin) -> Option<(f64, f64)> {
+    match skin {
+        Skin::Standard => None,
+        Skin::Vinyl => Some((680.0, 528.0)),
+        Skin::Cd => Some((944.0, 556.0)),
+    }
+}
+
 /// Área mínima visible que debe quedar dentro de algún monitor conectado.
 const MIN_VISIBLE_W: i64 = 80;
 const MIN_VISIBLE_H: i64 = 40;
@@ -16,9 +25,9 @@ pub fn open(app: &App, skin: Skin) -> tauri::Result<()> {
         return Ok(());
     };
     let mut config = base.clone();
-    if skin == Skin::Vinyl {
+    if let Some(size) = frameless(skin) {
         config.label = LABELS[1].to_owned();
-        (config.width, config.height) = VINYL_SIZE;
+        (config.width, config.height) = size;
         config.min_width = None;
         config.min_height = None;
         config.decorations = false;

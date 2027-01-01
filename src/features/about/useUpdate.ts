@@ -30,8 +30,7 @@ export function useUpdateNotice(settings: Settings | undefined) {
   const version = useUpdate(auto || !!settings?.autoUpdateCheck).data?.version;
   const download = useReadyUpdate(auto && !!version);
   const push = useToasts((s) => s.push);
-  // El tema Vinilo no tiene barra superior, así que allí el aviso sustituye al botón.
-  const notice = !!version && (!auto || download.isError || (download.isSuccess && settings?.skin === 'vinyl'));
+  const notice = !!version && (!auto || download.isError);
   useEffect(() => {
     if (notice) push('info', 'update.notice');
   }, [notice, push]);
