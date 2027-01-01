@@ -30,7 +30,7 @@ export function PartyPanel({ status, online, below, onClose }: Props) {
     return () => window.removeEventListener('keydown', close);
   }, [onClose]);
   return (
-    <section className={styles.panel} data-below={below} data-open={Boolean(status.url ?? online.code)} aria-label={t('party.title')}>
+    <section className={styles.panel} data-untinted data-below={below} data-open={Boolean(status.url ?? online.code)} aria-label={t('party.title')}>
       <header className={styles.head}>
         <strong>{t('party.title')}</strong>
         <IconButton icon={X} label={t('party.hide')} onClick={onClose} />

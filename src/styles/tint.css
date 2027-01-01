@@ -1,5 +1,11 @@
 /* Superficies teñidas con el color mayoritario de la portada. */
-:root { --color-on-tint: #ffffff; --color-tint-base: var(--color-bg); }
+:root {
+  --color-on-tint: #ffffff; --color-tint-base: var(--color-bg);
+  /* Los del tema, para los paneles que se abren desde una superficie teñida. */
+  --color-page-text: var(--color-text); --color-page-text-muted: var(--color-text-muted);
+  --color-page-hover: var(--color-hover); --color-page-track: var(--color-track);
+  --color-page-accent: var(--color-accent); --color-page-on-accent: var(--color-on-accent);
+}
 [data-theme='light'], [data-theme='blancos'], [data-theme='custom'] { --color-tint-base: #1c1c20; }
 
 [data-tinted] {
@@ -9,6 +15,19 @@
   --color-track: color-mix(in srgb, var(--color-on-tint) 28%, transparent);
   color: var(--color-text);
   transition: background-color var(--motion-base) var(--ease);
+}
+/* El acento de un tema claro puede ser oscuro: aquí se aclara para que se vea. */
+[data-theme='light'] [data-tinted], [data-theme='blancos'] [data-tinted], [data-theme='custom'] [data-tinted] {
+  --color-accent: oklch(from var(--color-page-accent) max(l, 0.78) c h);
+  --color-on-accent: #16161a;
+}
+[data-theme] [data-untinted] {
+  --color-text: var(--color-page-text);
+  --color-text-muted: var(--color-page-text-muted);
+  --color-hover: var(--color-page-hover);
+  --color-track: var(--color-page-track);
+  --color-accent: var(--color-page-accent);
+  --color-on-accent: var(--color-page-on-accent);
 }
 [data-tinted='bar'] {
   background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 92%, var(--color-on-tint)) 0, var(--tint) 55%, var(--color-tint-base) 100%);

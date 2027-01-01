@@ -53,7 +53,7 @@ Open source Windows app that combines a music player for your local library, You
 - **Streaming:** search and play from YouTube Music, with your own account and profile if you sign in.
 - **Downloads:** YouTube links and Spotify playlists, albums and tracks (official API or public no-API mode), with tags, cover art and lyrics.
 - **Lyrics and Karaoke:** synced LRC and embedded lyrics, optional LRCLIB search, offset adjustment.
-- **Look:** several themes, a turntable "vinyl" mode, translucent floating mini player, player tinted with the cover colour.
+- **Look:** several themes, a turntable "vinyl" mode, a portable "CD" player with 3D jewel cases, translucent floating mini player, player tinted with the cover colour.
 - **Windows:** tray icon, taskbar buttons, media keys, notifications, Discord Rich Presence.
 - **Updates** from GitHub Releases, inside the app.
 - **Languages:** Spanish, English, Portuguese and Italian.
@@ -122,7 +122,7 @@ Aplicación de código abierto para Windows que une un reproductor de tu bibliot
 - **Streaming:** busca y escucha en YouTube Music, con tu cuenta y perfil si inicias sesión.
 - **Descargas:** enlaces de YouTube y listas, álbumes y canciones de Spotify (API oficial o modo público sin API), con etiquetas, carátula y letra.
 - **Letra y Karaoke:** LRC sincronizado y letras incrustadas, búsqueda opcional en LRCLIB, ajuste de sincronía.
-- **Apariencia:** varios temas, modo vinilo con tocadiscos, ventana flotante translúcida y reproductor teñido con el color de la portada.
+- **Apariencia:** varios temas, modo vinilo con tocadiscos, modo CD con walkman y cajas en 3D, ventana flotante translúcida y reproductor teñido con el color de la portada.
 - **Windows:** icono de bandeja, botones en la barra de tareas, teclas multimedia, avisos y Discord Rich Presence.
 - **Actualizaciones** desde GitHub Releases, dentro de la app.
 - **Idiomas:** español, inglés, portugués e italiano.

@@ -9,5 +9,7 @@
 | Tauri y sus plugins | MIT o Apache-2.0 | |
 | React, TanStack Query y Virtual, Zustand | MIT | |
 | Lucide | ISC | iconos |
+| Modelo 3D «CD with Jewel Case» (`src/assets/cd/jewel-case.json`) | uso libre, sin atribución, según la autora de la app | caja y disco del tema CD, convertidos desde Blender |
+| Foto del walkman (`src/assets/cd/cdlid-*.webp`) | uso libre, sin atribución, según la autora de la app | recortada y teñida en cinco colores |
 | SQLite (vía rusqlite) | dominio público / MIT | |
 | Fuente Minecraft.ttf (en `recursos/fuentes`) | sin verificar | incluida en la app como fuente opcional; también hay copia en `src/assets/fonts` |

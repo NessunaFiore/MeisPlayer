@@ -27,7 +27,7 @@ export function DevicesButton({ below }: { below: boolean }) {
     <>
       <IconButton icon={MonitorSmartphone} label={t('link.devices')} active={open || online} onClick={() => setOpen(!open)} />
       {open && (
-        <div className={styles.panel} data-below={below} role="group" aria-label={t('link.devices')}>
+        <div className={styles.panel} data-untinted data-below={below} role="group" aria-label={t('link.devices')}>
           <strong>{t('link.devices')}</strong>
           <DeviceList devices={status.devices} />
           {status.devices.filter((d) => d.online && d.playback?.party).map((device) => (

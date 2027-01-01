@@ -1,5 +1,16 @@
 # Cambios
 
+## 7.0.0
+- Nuevo tema CD: un walkman con pantalla, cinco colores y la caja del disco en 3D. Al cambiar de canción la caja se abre y sale el disco. Tocar la portada la gira: detrás están las canciones del disco, la cola, la biblioteca y la letra, con el color de la portada. Las listas son discos grabados en casa. La caja se puede ocultar.
+- Al abrir la app tras actualizarla sale una ventana con las novedades, una sola vez.
+- Vinilo: volver, minimizar y cerrar quedan encima del tocadiscos, y los botones van impresos en él, sin recuadros. Ya no hay velocidad del disco.
+- Explorar, Buscar y la página del artista: canciones, álbumes, playlists y artistas se distinguen por su forma: un disco asoma tras los álbumes, las playlists son portadas apiladas y los artistas van en redondo. El disco toma el color de la portada.
+- «Dispositivos» y «Party» se leen en todos los temas: ya no heredan el texto blanco de la barra del reproductor. En los temas claros, los botones activos y el volumen de la barra también se distinguen.
+- Si el teléfono se queda sin internet, a los 15 segundos deja de llevar la música y el equipo vuelve a reproducir lo suyo. Antes seguía saliendo «En pausa» y no se podía usar.
+- La música sigue donde se pulsa reproducir: si está en pausa en el teléfono, al reproducir aquí continúa en este equipo, en la misma canción y el mismo punto, sin abrir «Dispositivos». Lo que se elige con el teléfono en pausa también suena aquí, y si el teléfono se desconecta en pausa se conserva lo que tenía puesto.
+- Configuración: «Temas personalizados» es un desplegable.
+- Los temas personalizados solo reproducen la biblioteca descargada y no usan internet, salvo para la letra y Discord. Party, vinculación y actualizaciones quedan apagadas hasta volver a la vista normal.
+
 ## 6.4.1
 - Un solo reproductor entre dispositivos vinculados: la barra, la ventana flotante, la cola y la letra muestran lo que suena en el teléfono, con su tiempo, y lo controlan. Lo que se elige en cualquiera de los dos suena donde está la música; si empieza en los dos, solo sigue uno.
 - «Dispositivos» solo muestra dónde suena la música: el reproductor de la app ya controla la del teléfono.
