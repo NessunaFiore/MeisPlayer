@@ -9,12 +9,12 @@ use serde_json::json;
 use tokio::sync::Notify;
 
 use super::history::{self, New};
-use super::{batch, SavedFiles, Tools};
+use super::{batch, round, SavedFiles, Tools};
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
 use crate::events::EventSink;
 use crate::library::scanner::Scanner;
-use crate::model::{Batch, DownloadOptions, Job, JobStatus, Song};
+use crate::model::{AudioFormat, Batch, DownloadOptions, Job, JobStatus, Song};
 
 pub struct Downloads {
     pub tools: Tools,
@@ -135,27 +135,21 @@ impl Downloads {
             return Err(AppError::InvalidInput("falta la carpeta"));
         }
         let mut already = false;
-        let snapshot = self
+        let asked = self
             .change(|b| {
                 already = b.running;
-                if !already {
-                    b.options = options;
-                    b.running = true;
-                    b.paused = false;
-                    b.direct = songs.is_some();
-                }
-                match songs {
-                    Some(songs) => batch::add(b, songs, None, true),
-                    None => {
-                        b.direct = false;
-                        batch::retry_failed(b);
-                    }
-                }
+                // Pedir algo anula una parada que aún no terminó.
+                let stopping = self.stop.swap(false, Ordering::AcqRel);
+                round::open(b, options, songs, stopping);
                 Ok(())
             })
-            .await?;
+            .await;
+        if asked.is_err() && !already {
+            // Nadie va a descargar: no puede quedar como si estuviera en marcha.
+            round::close(&mut self.lock());
+        }
+        let snapshot = asked?;
         if !already {
-            self.stop.store(false, Ordering::Release);
             let this = self.clone();
             tauri::async_runtime::spawn(async move { this.run().await });
         }
@@ -180,23 +174,22 @@ impl Downloads {
             };
             if let Err(error) = self.one(id).await {
                 tracing::warn!(code = error.code(), "no se pudo guardar el avance");
+                round::give_up(&mut self.lock(), id, error.code());
                 broken = true;
                 break;
             }
         }
-        let stopped = broken || self.stop.load(Ordering::Acquire);
         let mut more = false;
         let ended = self
             .change(|b| {
-                more = !stopped && batch::next(b).is_some();
-                if !more {
-                    (b.running, b.paused, b.direct) = (false, false, false);
-                }
+                more = round::goes_on(b, broken || self.stop.load(Ordering::Acquire));
                 Ok(())
             })
             .await;
         if let Err(error) = ended {
             tracing::warn!(code = error.code(), "no se pudo cerrar la descarga");
+            // Sin guardar, pero la pantalla sí debe enterarse.
+            self.sink.emit("download://batch", json!(self.snapshot()));
         }
         more
     }
@@ -204,11 +197,11 @@ impl Downloads {
     async fn record(
         &self,
         song: &Song,
+        format: AudioFormat,
         status: JobStatus,
         path: &str,
         reason: &'static str,
     ) -> AppResult<()> {
-        let format = self.lock().options.format;
         let (song, path) = (song.clone(), path.to_owned());
         self.db
             .call(move |c| {
@@ -264,7 +257,8 @@ impl Downloads {
             }
         };
         if status != JobStatus::Skipped {
-            self.record(&song, status, &path, reason).await?;
+            self.record(&song, options.format, status, &path, reason)
+                .await?;
         }
         if status != JobStatus::Failed {
             self.include(options.folder, &path);
