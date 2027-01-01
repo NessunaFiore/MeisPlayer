@@ -1,7 +1,9 @@
 //! Lo que un dispositivo le pide al otro: controlar, pasar la música o seguirla aquí.
 
 use std::sync::Arc;
+use std::time::Instant;
 
+use super::connection::clock;
 use super::hub::Hub;
 use super::protocol::{Action, LinkTrack, Message, Playback, WrappedSyncEntry};
 use super::tracks::outgoing;
@@ -24,13 +26,7 @@ impl Hub {
                 tracks,
                 position_ms,
                 playing,
-            } => {
-                let (hub, device) = (self.clone(), device.to_owned());
-                let turn = self.outlet.turn();
-                tokio::spawn(async move {
-                    hub.take(&device, tracks, position_ms, playing, turn).await;
-                });
-            }
+            } => self.received(device.to_owned(), tracks, position_ms, playing),
             Message::Refused => {
                 if self.outlet.handed() {
                     self.player.apply(Controller::play);
@@ -62,7 +58,7 @@ impl Hub {
     }
 
     /// La primera suena en cuanto se encuentra; las demás se añaden detrás al ir apareciendo.
-    async fn take(
+    pub(super) async fn take(
         &self,
         device: &str,
         mut tracks: Vec<LinkTrack>,
@@ -74,6 +70,7 @@ impl Hub {
         let mut first = self.finder.resolve(tracks).await.unwrap_or_default();
         let found = !first.is_empty();
         if found && self.outlet.is(turn) {
+            self.outlet.heard_here(clock());
             let track = std::mem::take(&mut first);
             self.player
                 .apply(|c| c.take_over(track, position_ms, playing));
@@ -95,7 +92,12 @@ impl Hub {
                 }
             }),
             (false, false) => self.player.apply(|c| c.take_over(more, 0, playing)),
-            (false, true) => drop(self.send(device, Message::Refused)),
+            (false, true) => {
+                if playing {
+                    self.sink.emit("link://refused", serde_json::Value::Null);
+                }
+                drop(self.send(device, Message::Refused));
+            }
         }
     }
 
@@ -166,7 +168,8 @@ impl Hub {
                 playing,
             },
         )?;
-        self.outlet.hand(true);
+        // Si estaba en pausa y allí no lo encuentran, sigue en pausa.
+        self.outlet.hand(playing);
         self.player.apply(Controller::pause);
         Ok(())
     }
@@ -229,7 +232,10 @@ impl Hub {
     }
 
     /// Mientras haya alguien conectado, le cuenta lo que cambia aquí.
-    pub(super) async fn watch(&self) {
+    pub(super) async fn watch(self: Arc<Self>) {
+        if let Err(error) = self.recall().await {
+            tracing::warn!(%error, "no se sabe cuándo sonó este equipo");
+        }
         loop {
             tokio::time::sleep(std::time::Duration::from_millis(300)).await;
             let moved = self.review();
@@ -238,9 +244,11 @@ impl Hub {
                 let before = inner.links.len();
                 let (mut now, version) = self.player.read(|c| (playback(c), c.version()));
                 now.party.clone_from(&inner.party);
-                let player = &self.player;
+                now.idle_ms = self.outlet.idle().filter(|_| !now.sounds());
+                let (player, at) = (&self.player, Instant::now());
                 inner.links.retain_mut(|link| {
                     link.open()
+                        && !link.silent(at)
                         && (!link.active() || link.tell(&now, version, || player.read(upcoming)))
                 });
                 before != inner.links.len()
@@ -264,6 +272,7 @@ pub(super) fn playback(controller: &Controller) -> Playback {
         shuffle: controller.playlist.shuffle(),
         repeat: controller.playlist.repeat(),
         party: None,
+        idle_ms: None,
     }
 }
 

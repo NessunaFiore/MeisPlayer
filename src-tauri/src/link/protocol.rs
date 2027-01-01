@@ -35,6 +35,16 @@ pub struct Playback {
     pub repeat: RepeatMode,
     /// Dirección de la party que tiene abierta.
     pub party: Option<String>,
+    /// Cuánto lleva callado; así se sabe cuál de los dos sonó el último.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(skip)]
+    pub idle_ms: Option<u64>,
+}
+
+impl Playback {
+    pub fn sounds(&self) -> bool {
+        self.playing || self.loading
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

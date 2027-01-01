@@ -2,55 +2,60 @@
 //! lleva él, lo que se pide aquí se le pide a él. Cuando suenan los dos, el teléfono decide cuál calla.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Instant;
 
+use super::connection::clock;
 use super::hub::Hub;
 use super::protocol::{Action, LinkTrack, Message, Playback};
+use super::resume::Resume;
 use super::tracks::outgoing;
 use crate::model::{PlayerStatus, Track};
 
-/// En pausa se recuerda un rato; después, lo que se elija suena aquí.
-const REMEMBER: Duration = Duration::from_secs(5 * 60);
 /// Canciones que se pasan de una vez.
 const MOST: usize = 300;
+
+/// Un teléfono conectado: lo que tiene puesto y cuándo sonó por última vez.
+struct Phone {
+    id: String,
+    playback: Playback,
+    sounded: i64,
+}
 
 #[derive(Debug, Clone, Default)]
 struct Place {
     device: Option<String>,
-    heard: Option<Instant>,
+    /// Última vez que sonó este equipo.
+    here: i64,
 }
 
 impl Place {
-    fn next(&self, here: bool, phones: &[(String, Playback)], now: Instant) -> Self {
-        let sounds = |p: &Playback| p.playing || p.loading;
-        let mine = |id: &str| self.device.as_deref() == Some(id);
+    /// Está donde suena; si no suena nada, donde sonó por última vez.
+    fn next(&self, here: bool, phones: &[Phone], now: i64) -> Self {
         if here {
-            return Self::default();
-        }
-        let playing = phones
-            .iter()
-            .filter(|(_, p)| sounds(p))
-            .max_by_key(|(id, _)| mine(id));
-        if let Some((id, _)) = playing {
             return Self {
-                device: Some(id.clone()),
-                heard: Some(now),
+                device: None,
+                here: now,
             };
         }
-        let recent = self
-            .heard
-            .is_some_and(|at| now.duration_since(at) < REMEMBER);
-        if recent && phones.iter().any(|(id, p)| mine(id) && p.track.is_some()) {
-            return self.clone();
+        let mine = |p: &Phone| self.device.as_deref() == Some(p.id.as_str());
+        let playing = phones.iter().filter(|p| p.playback.sounds());
+        let phone = playing.max_by_key(|p| mine(p)).or_else(|| {
+            let left = phones.iter().filter(|p| p.playback.track.is_some());
+            left.max_by_key(|p| (p.sounded, mine(p)))
+                .filter(|p| p.sounded > self.here)
+        });
+        Self {
+            device: phone.map(|p| p.id.clone()),
+            here: self.here,
         }
-        Self::default()
     }
 }
 
 #[derive(Default)]
 pub(super) struct Outlet {
     place: Mutex<Place>,
+    resume: Mutex<Resume>,
     /// El modo Vinilo toca siempre aquí.
     alone: AtomicBool,
     /// Lo último que se pasó al teléfono sonaba aquí.
@@ -66,6 +71,21 @@ impl Outlet {
 
     pub fn device(&self) -> Option<String> {
         self.lock().device.clone()
+    }
+
+    pub fn resume(&self) -> std::sync::MutexGuard<'_, Resume> {
+        self.resume.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn heard_here(&self, at: i64) {
+        let mut place = self.lock();
+        place.here = place.here.max(at);
+    }
+
+    /// Cuánto lleva callado este equipo, si sonó alguna vez.
+    pub fn idle(&self) -> Option<u64> {
+        let here = self.lock().here;
+        (here > 0).then(|| u64::try_from(clock() - here).unwrap_or_default())
     }
 
     pub fn hand(&self, mine: bool) {
@@ -91,7 +111,7 @@ impl Hub {
     }
 
     /// Mira dónde suena. `true` si cambió de dispositivo.
-    pub(super) fn review(&self) -> bool {
+    pub(super) fn review(self: &Arc<Self>) -> bool {
         let status = self.player.read(|c| c.state().status);
         let here = matches!(status, PlayerStatus::Playing | PlayerStatus::Loading)
             || self.outlet.alone.load(Ordering::Relaxed)
@@ -99,41 +119,47 @@ impl Hub {
         let phones: Vec<_> = {
             let inner = self.lock();
             let party = inner.party.is_some();
-            let online = inner.links.iter().filter(|l| l.active() && l.open());
+            let now = Instant::now();
+            let online = inner.links.iter();
             online
-                .filter_map(|l| Some((l.device.clone(), l.heard()?)))
-                .filter(|(_, p)| !party && p.party.is_none())
+                .filter(|l| l.active() && l.open() && !l.silent(now))
+                .filter_map(|l| {
+                    Some(Phone {
+                        id: l.device.clone(),
+                        playback: l.heard()?,
+                        sounded: l.sounded,
+                    })
+                })
+                .filter(|p| !party && p.playback.party.is_none())
                 .collect()
         };
-        let mut place = self.outlet.lock();
-        let next = place.next(here, &phones, Instant::now());
-        let moved = next.device != place.device;
-        *place = next;
+        let moved = {
+            let mut place = self.outlet.lock();
+            let next = place.next(here, &phones, clock());
+            let moved = next.device != place.device;
+            *place = next;
+            moved
+        };
+        self.remember(here);
         moved
     }
 
     /// Lo manda al teléfono si él lleva la música. `false`: toca hacerlo aquí.
-    pub fn steer(&self, action: Action, value: Option<f64>) -> bool {
+    pub fn steer(self: &Arc<Self>, action: Action, value: Option<f64>) -> bool {
+        if self.bring(action, value) {
+            return true;
+        }
         self.ask(Message::Command { action, value }, |p| match action {
             Action::Play => p.playing = true,
-            Action::Pause => (p.playing, p.loading) = (false, false),
+            Action::Pause => (p.playing, p.loading, p.idle_ms) = (false, false, Some(0)),
             Action::Seek => p.position_ms = value.unwrap_or_default() as u32,
             Action::Volume => p.volume = value.unwrap_or_default() as f32,
             _ => {}
         })
     }
 
-    pub fn steer_toggle(&self) -> bool {
-        let Some(device) = self.outlet.device() else {
-            return false;
-        };
-        let sounds = self
-            .lock()
-            .links
-            .iter()
-            .filter(|l| l.device == device)
-            .filter_map(|l| l.heard())
-            .any(|p| p.playing || p.loading);
+    pub fn steer_toggle(self: &Arc<Self>) -> bool {
+        let sounds = self.outlet.device().is_some_and(|id| self.sounding(&id));
         self.steer(if sounds { Action::Pause } else { Action::Play }, None)
     }
 
@@ -163,6 +189,10 @@ impl Hub {
         let Some(first) = songs.first().cloned() else {
             return false;
         };
+        // En pausa allí: lo que se elige aquí suena aquí.
+        if !self.outlet.device().is_some_and(|id| self.sounding(&id)) {
+            return false;
+        }
         let order = Message::Transfer {
             tracks: songs,
             position_ms: 0,
@@ -191,6 +221,7 @@ impl Hub {
                 .iter_mut()
                 .find(|l| l.device == device && l.active());
             if let Some((link, mut playback)) = link.and_then(|l| l.heard().map(|p| (l, p))) {
+                playback.idle_ms = None;
                 expect(&mut playback);
                 link.hear(playback);
             }
@@ -213,39 +244,43 @@ impl Hub {
 mod tests {
     use super::*;
 
-    fn phone(id: &str, playing: bool) -> (String, Playback) {
+    fn phone(id: &str, playing: bool, sounded: i64) -> Phone {
         let playback = Playback {
             track: Some(LinkTrack::default()),
             playing,
             ..Playback::default()
         };
-        (id.to_owned(), playback)
+        Phone {
+            id: id.to_owned(),
+            playback,
+            sounded,
+        }
     }
 
     #[test]
     fn the_music_is_in_one_place() {
-        let now = Instant::now();
         let none = Place::default();
-        assert_eq!(none.next(false, &[phone("a", false)], now).device, None);
-        let there = none.next(false, &[phone("a", true)], now);
+        assert_eq!(none.next(false, &[phone("a", false, 0)], 10).device, None);
+        let there = none.next(false, &[phone("a", true, 10)], 10);
         assert_eq!(there.device.as_deref(), Some("a"));
         // Suena aquí: manda lo de aquí.
-        assert_eq!(there.next(true, &[phone("a", true)], now).device, None);
+        let here = there.next(true, &[phone("a", true, 20)], 20);
+        assert_eq!((here.device, here.here), (None, 20));
         // Con dos sonando no salta de uno a otro.
-        let both = [phone("a", true), phone("b", true)];
-        let b = none.next(false, &[phone("b", true)], now);
-        assert_eq!(b.next(false, &both, now).device.as_deref(), Some("b"));
-        assert_eq!(there.next(false, &both, now).device.as_deref(), Some("a"));
+        let both = [phone("a", true, 30), phone("b", true, 30)];
+        let b = none.next(false, &[phone("b", true, 30)], 30);
+        assert_eq!(b.next(false, &both, 30).device.as_deref(), Some("b"));
+        assert_eq!(there.next(false, &both, 30).device.as_deref(), Some("a"));
     }
 
     #[test]
-    fn a_paused_phone_is_remembered_for_a_while() {
-        let now = Instant::now();
-        let there = Place::default().next(false, &[phone("a", true)], now);
-        let soon = there.next(false, &[phone("a", false)], now + REMEMBER / 2);
-        assert_eq!(soon.device.as_deref(), Some("a"));
-        let late = soon.next(false, &[phone("a", false)], now + REMEMBER);
-        assert_eq!(late.device, None);
-        assert_eq!(soon.next(false, &[], now).device, None);
+    fn in_silence_it_is_where_it_last_played() {
+        let here = Place::default().next(true, &[], 1_000);
+        // Se pausa aquí y se vuelve a pulsar aquí: no se mueve.
+        let paused = here.next(false, &[phone("a", false, 900)], 2_000);
+        assert_eq!(paused.device, None);
+        let there = here.next(false, &[phone("a", false, 5_000)], 90_000_000);
+        assert_eq!(there.device.as_deref(), Some("a"));
+        assert_eq!(there.next(false, &[], 90_000_000).device, None);
     }
 }

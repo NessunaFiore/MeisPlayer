@@ -1,6 +1,6 @@
 //! Una conexión abierta con un teléfono: numeración, cifrado y lo último que se le contó.
 
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tokio::sync::mpsc;
 
@@ -10,6 +10,8 @@ use crate::error::{AppError, AppResult};
 
 const REFRESH: Duration = Duration::from_secs(5);
 const PING: Duration = Duration::from_secs(10);
+/// El teléfono da señales cada 5 s; con más silencio se quedó sin conexión.
+const SILENCE: Duration = Duration::from_secs(15);
 /// Desvío de posición que se considera un salto.
 const DRIFT_MS: u32 = 1500;
 
@@ -28,7 +30,13 @@ pub struct Connection {
     playback: Option<Playback>,
     /// Cuándo lo contó.
     heard_at: Instant,
+    /// Última vez que sonó, en milisegundos del reloj de este equipo.
+    pub sounded: i64,
     pub upcoming: Vec<LinkTrack>,
+    /// Último mensaje suyo.
+    last: Instant,
+    /// Da señales también en pausa. Las versiones anteriores a la 2.6.2 no lo hacen.
+    beats: bool,
 }
 
 impl Connection {
@@ -51,7 +59,10 @@ impl Connection {
             spoke: Instant::now(),
             playback: None,
             heard_at: Instant::now(),
+            sounded: 0,
             upcoming: Vec::new(),
+            last: Instant::now(),
+            beats: false,
         })
     }
 
@@ -61,6 +72,16 @@ impl Connection {
     }
 
     pub fn hear(&mut self, playback: Playback) {
+        let idle = if playback.sounds() {
+            Some(0)
+        } else {
+            playback.idle_ms
+        };
+        if let Some(idle) = idle.and_then(|ms| i64::try_from(ms).ok()) {
+            self.sounded = clock() - idle;
+        } else if self.playback.as_ref().is_some_and(Playback::sounds) {
+            self.sounded = clock();
+        }
         self.playback = Some(playback);
         self.heard_at = Instant::now();
     }
@@ -74,6 +95,12 @@ impl Connection {
             now.position_ms = now.position_ms.saturating_add(run).min(end);
         }
         Some(now)
+    }
+
+    /// Se cortó sin avisar: lleva demasiado callado para lo que está haciendo.
+    pub fn silent(&self, now: Instant) -> bool {
+        let speaks = self.beats || self.playback.as_ref().is_some_and(|p| p.playing);
+        self.active() && speaks && now.duration_since(self.last) > SILENCE
     }
 
     pub fn open(&self) -> bool {
@@ -104,7 +131,10 @@ impl Connection {
         if up.sid != self.sid || up.seq <= self.received {
             return Err(AppError::AuthRequired);
         }
+        // El primero solo es el saludo.
+        self.beats |= self.received > 0 && matches!(up.message, Message::Ping);
         self.received = up.seq;
+        self.last = Instant::now();
         Ok(up.message)
     }
 
@@ -137,6 +167,12 @@ impl Connection {
     }
 }
 
+/// Milisegundos desde 1970.
+pub(super) fn clock() -> i64 {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    now.map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
 fn changed(old: &Playback, now: &Playback, elapsed: Duration) -> bool {
     let run = u32::try_from(elapsed.as_millis()).unwrap_or(u32::MAX);
     let expected = old
@@ -152,6 +188,8 @@ fn changed(old: &Playback, now: &Playback, elapsed: Duration) -> bool {
         || (old.volume - now.volume).abs() > 0.004
         || expected.abs_diff(now.position_ms) > DRIFT_MS
         || (now.playing && elapsed >= REFRESH)
+        // Pasó a llevar la música después de lo último que se contó.
+        || now.idle_ms.is_some_and(|ms| ms + 2_000 < u64::from(run))
 }
 
 #[cfg(test)]
@@ -178,6 +216,31 @@ mod tests {
         drop(out);
         now.playing = false;
         assert!(!link.tell(&now, 1, Vec::new));
+    }
+
+    #[test]
+    fn a_phone_that_goes_quiet_is_gone() {
+        let (lines, _out) = mpsc::channel(8);
+        let mut link = Connection::new("a", [1; 32], String::new(), lines).expect("link");
+        let sid = link.sid.clone();
+        let up = |seq, message| Up {
+            sid: sid.clone(),
+            seq,
+            message,
+        };
+        let later = Instant::now() + SILENCE * 2;
+        link.accept(up(1, Message::Ping)).expect("saludo");
+        // Una versión anterior, en pausa, calla sin haberse ido.
+        link.hear(Playback::default());
+        assert!(!link.silent(later));
+        link.hear(Playback {
+            playing: true,
+            ..Playback::default()
+        });
+        assert!(link.silent(later) && !link.silent(Instant::now()));
+        link.hear(Playback::default());
+        link.accept(up(2, Message::Ping)).expect("señal");
+        assert!(link.silent(later));
     }
 
     #[test]

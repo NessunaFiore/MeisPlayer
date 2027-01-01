@@ -134,6 +134,11 @@ impl Hub {
         !self.lock().store.devices().is_empty()
     }
 
+    pub(super) fn reaches(&self, device: &str) -> bool {
+        let inner = self.lock();
+        inner.links.iter().any(|l| l.device == device && l.open())
+    }
+
     pub fn info(&self) -> serde_json::Value {
         serde_json::json!({ "app": "meisplayer", "id": self.lock().store.id(), "name": self.name })
     }

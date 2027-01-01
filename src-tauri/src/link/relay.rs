@@ -45,7 +45,7 @@ enum Outgoing<'a> {
 }
 
 async fn connect_ws(path: &str) -> AppResult<WebSocketStream<reqwest::Upgraded>> {
-    let client = reqwest::Client::builder()
+    let client = crate::net::client()
         .http1_only()
         .connect_timeout(Duration::from_secs(10))
         .build()?;
@@ -192,7 +192,12 @@ async fn serve_ws(hub: &Arc<Hub>, ws: WebSocketStream<reqwest::Upgraded>) {
                         }
                     }
                     Incoming::Up { device, body } => {
-                        let _ = hub.receive(&device, &body);
+                        // Se le dio por perdido y ha vuelto: que empiece una conexión nueva.
+                        if hub.receive(&device, &body).is_err() && !hub.reaches(&device) {
+                            if let Ok(line) = serde_json::to_string(&Outgoing::Err { device: &device }) {
+                                let _ = sink.send(WsMessage::Text(line.into())).await;
+                            }
+                        }
                     }
                     // Al soltar su canal, `watch` retira solo esta conexión: la de Wi-Fi sigue.
                     Incoming::Bye { device } => {

@@ -13,6 +13,7 @@ mod pairing;
 mod protocol;
 mod qr;
 mod relay;
+mod resume;
 mod server;
 mod status;
 mod store;
