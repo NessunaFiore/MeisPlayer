@@ -2,6 +2,10 @@
 
 export type SyncStatus = { linked: boolean, synced: boolean, failed: boolean, 
 /**
+ * The automatic ones of the day are used up.
+ */
+spent: boolean, 
+/**
  * The group changed its key: this computer has to join again.
  */
 moved: boolean, };

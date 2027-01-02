@@ -168,6 +168,11 @@ fn enabled_history(db: &Connection) -> AppResult<bool> {
     Ok(value.as_deref() != Some("false"))
 }
 
+/// Whether another way of changing the lists has to let the group see its clashes first.
+pub fn in_group(db: &Connection) -> AppResult<bool> {
+    Ok(load(db)?.active)
+}
+
 /// Tells whether two copies say the same.
 pub fn fingerprint(shared: &Shared) -> AppResult<String> {
     let json = serde_json::to_vec(shared)?;

@@ -44,6 +44,8 @@ pub struct Session {
     pub out: Vec<Message>,
     pub dropping: HashSet<i64>,
     holds: HashMap<u32, Instant>,
+    /// Listas que ya esperaron a que el usuario eligiera el nombre.
+    waited: HashSet<u32>,
 }
 
 impl Session {
@@ -57,6 +59,19 @@ impl Session {
         }
         self.index = lists;
         self.dirty = true;
+    }
+
+    /// La primera vez que los dos cambian el nombre, la lista espera un momento.
+    pub fn wait_for_name(&mut self, list: u32, clash: bool) -> bool {
+        if !clash {
+            self.waited.remove(&list);
+            return false;
+        }
+        let first = self.waited.insert(list);
+        if first {
+            self.hold(list);
+        }
+        first
     }
 
     pub fn add_part(
@@ -105,6 +120,11 @@ impl Session {
 
     pub fn hold(&mut self, list: u32) {
         self.holds.insert(list, Instant::now() + RETRY);
+    }
+
+    #[cfg(test)]
+    pub fn waited_enough(&mut self) {
+        self.holds.clear();
     }
 
     pub fn held(&self, list: u32) -> bool {

@@ -232,6 +232,9 @@ impl ListSync {
         if (!changed && list.digest() == row.pc_digest) || session.held(list.id) {
             return Ok(());
         }
+        if self.awaits_name(session, list, info, row).await? {
+            return Ok(());
+        }
         let known = session
             .fresh
             .get(&info.id)

@@ -40,8 +40,11 @@ impl Hub {
     pub fn sealed_mailbox(&self, key: &str) -> BTreeMap<String, String> {
         let inner = self.lock();
         let devices = inner.store.devices().iter();
-        devices
-            .filter_map(|d| Some((d.id.clone(), crypto::seal(&d.key, "mailbox", &key).ok()?)))
+        let sealed = devices
+            .filter_map(|d| Some((d.id.clone(), crypto::seal(&d.key, "mailbox", &key).ok()?)));
+        // Quién lo dice: así el teléfono que se quitó sabe de qué PC olvidarse.
+        sealed
+            .chain([(String::new(), inner.store.id().to_owned())])
             .collect()
     }
 }

@@ -3,7 +3,7 @@
 use super::client::Client;
 use super::engine::now_ms;
 use super::group::Session;
-use super::local::Now;
+use super::local::{load, Now};
 use super::round::{round, unsent};
 use super::state::tests::song;
 use super::testing::{database, group, stand_in, Mailbox};
@@ -52,6 +52,7 @@ impl Device {
         let _ = round(&self.db, client, &self.session, now, asked).await;
         let lists = self.db.call(fingerprint).await.expect("lists");
         self.watch.done(now.at, lists);
+        self.watch.spent = self.db.call(|c| Ok(load(c)?.spent.1)).await.expect("spent");
     }
 
     async fn day(&mut self, client: &Client, habits: &Habits, start: i64) {

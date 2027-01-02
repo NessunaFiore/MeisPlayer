@@ -56,10 +56,12 @@ async fn apply_settings(app: &AppHandle, state: &AppState) -> AppResult<()> {
 /// On opening, and then only when something here asks for it.
 pub async fn keep_synced(app: AppHandle) {
     tokio::time::sleep(Duration::from_secs(2)).await;
+    let mut opening = true;
     let mut due = app.state::<AppState>().sync.begin().await.unwrap_or(true);
     loop {
         if due {
-            if let Err(error) = round(&app, false).await {
+            // Opening the app is something the user did.
+            if let Err(error) = round(&app, std::mem::take(&mut opening)).await {
                 tracing::warn!(code = error.code(), "could not sync");
             }
         }

@@ -33,5 +33,5 @@ mod watch;
 
 pub use engine::Engine;
 pub use group::Group;
-pub use local::{forget_history, Outcome};
+pub use local::{forget_history, in_group, Outcome};
 pub use view::{ResumeOffer, SyncConflict, SyncStatus};

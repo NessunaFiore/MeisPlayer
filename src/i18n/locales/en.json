@@ -487,6 +487,7 @@
   "sync.leave": "Leave group",
   "sync.done": "Up to date.",
   "sync.failed": "Could not sync. It will try again later.",
+  "sync.spent": "Today's automatic syncs are used up. They resume tomorrow; meanwhile, use \"Sync now\".",
   "sync.now": "Sync now",
   "sync.resume": "Was playing on {name}",
   "sync.continue": "Continue here",

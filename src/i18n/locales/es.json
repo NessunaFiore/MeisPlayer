@@ -487,6 +487,7 @@
   "sync.leave": "Salir del grupo",
   "sync.done": "Sincronizado.",
   "sync.failed": "No se pudo sincronizar. Se intentará más tarde.",
+  "sync.spent": "Hoy ya se usaron las sincronizaciones automáticas. Siguen mañana; mientras tanto, pulsa «Sincronizar ahora».",
   "sync.now": "Sincronizar ahora",
   "sync.resume": "Sonaba en {name}",
   "sync.continue": "Seguir aquí",

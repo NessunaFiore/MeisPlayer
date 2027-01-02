@@ -34,6 +34,8 @@ pub struct Round {
     /// Fingerprint of the lists just before merging and just after.
     before: String,
     pub after: String,
+    /// Requests made today.
+    pub spent: u32,
     /// Something changed here after the copy was made.
     pub missed: bool,
     /// The library does not fit in a copy: nothing of this device gets out.
@@ -159,7 +161,7 @@ impl Turn<'_> {
             .iter_mut()
             .find_map(|r| (!r.moved.is_empty()).then(|| std::mem::take(&mut r.moved)));
         let now = self.now.clone();
-        let (outcome, before, after) = self
+        let (outcome, before, after, spent) = self
             .db
             .call(move |c| {
                 let before = watch::fingerprint(c)?;
@@ -176,7 +178,7 @@ impl Turn<'_> {
                 local.last = now.at;
                 local.lists = watch::fingerprint(c)?;
                 save(c, &local)?;
-                Ok((outcome, before, local.lists))
+                Ok((outcome, before, local.lists, local.spent.1))
             })
             .await?;
         Ok(Round {
@@ -184,6 +186,7 @@ impl Turn<'_> {
             moved,
             before,
             after,
+            spent,
             missed: false,
             too_big: false,
         })
@@ -226,6 +229,7 @@ pub async fn round(
         // The second copy already had what the first one missed.
         done.missed = second.before != done.after;
         done.after = second.after;
+        done.spent = second.spent;
     }
     Ok(done)
 }

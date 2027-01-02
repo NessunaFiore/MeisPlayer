@@ -13,7 +13,7 @@ use super::offer::{dismiss, key, offer};
 use super::round::{round, unsent, Pending};
 use super::state::Resume;
 use super::view::{clashes, ResumeOffer, SyncConflict, SyncStatus};
-use super::watch::{fingerprint, Watch};
+use super::watch::{fingerprint, used_up, Watch};
 use crate::db::Db;
 use crate::error::AppResult;
 use crate::model::PlayerStatus;
@@ -24,6 +24,8 @@ struct Seen {
     offer: Option<(String, Resume)>,
     synced: bool,
     failed: bool,
+    /// Nothing else goes by itself today.
+    spent: bool,
     /// The group changed its key and this device was not given the new one.
     moved: bool,
     /// The offer answered while a round was in flight.
@@ -72,6 +74,7 @@ impl Engine {
             linked,
             synced: seen.synced,
             failed: seen.failed,
+            spent: seen.spent,
             moved: seen.moved,
         }
     }
@@ -177,8 +180,7 @@ impl Engine {
     pub async fn begin(&self) -> AppResult<bool> {
         let local = self.db.call(|c| load(c)).await?;
         let mut watch = lock(&self.watch);
-        // A clock set back must not stop it for hours.
-        watch.restore(local.last.min(now_ms()), local.lists);
+        watch.restore(local.last, now_ms(), local.lists);
         let owed = lock(&self.group).owed().is_some();
         Ok(owed || watch.started(now_ms()))
     }
@@ -221,9 +223,10 @@ impl Engine {
         };
         let done = self.sync(&session, asked).await;
         if done.is_err() {
-            let lists = self.db.call(fingerprint).await?;
-            lock(&self.watch).done(now_ms(), lists);
-            lock(&self.seen).failed = true;
+            let (lists, spent) = self.db.call(|c| Ok((fingerprint(c)?, used_up(c)?))).await?;
+            lock(&self.watch).failed(now_ms(), lists);
+            let mut seen = lock(&self.seen);
+            (seen.failed, seen.spent) = (!spent, spent);
         }
         done.map(Some)
     }
@@ -232,7 +235,7 @@ impl Engine {
         lock(&self.seen).answered = None;
         let now = self.now(session);
         let done = round(&self.db, &self.client, session, &now, asked).await?;
-        lock(&self.watch).merged(now_ms(), done.after, done.missed);
+        lock(&self.watch).merged(now_ms(), done.after, done.missed, done.spent);
         if done.moved.is_some() {
             // Only linked phones get the new key by themselves.
             self.part().await?;
@@ -245,7 +248,7 @@ impl Engine {
         let answered = seen.answered.clone();
         seen.offer = shown.filter(|(d, r)| answered != Some(key(d, r)));
         seen.synced = true;
-        seen.failed = done.too_big;
+        (seen.failed, seen.spent) = (done.too_big, false);
         Ok(done.outcome)
     }
 

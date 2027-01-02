@@ -15,6 +15,8 @@ pub struct SyncStatus {
     pub linked: bool,
     pub synced: bool,
     pub failed: bool,
+    /// The automatic ones of the day are used up.
+    pub spent: bool,
     /// The group changed its key: this computer has to join again.
     pub moved: bool,
 }

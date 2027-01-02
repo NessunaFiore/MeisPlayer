@@ -22,7 +22,7 @@ pub async fn tell(db: &Db, group: &Mutex<Group>, client: &Client) -> AppResult<(
             ..Shared::default()
         };
         // Also read by the one that was removed: an empty notice would not look like one.
-        notice.moved.insert(String::new(), String::new());
+        notice.moved.entry(String::new()).or_default();
         let copy = old.seal(&notice)?;
         let now = now_ms();
         if client.resting(now) || !db.call(move |c| spend(c, now, true)).await? {

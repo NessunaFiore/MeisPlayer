@@ -12,13 +12,13 @@ pub const DAY: i64 = 24 * 60 * MINUTE;
 
 /// Several changes in a row travel together.
 const QUIET: i64 = 5 * SECOND;
-const PAUSED: i64 = 3 * SECOND;
+const PAUSED: i64 = 2 * SECOND;
 /// Time between two syncs, by what asks for the second one.
 /// After a change it starts short, so that closing right away loses nothing, and doubles while
 /// the changes do not stop.
 const AFTER_CHANGE: i64 = 15 * SECOND;
 const AT_MOST: i64 = 5 * MINUTE;
-const AFTER_PAUSE: i64 = 5 * MINUTE;
+const TRIES: u32 = 6;
 const AFTER_OPEN: i64 = 5 * MINUTE;
 const AFTER_START: i64 = 15 * SECOND;
 
@@ -35,11 +35,23 @@ pub struct Watch {
     last: Option<i64>,
     /// How many times in a row the wait doubled.
     streak: u32,
+    failing: bool,
+    /// Requests made today.
+    pub spent: u32,
 }
 
 impl Watch {
     fn rested(&self, gap: i64) -> i64 {
         self.last.map_or(i64::MIN, |last| last + gap)
+    }
+
+    /// Pausing is often leaving: at once, unless the day has already had many.
+    fn after_pause(&self) -> i64 {
+        match self.spent {
+            0..=11 => AFTER_CHANGE,
+            12..=19 => 2 * MINUTE,
+            _ => AT_MOST,
+        }
     }
 
     fn gap(&self) -> i64 {
@@ -59,7 +71,7 @@ impl Watch {
         if playing {
             self.paused = None;
         } else if self.playing {
-            self.paused = Some((now + PAUSED).max(self.rested(AFTER_PAUSE)));
+            self.paused = Some((now + PAUSED).max(self.rested(self.after_pause())));
         }
         self.playing = playing;
         [self.changed, self.paused]
@@ -94,11 +106,21 @@ impl Watch {
 
 impl Watch {
     /// The app starts: what the last sync left, possibly before it was closed.
-    pub fn restore(&mut self, last: i64, lists: String) {
+    pub fn restore(&mut self, last: i64, now: i64, lists: String) {
         if last > 0 && self.last.is_none() {
-            self.last = Some(last);
+            // A clock set back must not stop it for hours.
+            self.last = Some(last.min(now));
             self.lists = Some(lists);
         }
+    }
+
+    /// It did not get there: a few more tries, each one later than the last.
+    pub fn failed(&mut self, now: i64, lists: String) {
+        let tries = if self.failing { self.streak + 1 } else { 0 };
+        self.done(now, lists);
+        self.failing = true;
+        self.streak = tries.min(TRIES);
+        self.changed = (tries < TRIES).then(|| now + self.gap());
     }
 
     /// Without waiting: others need what is here.
@@ -107,8 +129,12 @@ impl Watch {
     }
 
     /// `missed`: something changed here while the sync was on its way. It goes in the next one.
-    pub fn merged(&mut self, now: i64, lists: String, missed: bool) {
+    pub fn merged(&mut self, now: i64, lists: String, missed: bool, spent: u32) {
+        self.spent = spent;
         self.done(now, lists);
+        if std::mem::take(&mut self.failing) {
+            self.streak = 0;
+        }
         self.changed = missed.then_some(now + self.gap());
     }
 }
@@ -139,6 +165,12 @@ pub fn fingerprint(db: &mut Connection) -> AppResult<String> {
     Ok(super::keys::hex(&hash.finish().as_ref()[..8]))
 }
 
+/// Whether nothing else goes by itself today.
+pub fn used_up(db: &mut Connection) -> AppResult<bool> {
+    let (day, used) = load(db)?.spent;
+    Ok(day == super::engine::now_ms().div_euclid(DAY) && used >= DAILY)
+}
+
 /// Counts one request. False when today's allowance is used up.
 pub fn spend(db: &mut Connection, now: i64, asked: bool) -> AppResult<bool> {
     let mut local = load(db)?;
@@ -161,103 +193,5 @@ pub fn spend(db: &mut Connection, now: i64, asked: bool) -> AppResult<bool> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::sync::local::tests::database;
-
-    #[test]
-    fn nothing_happening_never_asks_the_server() {
-        let mut watch = Watch::default();
-        watch.done(0, "a".to_owned());
-        for playing in [false, true] {
-            let mut all_day = (0..DAY / SECOND).step_by(3);
-            assert!(!all_day.any(|s| watch.look(s * SECOND, "a", playing)));
-        }
-    }
-
-    #[test]
-    fn several_changes_travel_together() {
-        let mut watch = Watch::default();
-        watch.done(0, "a".to_owned());
-        let start = 10 * MINUTE;
-        assert!(!watch.look(start, "b", false));
-        assert!(!watch.look(start + 6 * SECOND, "c", false));
-        assert!(!watch.look(start + 9 * SECOND, "c", false));
-        assert!(watch.look(start + 12 * SECOND, "c", false));
-        watch.done(start + 12 * SECOND, "c".to_owned());
-        // The next one right away waits for its turn.
-        assert!(!watch.look(start + 15 * SECOND, "d", false));
-        assert!(!watch.look(start + 24 * SECOND, "d", false));
-        assert!(watch.look(start + 27 * SECOND, "d", false));
-    }
-
-    #[test]
-    fn changing_things_without_stopping_waits_more_each_time() {
-        let mut watch = Watch::default();
-        let mut syncs = 0;
-        // Half an hour adding a song every nine seconds.
-        for s in (0..30 * 60).step_by(3) {
-            let lists = (s / 9).to_string();
-            if watch.look(s * SECOND, &lists, false) {
-                watch.done(s * SECOND, lists);
-                syncs += 1;
-            }
-        }
-        assert!((5..=11).contains(&syncs), "{syncs}");
-        // Something on its own, later, goes at once.
-        let later = 60 * MINUTE;
-        watch.look(later, "x", false);
-        assert!(watch.look(later + 6 * SECOND, "x", false));
-    }
-
-    #[test]
-    fn starting_always_asks_unless_it_was_seconds_ago() {
-        let mut watch = Watch::default();
-        assert!(watch.started(0));
-        watch.restore(10 * MINUTE, String::new());
-        assert!(!watch.started(10 * MINUTE + 5 * SECOND));
-        assert!(watch.started(10 * MINUTE + 20 * SECOND));
-    }
-
-    #[test]
-    fn pausing_syncs_soon_but_not_every_time() {
-        let mut watch = Watch::default();
-        watch.done(0, "a".to_owned());
-        let start = 20 * MINUTE;
-        watch.look(start, "a", true);
-        assert!(!watch.look(start + SECOND, "a", false));
-        // Playing again: it was not leaving.
-        assert!(!watch.look(start + 2 * SECOND, "a", true));
-        assert!(!watch.look(start + 9 * SECOND, "a", true));
-        watch.look(start + 10 * SECOND, "a", false);
-        assert!(watch.look(start + 13 * SECOND, "a", false));
-        watch.done(start + 13 * SECOND, "a".to_owned());
-        watch.look(start + 20 * SECOND, "a", true);
-        watch.look(start + 30 * SECOND, "a", false);
-        assert!(!watch.look(start + 4 * MINUTE, "a", false));
-        assert!(watch.look(start + 6 * MINUTE, "a", false));
-    }
-
-    #[test]
-    fn coming_back_to_the_window_asks_at_most_every_five_minutes() {
-        let mut watch = Watch::default();
-        assert!(!watch.opened(0), "starting is not coming back");
-        watch.done(0, String::new());
-        assert!(!watch.opened(4 * MINUTE));
-        assert!(watch.opened(5 * MINUTE));
-    }
-
-    #[test]
-    fn the_allowance_is_per_day_and_leaves_some_for_the_user() {
-        let mut db = database();
-        for _ in 0..DAILY {
-            assert!(spend(&mut db, 5, false).expect("spend"));
-        }
-        assert!(!spend(&mut db, 6, false).expect("spend"));
-        for _ in 0..EXTRA {
-            assert!(spend(&mut db, 7, true).expect("spend"));
-        }
-        assert!(!spend(&mut db, 8, true).expect("spend"));
-        assert!(spend(&mut db, DAY, false).expect("spend"));
-    }
-}
+#[path = "watch_tests.rs"]
+mod tests;

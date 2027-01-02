@@ -42,7 +42,8 @@ export function SyncSection() {
         <>
           <span>{t('sync.linked')}</span>
           {status?.failed && <span>{t('sync.failed')}</span>}
-          {status?.synced && !status.failed && <span>{t('sync.done')}</span>}
+          {status?.spent && <span>{t('sync.spent')}</span>}
+          {status?.synced && !status.failed && !status.spent && <span>{t('sync.done')}</span>}
           <Button onClick={() => void change(sync.now())}>{t('sync.now')}</Button>
           <span className={styles.muted}>{t('sync.secret')}</span>
           <Button variant="primary" onClick={copy}>{t('sync.copy')}</Button>
