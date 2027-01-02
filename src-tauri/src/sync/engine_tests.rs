@@ -37,7 +37,7 @@ async fn two_computers_meet_through_the_server() {
 #[tokio::test]
 #[ignore = "needs a local sync server"]
 async fn two_computers_through_a_real_server() {
-    two_computers(&Client::new(reqwest::Client::new())).await;
+    two_computers(&Client::local()).await;
 }
 
 async fn two_computers(client: &Client) {

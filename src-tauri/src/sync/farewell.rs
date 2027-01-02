@@ -97,7 +97,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "needs a local sync server"]
     async fn a_removed_phone_cannot_undo_it_on_a_real_server() {
-        let client = Client::new(reqwest::Client::new());
+        let client = Client::local();
         let (mut one, mut gone) = (group("closing"), group("gone"));
         one.create().expect("create");
         gone.join(&one.link().expect("link")).expect("join");

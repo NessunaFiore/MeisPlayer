@@ -181,7 +181,7 @@ async fn what_a_day_costs() {
 #[ignore = "needs a local sync server and the Android test"]
 async fn a_computer_and_a_phone_meet() {
     let file = std::path::PathBuf::from(std::env::var("MEIS_MEETING").expect("file"));
-    let client = Client::new(reqwest::Client::new());
+    let client = Client::local();
     let mut own = group("meeting");
     let back = std::env::var("MEIS_BACK").is_ok();
     if back {

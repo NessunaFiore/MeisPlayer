@@ -10,13 +10,7 @@ use serde::Deserialize;
 use super::keys::Keys;
 use super::watch::DAY;
 use crate::error::{AppError, AppResult};
-
-/// Same host as the online party. A debug build talks to `wrangler dev` so nothing leaves the machine.
-const SERVER: &str = if cfg!(debug_assertions) && option_env!("MEIS_SERVER").is_none() {
-    "http://127.0.0.1:8787"
-} else {
-    crate::net::SERVER
-};
+use crate::net::SERVER;
 
 /// A stalled request would hold up every later round.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -70,6 +64,15 @@ impl Client {
             http,
             base: SERVER.to_owned(),
             rest: AtomicI64::new(0),
+        }
+    }
+
+    /// `wrangler dev`: tests never reach the published server.
+    #[cfg(test)]
+    pub fn local() -> Self {
+        Self {
+            base: "http://127.0.0.1:8787".to_owned(),
+            ..Self::new(reqwest::Client::new())
         }
     }
 
