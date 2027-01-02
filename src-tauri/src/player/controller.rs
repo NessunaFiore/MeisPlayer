@@ -102,7 +102,7 @@ impl Controller {
         };
     }
 
-    fn current_duration(&self) -> Option<u32> {
+    pub(super) fn current_duration(&self) -> Option<u32> {
         self.playlist.queue().current()?.track.duration_ms
     }
 
@@ -234,7 +234,7 @@ impl Controller {
         effects
     }
 
-    fn touch(&mut self) {
+    pub(super) fn touch(&mut self) {
         self.version = self.version.wrapping_add(1);
     }
 

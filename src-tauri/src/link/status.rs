@@ -34,6 +34,8 @@ pub struct LinkStatus {
     pub qr: Option<Vec<String>>,
     /// El teléfono que lleva la música, si no la lleva este equipo.
     pub active: Option<String>,
+    /// Lo que tiene en pausa viene de camino a este equipo.
+    pub bringing: bool,
     pub devices: Vec<LinkDevice>,
 }
 
@@ -69,6 +71,7 @@ impl Hub {
                 .and_then(|(address, code)| qr::rows(address, code)),
             code,
             active: self.outlet.device(),
+            bringing: self.outlet.resume().bringing(),
             devices: inner.store.devices().iter().map(device).collect(),
         }
     }

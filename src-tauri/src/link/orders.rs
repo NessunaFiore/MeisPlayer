@@ -96,7 +96,9 @@ impl Hub {
                 if playing {
                     self.sink.emit("link://refused", serde_json::Value::Null);
                 }
+                self.outlet.resume().drop_request();
                 drop(self.send(device, Message::Refused));
+                self.notify();
             }
         }
     }
@@ -106,8 +108,8 @@ impl Hub {
         self.player.apply(|c| match action {
             Action::Play => c.play(),
             Action::Pause => c.pause(),
-            Action::Next => c.next(),
-            Action::Previous => c.previous(),
+            Action::Next => c.pass(true),
+            Action::Previous => c.pass(false),
             Action::Seek => c.seek(whole),
             Action::Volume => c.set_volume(value as f32),
             Action::Jump => {

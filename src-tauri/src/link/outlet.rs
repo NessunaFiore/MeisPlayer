@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
+use super::bring::{pass, Held};
 use super::connection::clock;
 use super::hub::Hub;
 use super::protocol::{Action, LinkTrack, Message, Playback};
@@ -56,6 +57,7 @@ impl Place {
 pub(super) struct Outlet {
     place: Mutex<Place>,
     resume: Mutex<Resume>,
+    held: Mutex<Held>,
     /// El modo Vinilo toca siempre aquí.
     alone: AtomicBool,
     /// Lo último que se pasó al teléfono sonaba aquí.
@@ -75,6 +77,10 @@ impl Outlet {
 
     pub fn resume(&self) -> std::sync::MutexGuard<'_, Resume> {
         self.resume.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn held(&self) -> std::sync::MutexGuard<'_, Held> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn heard_here(&self, at: i64) {
@@ -149,7 +155,11 @@ impl Hub {
         if self.bring(action, value) {
             return true;
         }
-        self.ask(Message::Command { action, value }, |p| match action {
+        if let (Action::Pause, Some(id)) = (action, self.outlet.device()) {
+            self.outlet.held().pause(id, Instant::now());
+        }
+        self.ask(Message::Command { action, value }, |p, next| match action {
+            Action::Next | Action::Previous => pass(p, next, action == Action::Next),
             Action::Play => p.playing = true,
             Action::Pause => (p.playing, p.loading, p.idle_ms) = (false, false, Some(0)),
             Action::Seek => p.position_ms = value.unwrap_or_default() as u32,
@@ -182,7 +192,7 @@ impl Hub {
 
     pub fn enqueue_there(&self, tracks: &[Track]) -> bool {
         let tracks = tracks.iter().take(MOST).map(outgoing).collect();
-        self.ask(Message::Enqueue { tracks }, |_| {})
+        self.ask(Message::Enqueue { tracks }, |_, _| {})
     }
 
     fn start_there(&self, songs: Vec<LinkTrack>) -> bool {
@@ -199,7 +209,7 @@ impl Hub {
             playing: true,
         };
         self.outlet.hand(false);
-        self.ask(order, |p| {
+        self.ask(order, |p, _| {
             (p.playing, p.loading, p.position_ms) = (false, true, 0);
             p.duration_ms = first.duration_ms;
             p.track = Some(first);
@@ -207,7 +217,7 @@ impl Hub {
     }
 
     /// La pantalla responde enseguida; el teléfono lo confirma después.
-    fn ask(&self, order: Message, expect: impl FnOnce(&mut Playback)) -> bool {
+    fn ask(&self, order: Message, expect: impl FnOnce(&mut Playback, &mut Vec<LinkTrack>)) -> bool {
         let Some(device) = self.outlet.device() else {
             return false;
         };
@@ -222,7 +232,7 @@ impl Hub {
                 .find(|l| l.device == device && l.active());
             if let Some((link, mut playback)) = link.and_then(|l| l.heard().map(|p| (l, p))) {
                 playback.idle_ms = None;
-                expect(&mut playback);
+                expect(&mut playback, &mut link.upcoming);
                 link.hear(playback);
             }
         }

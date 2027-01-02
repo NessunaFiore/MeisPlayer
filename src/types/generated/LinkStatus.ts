@@ -17,4 +17,8 @@ qr: Array<string> | null,
 /**
  * El teléfono que lleva la música, si no la lleva este equipo.
  */
-active: string | null, devices: Array<LinkDevice>, };
+active: string | null, 
+/**
+ * Lo que tiene en pausa viene de camino a este equipo.
+ */
+bringing: boolean, devices: Array<LinkDevice>, };

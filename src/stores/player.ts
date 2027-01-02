@@ -38,8 +38,10 @@ export function connectPlayer(): () => void {
       usePlayer.setState({ ...own, away: null, here: own.player });
       return;
     }
+    const there = phonePlayer(phone, performance.now() - heard.at);
     usePlayer.setState({
-      player: phonePlayer(phone, performance.now() - heard.at),
+      // Ya se pidió que suene aquí.
+      player: heard.status.bringing ? { ...there, status: 'loading' } : there,
       queue: phoneQueue(phone),
       away: { id: phone.id, name: phone.name },
       here: own.player,

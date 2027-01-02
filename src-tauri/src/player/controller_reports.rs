@@ -57,6 +57,30 @@ impl Controller {
         effects
     }
 
+    /// Pasa de canción como está: en pausa no empieza a sonar.
+    pub fn pass(&mut self, forward: bool) -> Vec<Effect> {
+        if matches!(self.status, PlayerStatus::Playing | PlayerStatus::Loading) {
+            return if forward {
+                self.next()
+            } else {
+                self.previous()
+            };
+        }
+        let movement = if forward {
+            self.advance(false)
+        } else {
+            self.playlist.retreat(self.position_ms)
+        };
+        self.touch();
+        if movement == Move::End {
+            return vec![];
+        }
+        let mut effects = self.stop();
+        self.duration_ms = self.current_duration();
+        effects.push(Effect::Queue);
+        effects
+    }
+
     pub fn ended(&mut self, generation: u32) -> Vec<Effect> {
         if generation != self.generation {
             return vec![];

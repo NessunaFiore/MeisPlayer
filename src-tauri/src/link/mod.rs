@@ -3,6 +3,7 @@
 //! El PC escucha y el teléfono se conecta: recibe por una respuesta que no termina y envía
 //! con peticiones sueltas. Todo mensaje va cifrado con la clave que se acuerda al emparejar.
 
+mod bring;
 mod connection;
 mod crypto;
 mod discovery;

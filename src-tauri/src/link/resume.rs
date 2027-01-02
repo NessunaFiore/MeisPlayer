@@ -9,7 +9,7 @@ use super::protocol::{Action, LinkTrack, Playback};
 use crate::error::AppResult;
 
 /// Lo que tarda, como mucho, en llegar la música pedida.
-const ANSWER: Duration = Duration::from_secs(15);
+pub(super) const ANSWER: Duration = Duration::from_secs(15);
 /// Un corte breve no cuenta como desconexión.
 const GRACE: Duration = Duration::from_secs(10);
 
@@ -23,19 +23,21 @@ pub(super) struct Wanted {
 }
 
 impl Wanted {
-    /// `None` si la orden no hace sonar nada.
-    fn of(action: Action, value: Option<f64>) -> Option<Self> {
+    /// `None` si la orden no hace sonar nada: pasar de canción en pausa no lo hace.
+    pub(super) fn of(action: Action, value: Option<f64>) -> Option<Self> {
         let (skip, restart) = match action {
             Action::Play => (0, false),
-            Action::Previous => (0, true),
-            Action::Next => (1, true),
             Action::Jump => (value.unwrap_or_default().max(0.0) as usize + 1, true),
             _ => return None,
         };
         Some(Self { skip, restart })
     }
 
-    fn from(self, mut tracks: Vec<LinkTrack>, position_ms: u32) -> (Vec<LinkTrack>, u32) {
+    pub(super) fn from(
+        self,
+        mut tracks: Vec<LinkTrack>,
+        position_ms: u32,
+    ) -> (Vec<LinkTrack>, u32) {
         let skip = self.skip.min(tracks.len().saturating_sub(1));
         tracks.drain(..skip);
         (tracks, if self.restart { 0 } else { position_ms })
@@ -45,15 +47,19 @@ impl Wanted {
 /// Lo que dejó en pausa el teléfono que lleva la música.
 #[derive(Debug, Clone)]
 pub(super) struct Kept {
-    device: String,
-    tracks: Vec<LinkTrack>,
-    position_ms: u32,
+    pub device: String,
+    pub tracks: Vec<LinkTrack>,
+    pub position_ms: u32,
     lost: Option<Instant>,
 }
 
 #[derive(Debug, Default)]
 pub(super) struct Resume {
     asked: Option<(Wanted, Instant)>,
+    /// Desde que se pidió hasta que suena aquí.
+    bringing: Option<Instant>,
+    /// Cuándo se dejó de esperar al teléfono.
+    gave_up: Option<Instant>,
     kept: Option<Kept>,
 }
 
@@ -64,8 +70,41 @@ impl Resume {
         (at.elapsed() < ANSWER).then_some(wanted)
     }
 
-    fn waiting(&self) -> bool {
+    pub fn waiting(&self) -> bool {
         self.asked.is_some_and(|(_, at)| at.elapsed() < ANSWER)
+    }
+
+    pub fn ask(&mut self, wanted: Wanted, now: Instant) {
+        self.asked = Some((wanted, now));
+        self.bringing = Some(now);
+    }
+
+    /// No se pudo pedir, o no se encontró.
+    pub fn drop_request(&mut self) {
+        (self.asked, self.bringing) = (None, None);
+    }
+
+    /// La pantalla lo muestra como cargando.
+    pub fn bringing(&self) -> bool {
+        self.bringing.is_some_and(|at| at.elapsed() < ANSWER)
+    }
+
+    /// El teléfono no contesta a lo pedido en `at`: se sigue con lo que se sabía de él.
+    pub fn give_up(&mut self, at: Instant) -> Option<(Wanted, Kept)> {
+        let (wanted, _) = self.asked.filter(|(_, asked)| *asked == at)?;
+        let kept = self.kept.take()?;
+        self.asked = None;
+        self.gave_up = Some(Instant::now());
+        Some((wanted, kept))
+    }
+
+    /// Respuesta a algo que ya se dejó de esperar: no para lo que suena aquí.
+    pub fn too_late(&self, playing: bool) -> bool {
+        !playing && self.gave_up.is_some_and(|at| at.elapsed() < ANSWER)
+    }
+
+    pub fn take_kept(&mut self) -> Option<Kept> {
+        self.kept.take()
     }
 
     fn keep(&mut self, device: &str, playback: &Playback, upcoming: &[LinkTrack]) {
@@ -118,12 +157,19 @@ impl Hub {
                 links.find(|l| l.device == id && l.active() && l.open() && !l.silent(now))
             };
             if here {
-                resume.kept = None;
+                (resume.kept, resume.bringing) = (None, None);
+                self.outlet.held().sounding(true, now);
                 return;
             }
             if let Some(id) = device {
                 match find(&id).and_then(|l| Some((l.heard()?, &l.upcoming))) {
                     Some((p, upcoming)) if !p.sounds() => resume.keep(&id, &p, upcoming),
+                    Some((p, _)) if p.sounds() => {
+                        // Contestó sonando allí.
+                        resume.drop_request();
+                        resume.kept = None;
+                        self.outlet.held().sounding(false, now);
+                    }
                     _ => resume.kept = None,
                 }
                 return;
@@ -143,68 +189,10 @@ impl Hub {
         }
     }
 
-    /// Está en pausa allí y se pide que suene: sigue aquí. `false` si no es el caso.
-    pub(super) fn bring(self: &Arc<Self>, action: Action, value: Option<f64>) -> bool {
-        let Some(wanted) = Wanted::of(action, value) else {
-            return false;
-        };
-        let device = self.outlet.device();
-        if device.as_deref().is_some_and(|id| self.sounding(id)) {
-            return false;
-        }
-        if let Some(id) = device {
-            if self.outlet.resume().waiting() {
-                return true;
-            }
-            self.outlet.resume().asked = Some((wanted, Instant::now()));
-            if self.pull(&id).is_ok() {
-                return true;
-            }
-            self.outlet.resume().asked = None;
-        }
-        let Some(kept) = self.outlet.resume().kept.take() else {
-            return false;
-        };
-        let (tracks, position_ms) = wanted.from(kept.tracks, kept.position_ms);
-        self.adopt(kept.device, tracks, position_ms, true);
-        true
-    }
-
     pub(super) fn sounding(&self, device: &str) -> bool {
         let inner = self.lock();
         let mut links = inner.links.iter().filter(|l| l.device == device);
         links.any(|l| l.heard().is_some_and(|p| p.sounds()))
-    }
-
-    /// Lo que llega del teléfono, ajustado a lo que se pidió desde aquí.
-    pub(super) fn received(
-        self: &Arc<Self>,
-        device: String,
-        tracks: Vec<LinkTrack>,
-        position_ms: u32,
-        playing: bool,
-    ) {
-        let wanted = self.outlet.resume().answer();
-        match wanted {
-            Some(wanted) => {
-                let (tracks, position_ms) = wanted.from(tracks, position_ms);
-                self.adopt(device, tracks, position_ms, true);
-            }
-            None => self.adopt(device, tracks, position_ms, playing),
-        }
-    }
-
-    fn adopt(
-        self: &Arc<Self>,
-        device: String,
-        tracks: Vec<LinkTrack>,
-        position_ms: u32,
-        playing: bool,
-    ) {
-        let (hub, turn) = (self.clone(), self.outlet.turn());
-        tokio::spawn(async move {
-            hub.take(&device, tracks, position_ms, playing, turn).await;
-        });
     }
 
     /// Cuándo sonó este equipo por última vez, también antes de abrir la app.
@@ -241,12 +229,34 @@ mod tests {
             (tracks[0].title.clone(), at)
         };
         assert_eq!(from(Action::Play, None), ("a".to_owned(), 500));
-        assert_eq!(from(Action::Previous, None), ("a".to_owned(), 0));
-        assert_eq!(from(Action::Next, None), ("b".to_owned(), 0));
+        assert_eq!(from(Action::Jump, Some(0.0)), ("b".to_owned(), 0));
         assert_eq!(from(Action::Jump, Some(1.0)), ("c".to_owned(), 0));
         assert_eq!(from(Action::Jump, Some(90.0)), ("c".to_owned(), 0));
-        assert_eq!(Wanted::of(Action::Pause, None), None);
+        for quiet in [Action::Pause, Action::Next, Action::Previous] {
+            assert_eq!(Wanted::of(quiet, None), None);
+        }
         assert_eq!(Wanted::of(Action::Volume, Some(0.5)), None);
+    }
+
+    #[test]
+    fn a_phone_that_does_not_answer_is_not_waited_for() {
+        let at = Instant::now();
+        let mut resume = Resume::default();
+        let paused = Playback {
+            track: Some(song("a")),
+            position_ms: 7,
+            ..Playback::default()
+        };
+        resume.keep("tel", &paused, &[]);
+        resume.ask(Wanted::of(Action::Play, None).expect("suena"), at);
+        assert!(resume.waiting() && resume.bringing());
+        // Lo que se pidió después tiene su propio plazo.
+        assert!(resume.give_up(at + GRACE).is_none());
+        let (_, kept) = resume.give_up(at).expect("lo que se sabía");
+        assert_eq!(kept.position_ms, 7);
+        assert!(!resume.waiting() && resume.bringing());
+        // Su respuesta, ya tarde, no para lo de aquí.
+        assert!(resume.too_late(false) && !resume.too_late(true));
     }
 
     #[test]

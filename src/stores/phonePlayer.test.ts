@@ -13,7 +13,7 @@ const phone: LinkDevice = {
     volume: 0.5, shuffle: false, repeat: 'all', party: null,
   },
 };
-const status = { listening: true, name: 'PC', address: null, code: null, qr: null, devices: [phone] };
+const status = { listening: true, bringing: false, name: 'PC', address: null, code: null, qr: null, devices: [phone] };
 
 describe('el reproductor del teléfono visto aquí', () => {
   it('solo cuenta si lleva la música', () => {

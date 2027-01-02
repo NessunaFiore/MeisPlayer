@@ -155,3 +155,22 @@ fn resets_error_skip_counter_after_playing() {
         );
     }
 }
+
+#[test]
+fn skipping_while_paused_does_not_start_the_music() {
+    let mut c = controller(3);
+    c.pause();
+    c.pass(true);
+    let state = c.state();
+    assert_eq!(state.item.map(|i| i.track.title), Some("1".to_owned()));
+    assert_eq!((state.status, state.position_ms), (PlayerStatus::Paused, 0));
+    c.pass(false);
+    assert_eq!(c.state().status, PlayerStatus::Paused);
+    assert!(c.play().contains(&Effect::Load {
+        start_ms: 0,
+        autoplay: true
+    }));
+    // Sonando, la siguiente también suena.
+    c.pass(true);
+    assert_eq!(c.state().status, PlayerStatus::Loading);
+}
