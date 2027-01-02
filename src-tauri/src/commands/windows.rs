@@ -1,6 +1,6 @@
-use tauri::AppHandle;
+use tauri::{AppHandle, Window};
 
-use crate::app::mini;
+use crate::app::{drag, mini};
 use crate::error::{AppError, AppResult};
 
 fn failed(error: tauri::Error) -> AppError {
@@ -22,4 +22,10 @@ pub async fn mini_open(app: AppHandle) -> AppResult<()> {
 #[tauri::command]
 pub async fn mini_close(app: AppHandle) -> AppResult<()> {
     mini::close(&app).map_err(failed)
+}
+
+/// Síncrono: soltar el ratón solo funciona desde el hilo de la ventana.
+#[tauri::command]
+pub fn window_drag(window: Window) -> AppResult<()> {
+    drag::start(&window).map_err(failed)
 }

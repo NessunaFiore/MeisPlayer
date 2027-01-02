@@ -15,6 +15,11 @@ export async function minimizeWindow(): Promise<void> {
   if (isTauri()) await getCurrentWindow().minimize();
 }
 
+/** Mueve la ventana con el ratón hasta que se suelte el botón. */
+export async function dragWindow(): Promise<void> {
+  if (isTauri()) await invoke('window_drag');
+}
+
 /** Sale de la aplicación, sin quedarse en la bandeja. */
 export async function quitApp(): Promise<void> {
   if (isTauri()) await invoke('app_quit');

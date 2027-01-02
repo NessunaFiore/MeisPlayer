@@ -46,7 +46,7 @@ export function Shelf({ songs, current, front, onStep, below, leaving, onGone }:
       onAnimationEnd={(e) => leaving && e.target === e.currentTarget && onGone()}
       onWheel={(e) => onStep(Math.sign(e.deltaY))}
       onKeyDown={keys}
-      data-tauri-drag-region
+      data-drag
     >
       <SleeveStack stack={pickStack(songs, front, upcoming)} selected={selected} single={selected ? source : null} onPick={pick} closing={leaving} />
       {!below && front && (

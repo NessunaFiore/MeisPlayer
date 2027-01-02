@@ -11,7 +11,7 @@ type Panel = ReturnType<typeof usePanel>;
 export function Catalog({ songs, current, discs, sheet }: { songs: Track[]; current: Track | undefined; discs: Panel; sheet: Panel }) {
   const { front, step } = useBrowse(songs, current);
   return (
-    <aside className={styles.catalog} data-tauri-drag-region>
+    <aside className={styles.catalog} data-drag>
       {discs.mounted && <Shelf songs={songs} current={current} front={front} onStep={step} below={sheet.mounted} leaving={!discs.open} onGone={discs.gone} />}
       {sheet.mounted && <Insert songs={songs} cover={discs.open ? front : (current ?? front)} current={current} alone={!discs.mounted} closing={!sheet.open} onClosed={sheet.gone} />}
     </aside>

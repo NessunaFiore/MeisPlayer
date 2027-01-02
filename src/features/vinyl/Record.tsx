@@ -12,11 +12,11 @@ export function Record({ index, cover, title, artist, playing }: Props) {
   const angle = useSpin(index);
   return (
     <>
-      <img className={styles.layer} style={place(172, 23, 976, 786)} src={deckUrl} alt="" draggable={false} data-tauri-drag-region />
+      <img className={styles.layer} style={place(172, 23, 976, 786)} src={deckUrl} alt="" draggable={false} data-drag />
       {/* El giro por canción va fuera; el continuo, dentro, para que no se pisen. */}
       <div className={`${styles.layer} ${styles.turn}`} style={{ ...place(66, 16, 788, 788), transform: `rotate(${angle}deg)` }}>
         <div className={styles.spin} data-playing={playing}>
-          <img className={styles.disc} src={discUrl} alt="" draggable={false} data-tauri-drag-region />
+          <img className={styles.disc} src={discUrl} alt="" draggable={false} data-drag />
           <DiscTint cover={cover} />
           {cover && <img className={styles.label} src={cover} alt="" draggable={false} />}
         </div>

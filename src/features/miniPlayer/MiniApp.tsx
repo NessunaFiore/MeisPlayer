@@ -41,7 +41,7 @@ export function MiniApp() {
 
   return (
     <div className={styles.mini} onContextMenu={menu} {...tint}>
-      <header className={styles.bar} data-tauri-drag-region>
+      <header className={styles.bar} data-drag>
         <IconButton icon={MicVocal} label={t('player.lyrics')} active={lyrics} onClick={() => setLyrics(!lyrics)} />
         <VolumeControl />
         <FavoriteButton />
@@ -51,7 +51,7 @@ export function MiniApp() {
           disabled={!item}
           onClick={menu}
         />
-        <span className={styles.space} data-tauri-drag-region />
+        <span className={styles.space} data-drag />
         <IconButton icon={Maximize2} label={t('mini.restore')} onClick={() => void mini.close()} />
         <IconButton icon={X} label={t('mini.close')} onClick={() => void (playing ? player.toggle().then(mini.close) : mini.close())} />
       </header>
@@ -60,7 +60,7 @@ export function MiniApp() {
         <MiniLyrics track={item?.track} />
       ) : (
         <>
-        <div className={styles.now} data-tauri-drag-region>
+        <div className={styles.now} data-drag>
           {item && <CoverImage key={item.itemId} src={item.track.coverUrl ?? undefined} tone={toneOf(item.track.id)} className={styles.cover} />}
           <span className={styles.text}>
             <span className={styles.title}>

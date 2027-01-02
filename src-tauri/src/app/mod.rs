@@ -1,6 +1,7 @@
 //! Construcción de la aplicación: plugins, estado y comandos.
 
 mod covers;
+pub mod drag;
 mod events;
 pub mod login;
 pub mod mini;

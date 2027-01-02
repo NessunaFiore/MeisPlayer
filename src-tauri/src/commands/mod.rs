@@ -129,6 +129,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         spotify_import::spotify_playlists,
         spotify_import::spotify_import,
         windows::app_quit,
+        windows::window_drag,
         windows::mini_open,
         windows::mini_close,
         system_integration::autostart_get,
