@@ -29,7 +29,7 @@ type Props = {
   shown: boolean;
 };
 
-/** La contraportada, del color de la portada. Pulsar una zona libre la gira. */
+/** La contraportada: los textos, sobre la portada difuminada que dibuja la caja. Pulsar una zona libre la gira. */
 export function BackCover({ ref, disc, tone, songs, albums, lists, current, onPut, onTurn, shown }: Props) {
   const t = useT();
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('disc');
@@ -40,7 +40,7 @@ export function BackCover({ ref, disc, tone, songs, albums, lists, current, onPu
   const spine = <>{disc.title}<span>{disc.artist}</span></>;
   const total = disc.tracks.reduce((sum, track) => sum + (track.durationMs ?? 0), 0);
   return (
-    <div ref={ref} className={styles.back} style={shown ? { ...colors, visibility: 'visible' } : colors} onClick={turn}>
+    <div ref={ref} className={styles.back} style={shown ? { ...colors, visibility: 'visible', background: tone.bg } : colors} onClick={turn}>
       <div className={styles.spine}>{spine}</div>
       <div className={styles.sheet}>
         <nav className={styles.tabs} data-keep>

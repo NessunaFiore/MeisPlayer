@@ -1,3 +1,5 @@
+import { DISC } from './discShader';
+
 /** Distancia de la cámara a la caja. */
 export const CAMERA = 9;
 
@@ -21,6 +23,7 @@ void main() {
 export const FRAGMENT = `
 precision highp float;
 varying vec3 spot, turned, world, face;
+uniform mat4 model;
 uniform int kind;
 uniform vec3 color;
 uniform float solid, shown;
@@ -31,7 +34,7 @@ vec3 studio(vec3 r) {
   float side = smoothstep(.55, .7, r.x) * smoothstep(.95, .8, r.x) * smoothstep(-.5, -.2, r.y) * smoothstep(.8, .5, r.y);
   return mix(vec3(.10, .12, .16), vec3(.52, .58, .66), r.y * .5 + .5) + window * 1.5 + side * .7;
 }
-
+${DISC}
 void main() {
   vec3 N = normalize(turned);
   vec3 eye = normalize(vec3(0., 0., ${CAMERA}.) - world);
@@ -50,17 +53,11 @@ void main() {
     C = texture2D(image, vec2((spot.x + .907) / 1.994, (.992 - spot.y) / 1.985)).rgb;
     shine = vec3(0.);
   } else if (kind == ${KIND.disc}) {
-    float r = length(spot.xy);
-    if (r < .118) discard;
-    vec3 along = normalize(vec3(-spot.y, spot.x, 0.));
-    float glow = pow(max(0., 1. - abs(dot(along, normalize(L + eye)))), 26.)
-      + .6 * pow(max(0., 1. - abs(dot(along, normalize(vec3(.7, -.35, .7) + eye)))), 30.);
-    vec3 rainbow = .5 + .5 * cos(6.283 * (r * 1.6 + vec3(0., .33, .67)) + spot.x * 2.);
-    if (face.z < -.3) C = vec3(.62, .65, .7) + rainbow * glow * .9;
-    else if (r < .19) { C = vec3(.86, .89, .93); alpha *= .55; }
-    else if (r < .33) { C = vec3(.80, .83, .87) + .12 * sin(r * 240.) + glow * .5; alpha *= .82; }
-    else C = texture2D(image, vec2(spot.x, -spot.y) / 1.874 + .5).rgb * .9 + (rainbow * .5 + .5) * glow * .2;
-    if (r > .915) C = vec3(.86, .9, .95) + glow;
+    if (!inner) discard;
+    vec4 made = discColor(eye, N);
+    C = made.rgb;
+    alpha *= made.a;
+    lit = 1.;
   } else if (kind == ${KIND.plastic}) {
     if (face.z < -.9 && spot.z < -.045) {
       C = texture2D(image, vec2((1.1 - spot.x) / 2.2, (.991 - spot.y) / 1.982)).rgb;
@@ -68,7 +65,7 @@ void main() {
     } else if (spot.x < -.88) C *= .75 + .5 * smoothstep(.35, .5, abs(fract(spot.y * 13.) - .5));
   }
 
-  bool printed = kind == ${KIND.cover} || kind == ${KIND.disc} || kind == ${KIND.inside};
+  bool printed = kind == ${KIND.cover} || kind == ${KIND.inside};
   C *= printed ? mix(1., lit, .22) : lit;
 
   if (kind == ${KIND.glass}) {

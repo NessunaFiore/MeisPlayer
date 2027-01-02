@@ -3,7 +3,6 @@ import { useT } from '../../i18n';
 import { player, queue } from '../../services/ipc/player';
 import { useCdPrefs } from '../../stores/cdPrefs';
 import { usePlayer } from '../../stores/player';
-import { useToasts } from '../../stores/toast';
 import type { Track } from '../../types/generated/Track';
 import { bodyOf } from './bodies';
 import { Screen, SHOWS } from './Screen';
@@ -11,11 +10,12 @@ import { useHold } from './useHold';
 import styles from './walkman.module.css';
 
 const VOLUME_STEP = 0.05;
+/** El modo elegido se lee en la pantalla. */
 const MODES = [
-  { repeat: 'off', shuffle: false, label: 'player.repeat.off' },
-  { repeat: 'all', shuffle: false, label: 'player.repeat.all' },
-  { repeat: 'one', shuffle: false, label: 'player.repeat.one' },
-  { repeat: 'off', shuffle: true, label: 'player.shuffle' },
+  { repeat: 'off', shuffle: false },
+  { repeat: 'all', shuffle: false },
+  { repeat: 'one', shuffle: false },
+  { repeat: 'off', shuffle: true },
 ] as const;
 
 type Spot = { at: [left: number, top: number, width: number, height: number]; round: string };
@@ -40,7 +40,6 @@ type Props = { current: Track | undefined; number: number; playing: boolean; onT
 
 export function Walkman({ current, number, playing, onToggle, onStep, onDisc }: Props) {
   const t = useT();
-  const push = useToasts((s) => s.push);
   const { body, open, nextBody, toggleCase } = useCdPrefs();
   const [shows, setShows] = useState(0);
   const [loud, setLoud] = useState(false);
@@ -60,7 +59,6 @@ export function Walkman({ current, number, playing, onToggle, onStep, onDisc }: 
     const next = MODES[(now + 1) % MODES.length] ?? MODES[0];
     void queue.setShuffle(next.shuffle);
     void queue.setRepeat(next.repeat);
-    push('info', next.label);
   };
   const turnVolume = (by: 1 | -1) => {
     void player.setVolume(Math.min(1, Math.max(0, usePlayer.getState().player.volume + by * VOLUME_STEP)));
@@ -75,7 +73,7 @@ export function Walkman({ current, number, playing, onToggle, onStep, onDisc }: 
   ];
   return (
     <section className={styles.walkman} data-dark={look.dark} style={{ '--body': `url(${look.url})` } as CSSProperties}>
-      <img src={look.url} alt="" draggable={false} data-tauri-drag-region />
+      <img src={look.url} alt="" draggable={false} data-drag />
       <span className={styles.brand}>MeisPlayer</span>
       <span className={styles.model}>Disc</span>
       <Screen current={current} number={number} shows={SHOWS[shows] ?? 'title'} lit={playing} loud={loud} />

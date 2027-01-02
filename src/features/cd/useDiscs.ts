@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { playlists } from '../../services/ipc/explore';
 import { queue } from '../../services/ipc/player';
+import { usePlayer } from '../../stores/player';
 import type { Track } from '../../types/generated/Track';
+import { anotherDisc, discEnded } from './discEnd';
 import { albumDiscs, discOf, neighbour, type Disc } from './discs';
 
 async function ownLists() {
@@ -32,6 +34,14 @@ export function useDiscs(songs: Track[], current: Track | undefined) {
     setChosen(next.key);
     void queue.replace(next.tracks, index);
   };
+  /** Otro disco cualquiera, desde una canción cualquiera. */
+  const surprise = () => {
+    const next = anotherDisc(shelf, disc?.key, Math.random());
+    put(next, Math.floor(Math.random() * (next?.tracks.length ?? 0)));
+  };
+  const latest = useRef(surprise);
+  latest.current = surprise;
+  useEffect(() => usePlayer.subscribe((now, before) => discEnded(before, now) && latest.current()), []);
   const beside = (by: 1 | -1) => neighbour(shelf, disc?.key, by);
-  return { albums, lists, disc, put, beside, step: (by: 1 | -1) => put(beside(by)) };
+  return { albums, lists, disc, put, surprise, beside, step: (by: 1 | -1) => put(beside(by)) };
 }

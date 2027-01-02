@@ -232,7 +232,7 @@
   "cd.previous": "CD anterior",
   "cd.louder": "Subir volumen",
   "cd.quieter": "Bajar volumen",
-  "cd.songs": "Ver las canciones del disco",
+  "cd.handle": "Caja del disco: arrástrala para girarla y toca su borde para abrirla",
   "cd.homemade": "Grabado en casa",
   "cd.noMatch": "Nada coincide con la búsqueda.",
   "theme.vinyl": "Vinilo",

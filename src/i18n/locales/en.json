@@ -232,7 +232,7 @@
   "cd.previous": "Previous CD",
   "cd.louder": "Volume up",
   "cd.quieter": "Volume down",
-  "cd.songs": "See the songs on this disc",
+  "cd.handle": "Disc case: drag it to turn it and click its edge to open it",
   "cd.homemade": "Burned at home",
   "cd.noMatch": "Nothing matches your search.",
   "theme.vinyl": "Vinyl",

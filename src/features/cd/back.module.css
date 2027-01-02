@@ -1,7 +1,7 @@
 /* La contraportada: lomos a los lados y canciones como en un disco de verdad. */
-.back { position: absolute; left: 544px; top: 90px; display: flex; width: 372px; height: 335px; padding: 4px; gap: 3px; overflow: hidden; visibility: hidden; border-radius: 3px; color: var(--ink); background: var(--bg); font: 500 13px/18px var(--cd-type); cursor: pointer; user-select: none; will-change: transform; }
+.back { position: absolute; left: 544px; top: 90px; display: flex; width: 372px; height: 335px; padding: 4px; gap: 3px; overflow: hidden; visibility: hidden; border-radius: 3px; color: var(--ink); font: 500 13px/18px var(--cd-type); cursor: pointer; user-select: none; will-change: transform; }
 .back button { color: inherit; }
-.spine { flex: none; width: 19px; overflow: hidden; writing-mode: vertical-rl; text-align: center; white-space: nowrap; font-size: 10.5px; line-height: 19px; font-weight: 600; background: var(--side); }
+.spine { flex: none; width: 19px; overflow: hidden; writing-mode: vertical-rl; text-align: center; white-space: nowrap; font-size: 10.5px; line-height: 19px; font-weight: 600; background: color-mix(in srgb, var(--side) 45%, transparent); }
 .spine span { margin-top: 1em; }
 .spine:first-child { transform: rotate(180deg); }
 .sheet { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 8px 6px 4px 10px; }
@@ -10,6 +10,8 @@
 .tabs button[aria-pressed='true'] { color: var(--ink); border-color: currentColor; }
 .body { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 6px 0; }
 .rows { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: none; scrollbar-width: thin; scrollbar-color: var(--hair) transparent; }
+/* La letra usa la misma barra fina que las canciones. */
+.body * { scrollbar-width: thin; scrollbar-color: var(--hair) transparent; }
 .slot { position: absolute; left: 0; right: 0; top: 0; }
 .heading { padding: 8px 0 2px; font-size: 12px; font-weight: 600; color: var(--soft); }
 

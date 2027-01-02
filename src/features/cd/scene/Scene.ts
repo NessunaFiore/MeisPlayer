@@ -1,6 +1,7 @@
 import model from '../../../assets/cd/jewel-case.json';
-import { chain, multiply, perspective, rotateX, rotateY, scale, translate, type Mat } from './matrix';
+import { multiply, perspective, translate, type Mat } from './matrix';
 import { CAMERA, FRAGMENT, KIND, VERTEX } from './shaders';
+import { placesOf, type Mouse, type Pose } from './stance';
 
 /** Píxeles por unidad del modelo. */
 export const UNIT = 169;
@@ -9,9 +10,8 @@ const FAR = 14;
 const UNIFORMS = ['model', 'view', 'kind', 'color', 'solid', 'shown', 'image'] as const;
 
 export type Skin = { cover: WebGLTexture; inside: WebGLTexture; disc: WebGLTexture; back: WebGLTexture };
-/** Dónde está una caja: `turn` gira entera, `door` abre la tapa y `disc*` mueve el disco. */
-export type Pose = { x: number; y: number; z: number; turn: number; door: number; discY: number; discZ: number; discTilt: number; discShown: number; shown: number };
-export type Box = Pose & { skin: Skin };
+/** `glow`: el canto se ilumina para indicar que se abre. */
+export type Box = Pose & { skin: Skin; glow: boolean };
 
 type Part = { count: number; points: WebGLBuffer; normals: WebGLBuffer };
 type Rgb = [number, number, number];
@@ -23,6 +23,17 @@ const SHELL: [string, Rgb][] = [
 ];
 const DARK: Rgb = [0.085, 0.09, 0.1];
 const CLEAR: Rgb = [0.8, 0.86, 0.92];
+const LIGHT: Rgb = [1.1, 1.15, 1.25];
+
+/** Dos triángulos que cubren un cuadrado, de -1 a 1. */
+const SQUARE = [[-1, -1], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]] as const;
+/** El papel de la contraportada y el canto por donde se abre: el modelo no los trae. */
+const EXTRAS = {
+  'Extra/Paper': { normal: [0, 0, -1], spot: (a: number, b: number) => [a * 1.09, b * 0.985, -0.0524] },
+  'Extra/Edge': { normal: [1, 0, 0], spot: (a: number, b: number) => [1.1024, b * 0.994, a * 0.054] },
+};
+/** Como el modelo: enteros que valen el doble al dibujarse. */
+const packed = (values: number[], size: number) => new Uint8Array(new Int16Array(values.map((v) => Math.round((v / size) * 32767))).buffer);
 
 const bytes = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
@@ -41,7 +52,11 @@ export class Scene {
     gl.enableVertexAttribArray(this.position);
     gl.enableVertexAttribArray(this.normal);
     for (const part of model.parts) {
-      this.parts.set(`${part.o}/${part.m}`, { count: part.n, points: this.buffer(part.p), normals: this.buffer(part.q) });
+      this.parts.set(`${part.o}/${part.m}`, { count: part.n, points: this.buffer(bytes(part.p)), normals: this.buffer(bytes(part.q)) });
+    }
+    for (const [name, { normal, spot }] of Object.entries(EXTRAS)) {
+      const points = packed(SQUARE.flatMap(([a, b]) => spot(a, b)), 2);
+      this.parts.set(name, { count: SQUARE.length, points: this.buffer(points), normals: this.buffer(packed(SQUARE.flatMap(() => normal), 1)) });
     }
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
@@ -82,7 +97,7 @@ export class Scene {
   }
 
   /** `center`: dónde queda la caja dentro del lienzo. `mouse`, de -1 a 1, la inclina un poco. */
-  render(boxes: Box[], center: { x: number; y: number }, mouse: { x: number; y: number }): void {
+  render(boxes: Box[], center: { x: number; y: number }, mouse: Mouse): void {
     const { gl, canvas } = this;
     const { clientWidth: width, clientHeight: height } = canvas;
     if (width === 0 || height === 0) return;
@@ -97,18 +112,15 @@ export class Scene {
     [...boxes].sort((a, b) => a.z - b.z).forEach((box) => box.shown >= 0.01 && this.box(box, mouse));
   }
 
-  private box(box: Box, mouse: { x: number; y: number }): void {
+  private box(box: Box, mouse: Mouse): void {
     const { gl } = this;
     const { skin, shown } = box;
-    const [hingeX = 0, hingeZ = 0] = model.hinge;
-    const facing = 1 - Math.abs(box.turn) / Math.PI;
-    const base = chain(translate(box.x, box.y, box.z), rotateY(box.turn + mouse.x * 0.07 * facing), rotateX(mouse.y * 0.05 * facing));
-    const lid = chain(base, translate(hingeX, 0, hingeZ), rotateY(-box.door), translate(-hingeX, 0, -hingeZ));
+    const { box: base, lid, disc } = placesOf(box, mouse);
     for (const [material, color] of SHELL) this.draw(`Back/${material}`, KIND.plastic, base, color, 1, shown, skin.back);
+    this.draw('Extra/Paper', KIND.plastic, base, DARK, 1, shown, skin.back);
     this.draw('Front/Cover', KIND.cover, lid, DARK, 1, shown, skin.cover);
     this.draw('Front/Cover', KIND.inside, lid, DARK, 1, shown, skin.inside);
     if (box.discShown > 0.01) {
-      const disc = chain(base, translate(0.1, box.discY, -0.018 + box.discZ), rotateX(box.discTilt), scale(1));
       // Solo la cara que mira: al desvanecerse no se transparenta la de detrás.
       gl.enable(gl.CULL_FACE);
       this.draw('CD/Material.001', KIND.disc, disc, DARK, box.discShown, shown, skin.disc);
@@ -118,6 +130,7 @@ export class Scene {
     gl.depthMask(false);
     this.draw('Back/Translucent', KIND.glass, base, CLEAR, 0.05, shown);
     this.draw('Front/Translucent', KIND.glass, lid, CLEAR, 0.05, shown);
+    if (box.glow) this.draw('Extra/Edge', KIND.plastic, base, LIGHT, 0.55, shown);
     gl.depthMask(true);
   }
 
@@ -138,11 +151,11 @@ export class Scene {
     gl.drawArrays(gl.TRIANGLES, 0, part.count);
   }
 
-  private buffer(data: string): WebGLBuffer {
+  private buffer(data: Uint8Array): WebGLBuffer {
     const { gl } = this;
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, bytes(data), gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     return buffer;
   }
 }

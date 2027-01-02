@@ -1,6 +1,10 @@
 .app { position: relative; overflow: hidden; }
-.canvas { position: absolute; left: 0; top: 0; width: 944px; height: 556px; pointer-events: none; }
+.area[data-dragging], .area[data-dragging] * { cursor: grabbing !important; }
+.canvas { position: absolute; left: 0; top: 0; width: 1180px; height: 556px; pointer-events: none; }
 /* Sombra fija: calcularla sobre el lienzo en cada fotograma daba tirones. */
 .shadow { position: absolute; left: 548px; top: 100px; width: 364px; height: 336px; opacity: 0; background: var(--cd-shadow); filter: blur(13px); pointer-events: none; will-change: transform, opacity; }
-.hit { position: absolute; left: 544px; top: 84px; width: 372px; height: 346px; border-radius: var(--radius-sm); }
+/* Toda la zona de la caja: dentro se mira qué pieza hay bajo el cursor. */
+.handle { position: absolute; left: 500px; top: 0; width: 680px; height: 556px; touch-action: none; }
+.handle[hidden] { display: none; }
+.handle:focus-visible { outline-offset: -4px; }
 .flat { position: absolute; left: 556px; top: 84px; width: 346px; height: 346px; border-radius: var(--radius-sm); }

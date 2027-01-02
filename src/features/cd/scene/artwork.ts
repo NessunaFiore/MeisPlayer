@@ -1,5 +1,5 @@
 import { dominantColor } from '../../../hooks/dominant';
-import { PAPER, PEN, PRINT, discTone, type DiscTone } from '../../../styles/disc';
+import { PAPER, PEN, PRINT, discTone, readable, type DiscTone } from '../../../styles/disc';
 import type { Scene, Skin } from './Scene';
 
 /** Lo que se imprime en la caja y en el disco. `mixed`: grabado en casa, con el nombre a mano. */
@@ -44,6 +44,20 @@ function flat(color: string) {
     g.fillStyle = color;
     g.fillRect(0, 0, side, side);
   };
+}
+
+/** La portada difuminada sobre su color, tan marcada como se pueda sin que las letras dejen de leerse. */
+function blurred(g: CanvasRenderingContext2D, image: HTMLImageElement, side: number, tone: DiscTone) {
+  for (const strength of [0.5, 0.4, 0.3, 0.2, 0.1]) {
+    flat(tone.bg)(g, side);
+    g.globalAlpha = strength;
+    g.filter = 'blur(5px)';
+    fill(g, image, side, 12);
+    g.filter = 'none';
+    g.globalAlpha = 1;
+    if (readable(g.getImageData(0, 0, side, side).data, tone.ink)) return;
+  }
+  flat(tone.bg)(g, side);
 }
 
 function handwritten(look: Look) {
@@ -105,7 +119,7 @@ export async function artwork(scene: Scene, look: Look): Promise<Artwork> {
     cover: image ? sheet(512, (g, side) => fill(g, image, side)) : handwritten(look),
     disc: image ? printed(look, image) : burned(look),
     inside,
-    back: sheet(64, flat(tone.bg)),
+    back: image ? sheet(256, (g, side) => blurred(g, image, side, tone)) : sheet(64, flat(tone.bg)),
   };
   return {
     tone,
