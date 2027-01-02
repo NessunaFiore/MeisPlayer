@@ -68,6 +68,14 @@ impl Twins {
         }
     }
 
+    /// The files among these that are known to be an online song.
+    pub fn known(&self, tracks: &[Track]) -> Vec<(String, String)> {
+        let files = tracks.iter().filter(|t| portable(t).is_none());
+        files
+            .filter_map(|t| Some((t.id.clone(), self.online.get(&t.id)?.clone())))
+            .collect()
+    }
+
     /// What travels for this song; `None` for a file nobody else could open.
     pub fn travelling(&self, track: &Track) -> Option<Track> {
         if matches!(track.source, TrackRef::Stream { .. }) {

@@ -8,7 +8,7 @@ use super::client::{Client, Reply};
 use super::group::Session;
 use super::local::{exchange, fingerprint, load, prepare, save, Now, Outcome, Peer};
 use super::state::Shared;
-use super::watch::spend;
+use super::watch::{self, spend};
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
 
@@ -31,6 +31,11 @@ pub struct Round {
     pub outcome: Outcome,
     /// The group changed its secret; each box is for one linked phone.
     pub moved: Option<BTreeMap<String, String>>,
+    /// Fingerprint of the lists just before merging and just after.
+    before: String,
+    pub after: String,
+    /// Something changed here after the copy was made.
+    pub missed: bool,
 }
 
 /// What this device would upload now, if the server does not have it yet.
@@ -42,6 +47,24 @@ pub async fn news(db: &Db, now: &Now) -> AppResult<Option<(Shared, String)>> {
         Ok((load(c)?.sent != print).then_some((shared, print)))
     })
     .await
+}
+
+/// The server takes up to this much; a longer one would be refused every time.
+const LARGEST: usize = 1_000_000;
+
+/// The history is the first thing to stay behind when a library is huge.
+fn fitting(session: &Session, mut shared: Shared) -> AppResult<String> {
+    let whole = session.seal(&shared)?;
+    if whole.len() <= LARGEST {
+        return Ok(whole);
+    }
+    shared.plays.clear();
+    shared.skips.clear();
+    let lists = session.seal(&shared)?;
+    if lists.len() <= LARGEST {
+        return Ok(lists);
+    }
+    Err(AppError::InvalidInput("la biblioteca es demasiado grande"))
 }
 
 struct Turn<'a> {
@@ -67,14 +90,25 @@ impl Turn<'_> {
             })
             .await?;
         let (copy, print) = match upload {
-            Some((shared, print)) => (Some(self.session.seal(&shared)?), Some(print)),
+            Some((shared, print)) => (Some(fitting(self.session, shared)?), Some(print)),
             None => (None, None),
         };
         let keys = &self.session.keys;
         let reply = self
             .client
             .exchange(keys, &self.session.device, &seen, copy, at)
-            .await?;
+            .await;
+        if reply.is_err() && self.client.resting(at) {
+            let rest = self.client.rest();
+            self.db
+                .call(move |c| {
+                    let mut local = load(c)?;
+                    local.rest = rest;
+                    save(c, &local)
+                })
+                .await?;
+        }
+        let reply = reply?;
         // Expired or removed there: the next one leaves it again.
         let sent = print.or_else(|| (reply.mine == 0).then(String::new));
         if let Some(sent) = sent {
@@ -112,9 +146,10 @@ impl Turn<'_> {
             .iter_mut()
             .find_map(|r| (!r.moved.is_empty()).then(|| std::mem::take(&mut r.moved)));
         let now = self.now.clone();
-        let outcome = self
+        let (outcome, before, after) = self
             .db
             .call(move |c| {
+                let before = watch::fingerprint(c)?;
                 let outcome = exchange(c, &remotes, &now)?;
                 // After merging: if it stops in between, they are simply asked for again.
                 let mut local = load(c)?;
@@ -126,10 +161,16 @@ impl Turn<'_> {
                     local.sent.clear();
                 }
                 save(c, &local)?;
-                Ok(outcome)
+                Ok((outcome, before, watch::fingerprint(c)?))
             })
             .await?;
-        Ok(Round { outcome, moved })
+        Ok(Round {
+            outcome,
+            moved,
+            before,
+            after,
+            missed: false,
+        })
     }
 }
 
@@ -148,13 +189,15 @@ pub async fn round(
         now,
         asked,
     };
-    let joining = db.call(|c| Ok(load(c)?.shared.name.is_empty())).await?;
+    let joining = db.call(|c| Ok(!load(c)?.active)).await?;
+    let start = db.call(watch::fingerprint).await?;
     // Joining reads before writing: what the others deleted must be known first.
     let upload = if joining { None } else { news(db, now).await? };
     let silent = upload.is_none();
     let reply = turn.request(upload).await?;
     let missing = reply.mine == 0;
     let mut done = turn.merge(reply).await?;
+    done.missed = done.before != start;
     if silent && missing && done.moved.is_none() {
         let reply = turn.request(news(db, now).await?).await?;
         let second = turn.merge(reply).await?;
@@ -162,6 +205,9 @@ pub async fn round(
         done.outcome.settings.extend(second.outcome.settings);
         done.outcome.upload = second.outcome.upload;
         done.moved = second.moved;
+        // The second copy already had what the first one missed.
+        done.missed = second.before != done.after;
+        done.after = second.after;
     }
     Ok(done)
 }

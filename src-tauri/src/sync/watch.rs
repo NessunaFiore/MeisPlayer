@@ -16,7 +16,7 @@ const PAUSED: i64 = 3 * SECOND;
 /// Time between two syncs, by what asks for the second one.
 const AFTER_CHANGE: i64 = MINUTE;
 const AFTER_PAUSE: i64 = 5 * MINUTE;
-const AFTER_OPEN: i64 = 10 * MINUTE;
+const AFTER_OPEN: i64 = 5 * MINUTE;
 
 /// Requests in a day, and how many more when the user asks or the app closes.
 pub const DAILY: u32 = 30;
@@ -60,7 +60,8 @@ impl Watch {
 
     /// The window is in front again: something may have changed elsewhere.
     pub fn opened(&self, now: i64) -> bool {
-        self.rested(AFTER_OPEN) <= now
+        // Starting the app has its own sync.
+        self.last.is_some() && self.rested(AFTER_OPEN) <= now
     }
 
     /// What a sync just left here is not a change of the user.
@@ -69,6 +70,13 @@ impl Watch {
         self.last = Some(now);
         self.changed = None;
         self.paused = None;
+    }
+}
+
+impl Watch {
+    /// Something changed here while the sync was on its way: it goes in the next one.
+    pub fn missed(&mut self, now: i64) {
+        self.changed = Some(now + AFTER_CHANGE);
     }
 }
 
@@ -101,6 +109,9 @@ pub fn fingerprint(db: &mut Connection) -> AppResult<String> {
 /// Counts one request. False when today's allowance is used up.
 pub fn spend(db: &mut Connection, now: i64, asked: bool) -> AppResult<bool> {
     let mut local = load(db)?;
+    if now < local.rest {
+        return Ok(false);
+    }
     let day = now.div_euclid(DAY);
     let used = if local.spent.0 == day {
         local.spent.1
@@ -167,12 +178,12 @@ mod tests {
     }
 
     #[test]
-    fn coming_back_to_the_window_asks_at_most_every_ten_minutes() {
+    fn coming_back_to_the_window_asks_at_most_every_five_minutes() {
         let mut watch = Watch::default();
-        assert!(watch.opened(0));
+        assert!(!watch.opened(0), "starting is not coming back");
         watch.done(0, String::new());
-        assert!(!watch.opened(9 * MINUTE));
-        assert!(watch.opened(10 * MINUTE));
+        assert!(!watch.opened(4 * MINUTE));
+        assert!(watch.opened(5 * MINUTE));
     }
 
     #[test]

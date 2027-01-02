@@ -1,8 +1,7 @@
 //! Notes what changed on this device since the last time.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 
-use ring::digest;
 use rusqlite::{params, Connection};
 
 use super::apply::tracks;
@@ -12,31 +11,8 @@ use super::stamp::Stamp;
 use super::state::{Item, Resume, Shared};
 use super::twins::Twins;
 use crate::error::AppResult;
+use crate::link::crypto::random;
 use crate::model::Track;
-
-/// Two devices that made a list with the same name mean the same list: both give it the same id.
-fn base(name: &str, remote: Option<&str>) -> String {
-    if let Some(remote) = remote {
-        return format!("yt:{remote}");
-    }
-    let name = name.trim().to_lowercase();
-    let hash = digest::digest(&digest::SHA256, name.as_bytes());
-    format!("n:{}", hex(&hash.as_ref()[..12]))
-}
-
-/// A deleted list never comes back, so making it again starts the next one. Devices agree on which.
-fn free(shared: &Shared, ids: &BTreeMap<String, u32>, base: &str) -> String {
-    let taken = |uid: &String| {
-        ids.contains_key(uid) || shared.lists.get(uid).is_some_and(|list| list.deleted)
-    };
-    let mut uid = base.to_owned();
-    let mut copy = 0;
-    while taken(&uid) {
-        copy += 1;
-        uid = format!("{base}#{copy}");
-    }
-    uid
-}
 
 type Found = (u32, String, Option<String>, Option<String>);
 
@@ -62,7 +38,7 @@ fn capture_lists(
     for uid in gone {
         local.ids.remove(&uid);
         if let Some(list) = local.shared.lists.get_mut(&uid) {
-            list.deleted = true;
+            list.delete();
         }
     }
     for (id, name, kind, remote) in found {
@@ -70,7 +46,7 @@ fn capture_lists(
         let uid = match (kind.as_deref(), known) {
             (Some(FAVORITES), _) => FAVORITES.to_owned(),
             (_, Some((uid, _))) => uid.clone(),
-            _ => free(&local.shared, &local.ids, &base(&name, remote.as_deref())),
+            _ => hex(&random::<12>()?),
         };
         local.ids.insert(uid.clone(), id);
         let list = local.shared.lists.entry(uid.clone()).or_default();
@@ -79,7 +55,10 @@ fn capture_lists(
             list.name = name;
             list.named.touch(&now.device, now.at);
         }
+        list.source = list.source.take().or(remote);
         let all = tracks(db, id)?;
+        // Remembered: unlinking a phone or clearing the downloads must not look like a removal.
+        local.stands.extend(twins.known(&all));
         local.stands.extend(twins.pair(&all, list));
         let mut seen = HashSet::new();
         let songs: Vec<Track> = all
@@ -193,6 +172,9 @@ pub fn capture(db: &Connection, local: &mut Local, now: &Now, history: bool) -> 
     local.shared.name.clone_from(&now.name);
     let names = &mut local.shared.devices;
     names.insert(now.device.clone(), now.name.clone());
+    if local.shared.family.is_empty() {
+        local.shared.family = hex(&random::<12>()?);
+    }
     local.shared.trim();
     Ok(twins)
 }

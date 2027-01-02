@@ -77,6 +77,10 @@ impl Client {
         now < self.rest.load(Ordering::Relaxed)
     }
 
+    pub fn rest(&self) -> i64 {
+        self.rest.load(Ordering::Relaxed)
+    }
+
     async fn ask(
         &self,
         method: Method,
@@ -122,6 +126,21 @@ impl Client {
             .ask(Method::POST, keys, device, seen, body, now)
             .await?;
         response.json().await.map_err(network)
+    }
+
+    /// The last word of a mailbox: from here on it only answers with this notice, and nobody,
+    /// not even who still has its old key, can change or erase it.
+    pub async fn close(
+        &self,
+        keys: &Keys,
+        device: &str,
+        notice: String,
+        now: i64,
+    ) -> AppResult<()> {
+        let none = BTreeMap::new();
+        self.ask(Method::PUT, keys, device, &none, notice, now)
+            .await?;
+        Ok(())
     }
 
     pub async fn delete(&self, keys: &Keys, device: &str, now: i64) -> AppResult<()> {

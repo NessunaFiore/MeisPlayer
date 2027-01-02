@@ -8,12 +8,17 @@ mod client;
 #[cfg(test)]
 mod day_tests;
 mod engine;
+mod farewell;
 mod group;
 mod heard;
 mod keys;
+mod lists;
 mod local;
+#[cfg(test)]
+mod lost_tests;
 mod offer;
 mod pack;
+mod place;
 mod round;
 mod seen;
 mod stamp;

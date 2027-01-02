@@ -1,5 +1,6 @@
 //! El grupo de este equipo, guardado cifrado con la cuenta de Windows.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::de::DeserializeOwned;
@@ -11,11 +12,21 @@ use crate::error::{AppError, AppResult};
 use crate::link::crypto::{random, Key};
 use crate::session::vault;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Saved {
     /// Nombre del espacio que escribe este equipo.
     device: String,
     secret: Option<Key>,
+    /// Old mailboxes that still have to be told where the group went.
+    #[serde(default)]
+    owed: Vec<Owed>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Owed {
+    secret: Key,
+    /// The new key, sealed for each linked phone.
+    pub boxes: BTreeMap<String, String>,
 }
 
 pub struct Group {
@@ -63,6 +74,7 @@ impl Group {
             None => Saved {
                 device: hex(&random::<16>()?),
                 secret: None,
+                owed: Vec::new(),
             },
         };
         Ok(Self {
@@ -92,10 +104,38 @@ impl Group {
         self.save(Some(secret))
     }
 
-    /// Same group, another key: the old one stops being enough. Returns the new link.
-    pub fn renew(&mut self) -> AppResult<String> {
-        self.save(Some(random()?))?;
-        self.link()
+    /// Same group, another key: the old one stops being enough. What the old mailbox has to say
+    /// is kept until the server takes it, even if the app closes.
+    pub fn renew(&mut self, boxes: impl FnOnce(&str) -> BTreeMap<String, String>) -> AppResult<()> {
+        let old = self.saved.secret.ok_or(ALONE)?;
+        let secret: Key = random()?;
+        let boxes = boxes(&to_link(&secret));
+        let mut owed = self.saved.owed.clone();
+        owed.push(Owed { secret: old, boxes });
+        // Whoever is still in an older mailbox needs the latest key, not the one in between.
+        if let Some(last) = owed.last().map(|o| o.boxes.clone()) {
+            owed.iter_mut().for_each(|o| o.boxes.clone_from(&last));
+        }
+        self.write(Saved {
+            device: self.saved.device.clone(),
+            secret: Some(secret),
+            owed,
+        })
+    }
+
+    pub fn owed(&self) -> Option<(Session, Owed)> {
+        let owed = self.saved.owed.first()?.clone();
+        let session = Session {
+            keys: Keys::of(&owed.secret),
+            device: self.saved.device.clone(),
+        };
+        Some((session, owed))
+    }
+
+    pub fn told(&mut self, told: &Owed) -> AppResult<()> {
+        let mut next = self.saved.clone();
+        next.owed.retain(|o| o.secret != told.secret);
+        self.write(next)
     }
 
     pub fn leave(&mut self) -> AppResult<()> {
@@ -119,7 +159,12 @@ impl Group {
         let next = Saved {
             device: self.saved.device.clone(),
             secret,
+            owed: self.saved.owed.clone(),
         };
+        self.write(next)
+    }
+
+    fn write(&mut self, next: Saved) -> AppResult<()> {
         if self.unreadable {
             std::fs::copy(&self.file, self.file.with_extension("bad"))?;
             self.unreadable = false;

@@ -6,30 +6,11 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::Value;
 
 use super::local::{Local, FAVORITES, SETTINGS};
+use super::place::{create, delete, exists, follow};
 use super::state::{List, PLAYS, SKIPS};
 use super::twins::Twins;
 use crate::error::AppResult;
 use crate::model::{SettingsPatch, Track};
-
-fn exists(db: &Connection, id: u32) -> AppResult<bool> {
-    let found = db.query_row("SELECT 1 FROM playlists WHERE id = ?1", [id], |_| Ok(()));
-    Ok(found.optional()?.is_some())
-}
-
-fn create(db: &Connection, uid: &str, name: &str) -> AppResult<u32> {
-    let remote = uid.strip_prefix("yt:").and_then(|r| r.split('#').next());
-    if let Some(remote) = remote {
-        let sql = "SELECT id FROM playlists WHERE ytmusic_playlist_id = ?1";
-        if let Some(id) = db.query_row(sql, [remote], |r| r.get(0)).optional()? {
-            return Ok(id);
-        }
-    }
-    db.execute(
-        "INSERT INTO playlists(name, ytmusic_playlist_id, created_at) VALUES(?1, ?2, unixepoch())",
-        params![name, remote],
-    )?;
-    Ok(db.last_insert_rowid() as u32)
-}
 
 /// Every song of a list, local files included.
 pub fn tracks(db: &Connection, id: u32) -> AppResult<Vec<Track>> {
@@ -138,30 +119,32 @@ fn newest(lists: &BTreeMap<String, List>) -> BTreeMap<&str, (i64, &Track)> {
 }
 
 fn apply_lists(db: &Connection, local: &mut Local, twins: &mut Twins) -> AppResult<bool> {
-    let mut changed = false;
+    let mut changed = follow(db, local, twins)?;
+    // First what is gone: an import made again takes the place of the one before.
+    for uid in local.ids.keys().cloned().collect::<Vec<_>>() {
+        if uid != FAVORITES && local.shared.lists.get(&uid).is_some_and(|l| l.deleted) {
+            if let Some(id) = local.ids.remove(&uid) {
+                delete(db, id)?;
+                changed = true;
+            }
+        }
+    }
     let newest = newest(&local.shared.lists);
     for (uid, list) in &local.shared.lists {
+        if list.into.is_some() || (list.deleted && uid != FAVORITES) {
+            continue;
+        }
         let mut id = local.ids.get(uid).copied();
         if uid == FAVORITES {
             let sql = "SELECT id FROM playlists WHERE system_kind = 'favorites'";
             id = Some(db.query_row(sql, [], |r| r.get(0))?);
-        } else if list.deleted {
-            if let Some(id) = id {
-                db.execute("DELETE FROM playlist_items WHERE playlist_id = ?1", [id])?;
-                db.execute(
-                    "DELETE FROM playlists WHERE id = ?1 AND system_kind IS NULL",
-                    [id],
-                )?;
-                local.ids.remove(uid);
-                changed = true;
-            }
-            continue;
         }
         let id = match id {
             Some(id) if exists(db, id)? => id,
             _ => {
                 changed = true;
-                create(db, uid, &list.name)?
+                let taken: Vec<u32> = local.ids.values().copied().collect();
+                create(db, list, &taken)?
             }
         };
         local.ids.insert(uid.clone(), id);

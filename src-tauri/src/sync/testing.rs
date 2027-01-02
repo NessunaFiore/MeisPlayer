@@ -92,6 +92,22 @@ async fn exchange(
     (StatusCode::OK, reply.to_string())
 }
 
+async fn close(
+    State(mailbox): State<Mailbox>,
+    Path((_, device)): Path<(String, String)>,
+    body: String,
+) -> StatusCode {
+    let mut inside = lock(&mailbox.0);
+    if inside.refusing {
+        return StatusCode::SERVICE_UNAVAILABLE;
+    }
+    inside.copies.clear();
+    inside
+        .copies
+        .insert(device, (now_ms().unsigned_abs(), body));
+    StatusCode::NO_CONTENT
+}
+
 async fn remove(State(mailbox): State<Mailbox>, Path((_, device)): Path<(String, String)>) {
     lock(&mailbox.0).copies.remove(&device);
 }
@@ -101,7 +117,7 @@ pub async fn stand_in() -> (Client, Mailbox) {
     let app = axum::Router::new()
         .route(
             "/vaults/{vault}/slots/{device}",
-            post(exchange).delete(remove),
+            post(exchange).delete(remove).put(close),
         )
         .with_state(mailbox.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")

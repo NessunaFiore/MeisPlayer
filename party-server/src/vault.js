@@ -40,12 +40,32 @@ async function extend(storage, devices, now) {
 /**
  * One sync is one request: POST leaves this device's copy, if it changed, and answers with the
  * others' copies that are not in `seen`. Reading alone writes nothing.
+ * PUT closes the mailbox with a last notice: what removed devices still know is of no use on it.
  * `read` returns the body, or null when it is too big; `mayCreate` is asked before a new mailbox.
  */
 export async function handle(storage, { method, device, token, seen, read, mayCreate }, now) {
   const given = await digest(token);
   const auth = await storage.get('auth');
   if (auth && auth !== given) return { status: 401 };
+
+  // The group moved to another key: this is all that is left to say, to everyone who still asks.
+  const closed = await storage.get('closed');
+  if (closed) {
+    if (method !== 'POST') return { status: 204 };
+    const { device: from, rev, data } = closed;
+    return { status: 200, json: { mine: rev, slots: from === device ? [] : [{ device: from, rev, data }] } };
+  }
+
+  if (method === 'PUT' && device) {
+    const data = await read();
+    if (!data) return { status: 413 };
+    if (!auth && !(await mayCreate())) return { status: 429 };
+    await wipe(storage);
+    await storage.put('auth', given);
+    await storage.put('closed', { device, rev: now, data });
+    await storage.setAlarm(now + KEEP);
+    return { status: 204 };
+  }
 
   if (method === 'POST' && device) {
     const body = await read();
@@ -77,10 +97,6 @@ export async function handle(storage, { method, device, token, seen, read, mayCr
   if (method === 'DELETE' && device) {
     await storage.delete(`slot:${device}`);
     if ((await storage.list({ prefix: 'slot:' })).size === 0) await wipe(storage);
-    return { status: 204 };
-  }
-  if (method === 'DELETE') {
-    await wipe(storage);
     return { status: 204 };
   }
   return { status: 405 };

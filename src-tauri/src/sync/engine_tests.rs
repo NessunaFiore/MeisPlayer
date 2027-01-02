@@ -4,6 +4,7 @@ use crate::model::{QueueItem, RepeatMode, Track};
 use crate::player::{Controller, PlayQueue, Saved};
 use crate::sync::round::Round;
 use crate::sync::state::tests::song;
+use crate::sync::state::Shared;
 use crate::sync::testing::{database, group, stand_in, Mailbox};
 
 fn now(session: &Session, resume: Option<Vec<Track>>) -> Now {

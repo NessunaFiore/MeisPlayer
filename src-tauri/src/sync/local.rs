@@ -9,6 +9,7 @@ use serde_json::Value;
 use super::apply::apply;
 use super::capture::capture;
 use super::keys::hex;
+use super::lists::twins as twins_of;
 use super::seen::capture_settings;
 use super::stamp::Conflict;
 use super::state::{Resume, Shared};
@@ -50,6 +51,10 @@ pub struct Local {
     pub conflicts: Vec<Conflict>,
     /// Day (UTC) and requests made in it.
     pub spent: (i64, u32),
+    /// The server asked to be left alone until then.
+    pub rest: i64,
+    /// In a group now. After leaving, what was agreed is kept in case it comes back.
+    pub active: bool,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -101,10 +106,29 @@ pub fn save(db: &Connection, local: &Local) -> AppResult<()> {
     Ok(())
 }
 
-/// Leaving the group: the next one starts as a plain union.
-pub fn forget(db: &mut Connection) -> AppResult<()> {
-    db.execute("DELETE FROM sync_state", [])?;
-    Ok(())
+/// Out of the group. Coming back to the same one goes on from here, so that what was removed
+/// meanwhile is not taken for something new.
+pub fn set_aside(db: &mut Connection) -> AppResult<()> {
+    let mut local = load(db)?;
+    local.active = false;
+    local.sent.clear();
+    local.peers.clear();
+    local.conflicts.clear();
+    save(db, &local)
+}
+
+/// A new group: a plain union with whoever joins. The day's allowance is still the same.
+pub fn start_over(db: &mut Connection) -> AppResult<()> {
+    let local = load(db)?;
+    save(db, &afresh(&local))
+}
+
+fn afresh(local: &Local) -> Local {
+    Local {
+        spent: local.spent,
+        rest: local.rest,
+        ..Local::default()
+    }
 }
 
 /// The user cleared the history: tell the other devices. `at` is in seconds.
@@ -171,15 +195,21 @@ pub fn exchange(db: &mut Connection, remotes: &[Shared], now: &Now) -> AppResult
     let transaction = db.transaction()?;
     let mut local = load(&transaction)?;
     let history = enabled_history(&transaction)?;
-    // Deletions of lists this device has not met count before it names its own.
-    for remote in remotes {
-        for (uid, list) in &remote.lists {
-            if list.deleted && !local.ids.contains_key(uid) {
-                local.shared.lists.entry(uid.clone()).or_default().deleted = true;
-            }
-        }
+    let back = !local.active
+        && !local.shared.family.is_empty()
+        && remotes.iter().any(|r| r.family == local.shared.family);
+    let first = !local.active && !back;
+    if first {
+        local = afresh(&local);
+        // Who joins takes the name of the group, so that whoever left still knows it.
+        let families = remotes.iter().map(|r| &r.family);
+        local.shared.family = families
+            .filter(|f| !f.is_empty())
+            .min()
+            .cloned()
+            .unwrap_or_default();
     }
-    let first = local.shared.name.is_empty();
+    local.active = true;
     let mut twins = capture(&transaction, &mut local, now, history)?;
     if !first {
         capture_settings(&transaction, &mut local, now, false)?;
@@ -187,7 +217,11 @@ pub fn exchange(db: &mut Connection, remotes: &[Shared], now: &Now) -> AppResult
     let nothing_new = !first && local.sent == fingerprint(&local.shared)?;
     let mut found = Vec::new();
     for remote in remotes {
+        let twins = twins_of(&local, remote);
         found.extend(local.shared.merge(remote));
+        for (theirs, mine) in twins {
+            local.shared.unite(&theirs, &mine);
+        }
     }
     note(&mut local, found);
     if first {

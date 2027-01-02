@@ -19,6 +19,8 @@ pub struct Shared {
     pub name: String,
     /// How each device calls itself, by its id in the stamps.
     pub devices: BTreeMap<String, String>,
+    /// Tells this group from any other, even after its key changes.
+    pub family: String,
     /// Only the writer's own; never merged.
     pub resume: Option<Resume>,
     pub lists: BTreeMap<String, List>,
@@ -50,8 +52,14 @@ pub struct Resume {
 pub struct List {
     pub name: String,
     pub named: Stamp,
+    /// Where it was imported from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
     /// A list never comes back: its id is not reused.
     pub deleted: bool,
+    /// Turned out to be the same list as this other one, which has everything now.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub into: Option<String>,
     pub items: BTreeMap<String, Item>,
     pub order: Vec<String>,
     pub ordered_at: i64,
@@ -110,9 +118,24 @@ impl List {
             .collect()
     }
 
-    fn merge(&mut self, uid: &str, other: &List) -> Vec<Conflict> {
+    /// Nothing else is kept of it, so every device ends up with the same.
+    pub fn delete(&mut self) {
+        *self = List {
+            deleted: true,
+            ..List::default()
+        };
+    }
+
+    pub(super) fn merge(&mut self, uid: &str, other: &List) -> Vec<Conflict> {
         let mut found = Vec::new();
-        self.deleted |= other.deleted;
+        if self.deleted || other.deleted {
+            self.delete();
+            return found;
+        }
+        self.source = [self.source.take(), other.source.clone()]
+            .into_iter()
+            .flatten()
+            .min();
         let was = Choice::of(self.name.as_str(), &self.named);
         if settle(
             (&mut self.name, &mut self.named),
@@ -143,10 +166,6 @@ impl List {
                 let theirs = Choice::of(!theirs.removed, &theirs.stamp);
                 found.push(Conflict::new(Kind::Song, uid, id, was, theirs));
             }
-        }
-        // Nothing to decide about a list that is gone.
-        if self.deleted {
-            found.clear();
         }
         found
     }
@@ -209,13 +228,9 @@ impl Shared {
     /// Adds what the other copy has. What both changed without seeing each other is returned.
     pub fn merge(&mut self, other: &Shared) -> Vec<Conflict> {
         let mut found = Vec::new();
-        for (uid, list) in &other.lists {
-            match self.lists.get_mut(uid) {
-                Some(mine) => found.extend(mine.merge(uid, list)),
-                None => {
-                    self.lists.insert(uid.clone(), list.clone());
-                }
-            }
+        self.merge_lists(other, &mut found);
+        if self.family.is_empty() || (!other.family.is_empty() && other.family < self.family) {
+            self.family.clone_from(&other.family);
         }
         for (id, name) in &other.devices {
             let mine = self.devices.entry(id.clone()).or_default();

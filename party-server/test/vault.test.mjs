@@ -120,10 +120,26 @@ test('removing the last device removes everything', async () => {
   assert.equal((await ask(storage, 'DELETE', pc)).status, 204);
   assert.equal(storage.map.size, 0);
   assert.equal(storage.alarm, null);
+});
+
+test('once closed, whoever has the old token can only read the notice', async () => {
+  const storage = memory();
   await sync(storage, pc, { body: 'x' });
   await sync(storage, phone, { body: 'y' });
-  assert.equal((await ask(storage, 'DELETE')).status, 204);
-  assert.equal(storage.map.size, 0);
+  assert.equal((await ask(storage, 'PUT', pc, { body: 'moved', by: 'b'.repeat(64) })).status, 401);
+  assert.equal((await ask(storage, 'PUT', pc, { body: 'moved', now: 2000 })).status, 204);
+  const notice = { mine: 2000, slots: [{ device: pc, rev: 2000, data: 'moved' }] };
+  for (const method of ['DELETE', 'PUT', 'POST']) await ask(storage, method, phone, { body: 'mine', now: 3000 });
+  await ask(storage, 'DELETE', pc);
+  assert.deepEqual((await sync(storage, phone, { body: 'mine' })).json, notice);
+  assert.ok(![...storage.map.keys()].some((key) => key.startsWith('slot:')), 'no copies are left');
+});
+
+test('a whole mailbox cannot be erased at once', async () => {
+  const storage = memory();
+  await sync(storage, pc, { body: 'x' });
+  assert.equal((await ask(storage, 'DELETE')).status, 405);
+  assert.equal((await sync(storage, phone)).json.slots.length, 1);
 });
 
 test('expires sooner while one device uses it, and the date moves at most once a week', async () => {

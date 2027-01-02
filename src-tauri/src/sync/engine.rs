@@ -5,12 +5,13 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::client::Client;
+use super::farewell::tell;
 use super::group::{Group, Session};
 use super::heard::playing;
-use super::local::{choose, forget, load, save, Now, Outcome};
+use super::local::{choose, load, save, set_aside, start_over, Now, Outcome};
 use super::offer::{dismiss, key, offer};
 use super::round::{news, round, Pending};
-use super::state::{Resume, Shared};
+use super::state::Resume;
 use super::view::{clashes, ResumeOffer, SyncConflict, SyncStatus};
 use super::watch::{fingerprint, Watch};
 use crate::db::Db;
@@ -82,7 +83,8 @@ impl Engine {
     pub async fn create(&self) -> AppResult<()> {
         let _busy = self.running.lock().await;
         lock(&self.group).create()?;
-        self.fresh().await
+        *lock(&self.seen) = Seen::default();
+        self.db.call(start_over).await
     }
 
     pub async fn join(&self, link: &str) -> AppResult<()> {
@@ -117,7 +119,7 @@ impl Engine {
 
     async fn fresh(&self) -> AppResult<()> {
         *lock(&self.seen) = Seen::default();
-        self.db.call(forget).await
+        self.db.call(set_aside).await
     }
 
     /// A device was removed: the group moves to a new key. `boxes` seals it for those who stay.
@@ -136,30 +138,16 @@ impl Engine {
                 "could not read the mailbox before moving"
             );
         }
-        let link = lock(&self.group).renew()?;
-        let mut notice = Shared {
-            moved: boxes(&link),
-            ..Shared::default()
-        };
-        // Also read by the one that was removed: an empty notice would not look like one.
-        notice.moved.insert(String::new(), String::new());
-        let peers = self.db.call(|c| {
-            let mut local = load(c)?;
-            local.sent.clear();
-            let peers = std::mem::take(&mut local.peers);
-            save(c, &local)?;
-            Ok(peers)
-        });
-        let peers = peers.await?;
-        let copy = old.seal(&notice)?;
-        let none = BTreeMap::new();
-        self.client
-            .exchange(&old.keys, &old.device, &none, Some(copy), now_ms())
+        lock(&self.group).renew(boxes)?;
+        self.db
+            .call(|c| {
+                let mut local = load(c)?;
+                local.sent.clear();
+                local.peers.clear();
+                save(c, &local)
+            })
             .await?;
-        for device in peers.keys() {
-            self.erase(&old, device).await;
-        }
-        Ok(())
+        tell(&self.group, &self.client).await
     }
 
     fn now(&self, session: &Session) -> Now {
@@ -214,9 +202,14 @@ impl Engine {
         let Ok(session) = session else {
             return Ok(None);
         };
+        if let Err(error) = tell(&self.group, &self.client).await {
+            tracing::warn!(code = error.code(), "the old mailbox does not know yet");
+        }
         let done = self.sync(&session, asked).await;
-        let lists = self.db.call(fingerprint).await?;
-        lock(&self.watch).done(now_ms(), lists);
+        if done.is_err() {
+            let lists = self.db.call(fingerprint).await?;
+            lock(&self.watch).done(now_ms(), lists);
+        }
         lock(&self.seen).failed = done.is_err();
         done.map(Some)
     }
@@ -225,6 +218,13 @@ impl Engine {
         lock(&self.seen).answered = None;
         let now = self.now(session);
         let done = round(&self.db, &self.client, session, &now, asked).await?;
+        {
+            let mut watch = lock(&self.watch);
+            watch.done(now_ms(), done.after);
+            if done.missed {
+                watch.missed(now_ms());
+            }
+        }
         if done.moved.is_some() {
             // Only linked phones get the new key by themselves.
             self.part().await?;
