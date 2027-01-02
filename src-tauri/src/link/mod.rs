@@ -8,6 +8,7 @@ mod connection;
 pub(crate) mod crypto;
 mod discovery;
 mod hub;
+mod mailbox;
 mod orders;
 mod outlet;
 mod pairing;

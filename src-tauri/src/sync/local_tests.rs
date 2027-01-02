@@ -8,14 +8,20 @@ pub fn database() -> Connection {
     connection
 }
 
-pub fn round(db: &mut Connection, at: i64, remotes: &[Shared]) -> Outcome {
-    let now = Now {
-        name: "pc".to_owned(),
+pub fn now_on(device: &str, at: i64) -> Now {
+    Now {
+        device: device.to_owned(),
+        name: device.to_owned(),
         resume: None,
         playing: false,
         at,
-    };
-    exchange(db, remotes, now).expect("exchange")
+    }
+}
+
+pub fn round(db: &mut Connection, at: i64, remotes: &[Shared]) -> Outcome {
+    // Each test database stays in one place, which makes a handy id.
+    let device = format!("{:p}", std::ptr::from_ref(db));
+    exchange(db, remotes, &now_on(&device, at)).expect("exchange")
 }
 
 fn favorites(db: &mut Connection) -> Vec<String> {
@@ -172,7 +178,7 @@ fn an_unknown_setting_value_is_not_pushed_back_over() {
     round(&mut b, 100, &[]);
     let mut newer = Shared::default();
     let setting = crate::sync::state::Setting {
-        at: 200,
+        stamp: crate::sync::stamp::Stamp::new("newer", 200),
         value: serde_json::json!("from-a-newer-version"),
     };
     newer.settings.insert("theme".to_owned(), setting);
@@ -265,12 +271,11 @@ fn a_local_song_does_not_lend_its_position_to_the_next_one() {
         path: "C:/music/file.mp3".to_owned(),
     };
     let now = Now {
-        name: "pc".to_owned(),
         resume: Some((vec![file, song("next")], 90_000)),
         playing: true,
-        at: 100,
+        ..now_on("pc", 100)
     };
-    let upload = exchange(&mut db, &[], now).expect("exchange").upload;
+    let upload = exchange(&mut db, &[], &now).expect("exchange").upload;
     assert!(upload.resume.is_none(), "{:?}", upload.resume);
 }
 
@@ -278,16 +283,15 @@ fn a_local_song_does_not_lend_its_position_to_the_next_one() {
 fn a_paused_player_that_never_published_does_not_claim_to_be_the_latest() {
     let mut db = database();
     let paused = |playing| Now {
-        name: "pc".to_owned(),
         resume: Some((vec![song("one")], 5_000)),
         playing,
-        at: 100,
+        ..now_on("pc", 100)
     };
-    let upload = exchange(&mut db, &[], paused(false))
+    let upload = exchange(&mut db, &[], &paused(false))
         .expect("exchange")
         .upload;
     assert!(upload.resume.is_none());
-    let upload = exchange(&mut db, &[], paused(true))
+    let upload = exchange(&mut db, &[], &paused(true))
         .expect("exchange")
         .upload;
     assert_eq!(upload.resume.map(|r| (r.at, r.since)), Some((100, 100)));

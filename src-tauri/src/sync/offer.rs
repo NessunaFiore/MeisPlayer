@@ -3,7 +3,7 @@
 use rusqlite::Connection;
 
 use super::local::{load, save};
-use super::state::{Resume, Shared};
+use super::state::Resume;
 use crate::error::AppResult;
 
 /// Answered offers remembered.
@@ -16,13 +16,14 @@ pub fn key(device: &str, resume: &Resume) -> String {
 }
 
 /// The latest thing played elsewhere, if newer than here and than what was already answered.
-pub fn offer(db: &mut Connection, remotes: &[Shared]) -> AppResult<Option<(String, Resume)>> {
+pub fn offer(db: &mut Connection) -> AppResult<Option<(String, Resume)>> {
     let local = load(db)?;
     let own = local.shared.resume.as_ref().map_or(0, |r| r.at);
     let after = own.max(local.answered_at);
     // Drop what was answered before picking the latest, or it would hide the rest.
-    Ok(remotes
-        .iter()
+    Ok(local
+        .peers
+        .values()
         .filter_map(|r| Some((&r.name, r.resume.as_ref()?)))
         .filter(|(device, resume)| {
             resume.at > after && !local.answered.contains(&key(device, resume))
@@ -46,19 +47,20 @@ pub fn dismiss(db: &mut Connection, shown: &str, at: i64, now: i64) -> AppResult
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sync::local::Peer;
     use crate::sync::state::tests::song;
 
-    fn played(device: &str, id: &str, at: i64, since: i64) -> Shared {
+    fn played(device: &str, id: &str, at: i64, since: i64) -> Peer {
         let resume = Resume {
             tracks: vec![song(id)],
             position_ms: 0,
             at,
             since,
         };
-        Shared {
+        Peer {
+            rev: 1,
             name: device.to_owned(),
             resume: Some(resume),
-            ..Shared::default()
         }
     }
 
@@ -66,8 +68,15 @@ mod tests {
         found.map(|(_, r)| r.tracks[0].title.clone())
     }
 
-    fn shown(db: &mut Connection, remotes: &[Shared]) -> Option<String> {
-        title(offer(db, remotes).expect("offer"))
+    fn among(db: &mut Connection, peers: &[Peer]) -> Option<(String, Resume)> {
+        let mut local = load(db).expect("load");
+        local.peers = peers.iter().map(|p| (p.name.clone(), p.clone())).collect();
+        save(db, &local).expect("save");
+        offer(db).expect("offer")
+    }
+
+    fn shown(db: &mut Connection, peers: &[Peer]) -> Option<String> {
+        title(among(db, peers))
     }
 
     fn database() -> Connection {
@@ -76,8 +85,8 @@ mod tests {
         db
     }
 
-    fn answer(db: &mut Connection, remotes: &[Shared]) {
-        let (device, resume) = offer(db, remotes).expect("offer").expect("shown");
+    fn answer(db: &mut Connection, peers: &[Peer]) {
+        let (device, resume) = among(db, peers).expect("shown");
         dismiss(db, &key(&device, &resume), resume.at, 1_000).expect("dismiss");
     }
 

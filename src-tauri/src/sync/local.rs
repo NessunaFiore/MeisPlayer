@@ -2,19 +2,22 @@
 
 use std::collections::BTreeMap;
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::apply::{apply, tracks};
+use super::apply::apply;
+use super::capture::capture;
 use super::keys::hex;
 use super::seen::capture_settings;
-use super::state::{portable, Resume, Shared};
+use super::stamp::Conflict;
+use super::state::{Resume, Shared};
 use crate::error::AppResult;
-use crate::link::crypto::random;
 use crate::model::Track;
 
 pub const FAVORITES: &str = "favorites";
+/// Clashes kept waiting for an answer.
+const CONFLICTS: usize = 50;
 /// Settings that mean the same on every device.
 pub const SETTINGS: [&str; 7] = [
     "language",
@@ -37,9 +40,30 @@ pub struct Local {
     /// The last "continue here" offers the user answered, and the newest of them.
     pub answered: Vec<String>,
     pub answered_at: i64,
+    /// Online song each file of this device was matched with.
+    pub stands: BTreeMap<String, String>,
+    /// The other devices, as last read.
+    pub peers: BTreeMap<String, Peer>,
+    /// Fingerprint of the last copy the server took from this device.
+    pub sent: String,
+    /// Waiting for the user to choose.
+    pub conflicts: Vec<Conflict>,
+    /// Day (UTC) and requests made in it.
+    pub spent: (i64, u32),
 }
 
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Peer {
+    pub rev: u64,
+    pub name: String,
+    pub resume: Option<Resume>,
+}
+
+#[derive(Clone)]
 pub struct Now {
+    /// Short id of this device in the stamps.
+    pub device: String,
     pub name: String,
     /// What the player holds: current song onwards, and its position.
     pub resume: Option<(Vec<Track>, u32)>,
@@ -103,162 +127,51 @@ fn enabled_history(db: &Connection) -> AppResult<bool> {
     Ok(value.as_deref() != Some("false"))
 }
 
-/// A deleted list never comes back, so importing it again starts the next one. Devices agree on which.
-fn imported(shared: &Shared, remote: &str) -> String {
-    let deleted = |uid: &String| shared.lists.get(uid).is_some_and(|l| l.deleted);
-    let mut uid = format!("yt:{remote}");
-    let mut copy = 0;
-    while deleted(&uid) {
-        copy += 1;
-        uid = format!("yt:{remote}#{copy}");
-    }
-    uid
+/// Tells whether two copies say the same.
+pub fn fingerprint(shared: &Shared) -> AppResult<String> {
+    let json = serde_json::to_vec(shared)?;
+    let hash = ring::digest::digest(&ring::digest::SHA256, &json);
+    Ok(hex(&hash.as_ref()[..16]))
 }
 
-fn capture_lists(db: &Connection, local: &mut Local, at: i64) -> AppResult<()> {
-    let mut statement =
-        db.prepare("SELECT id, name, system_kind, ytmusic_playlist_id FROM playlists")?;
-    let found = statement
-        .query_map([], |r| {
-            Ok((
-                r.get::<_, u32>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, Option<String>>(2)?,
-                r.get::<_, Option<String>>(3)?,
-            ))
-        })?
-        .collect::<Result<Vec<_>, _>>()?;
-    let mut present = Vec::new();
-    for (id, name, kind, remote) in found {
-        let known = local
-            .ids
-            .iter()
-            .find(|(_, i)| **i == id)
-            .map(|(u, _)| u.clone());
-        let uid = match (kind.as_deref(), known, remote) {
-            (Some(FAVORITES), _, _) => FAVORITES.to_owned(),
-            (_, Some(uid), _) => uid,
-            (_, None, Some(remote)) => imported(&local.shared, &remote),
-            (_, None, None) => hex(&random::<16>()?),
-        };
-        local.ids.insert(uid.clone(), id);
-        present.push(uid.clone());
-        let list = local.shared.lists.entry(uid).or_default();
-        if list.name != name {
-            list.name = name;
-            list.named_at = at;
-        }
-        let songs: Vec<Track> = tracks(db, id)?.iter().filter_map(portable).collect();
-        let now: Vec<String> = songs.iter().map(|t| t.id.clone()).collect();
-        let before: Vec<String> = list.live().iter().map(|t| t.id.clone()).collect();
-        for track in songs {
-            let item = list.items.get(&track.id);
-            if item.is_none_or(|i| i.removed) {
-                let item = super::state::Item {
-                    at,
-                    removed: false,
-                    track: Some(track.clone()),
-                };
-                list.items.insert(track.id, item);
-            }
-        }
-        for gone in before.iter().filter(|id| !now.contains(id)) {
-            if let Some(item) = list.items.get_mut(gone) {
-                item.removed = true;
-                item.at = at;
-            }
-        }
-        // Adding or removing is not reordering: compare only what both have.
-        let moved = !now
-            .iter()
-            .filter(|id| before.contains(id))
-            .eq(before.iter().filter(|id| now.contains(id)));
-        if moved {
-            list.ordered_at = at;
-        }
-        list.order = now;
-    }
-    let gone: Vec<String> = local
-        .ids
-        .keys()
-        .filter(|uid| !present.contains(uid))
-        .cloned()
-        .collect();
-    for uid in gone {
-        local.ids.remove(&uid);
-        if let Some(list) = local.shared.lists.get_mut(&uid) {
-            list.deleted = true;
-        }
-    }
-    Ok(())
-}
-
-fn capture_plays(db: &Connection, shared: &mut Shared) -> AppResult<()> {
-    for (sql, skip) in [
-        (
-            "SELECT played_at, track FROM play_history WHERE played_at > ?1",
-            false,
-        ),
-        (
-            "SELECT skipped_at, track FROM skips WHERE skipped_at > ?1",
-            true,
-        ),
-    ] {
-        let mut statement = db.prepare(sql)?;
-        let rows = statement.query_map(params![shared.cleared_at], |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
-        })?;
-        for row in rows {
-            let (at, json) = row?;
-            let Some(track) = portable(&serde_json::from_str(&json)?) else {
-                continue;
-            };
-            if skip {
-                shared.add_skip(at, track);
-            } else {
-                shared.add_play(at, track);
-            }
-        }
-    }
-    Ok(())
-}
-
-fn capture_resume(shared: &mut Shared, now: &Now) {
-    let Some((tracks, position_ms)) = &now.resume else {
-        return;
-    };
-    // The position belongs to the current song: if that one cannot travel, nothing changes.
-    if tracks.first().and_then(portable).is_none() {
-        return;
-    }
-    let tracks: Vec<Track> = tracks.iter().filter_map(portable).collect();
-    let Some(first) = tracks.first() else {
-        return;
-    };
-    // An idle player must not look like the latest one: the date moves only when it moved.
-    let previous = shared.resume.as_ref();
-    if previous.is_none() && !now.playing {
-        return;
-    }
-    let same_song = previous.filter(|r| r.tracks.first().is_some_and(|t| t.id == first.id));
-    if same_song.is_some_and(|r| r.position_ms == *position_ms) {
-        return;
-    }
-    let since = same_song.map_or(now.at, |r| r.since);
-    shared.resume = Some(Resume {
-        tracks,
-        position_ms: *position_ms,
-        at: now.at,
-        since,
-    });
-}
-
-/// Notes what changed here, adds what the others have, and writes the result.
-pub fn exchange(db: &mut Connection, remotes: &[Shared], now: Now) -> AppResult<Outcome> {
+/// Notes what changed here and returns this device's copy, without adding anything.
+pub fn prepare(db: &mut Connection, now: &Now) -> AppResult<Shared> {
     let transaction = db.transaction()?;
     let mut local = load(&transaction)?;
     let history = enabled_history(&transaction)?;
-    // Deletions of lists this device has not met count before it names its own imports.
+    capture(&transaction, &mut local, now, history)?;
+    capture_settings(&transaction, &mut local, now, false)?;
+    save(&transaction, &local)?;
+    transaction.commit()?;
+    Ok(local.shared)
+}
+
+/// Keeps the clashes still waiting: an older one is settled once the value changes again.
+fn note(local: &mut Local, found: Vec<Conflict>) {
+    for new in found {
+        local.conflicts.retain(|c| !c.same_place(&new));
+        local.conflicts.push(new);
+    }
+    let conflicts = std::mem::take(&mut local.conflicts);
+    local.conflicts = conflicts
+        .into_iter()
+        .filter(|c| {
+            local
+                .shared
+                .stamp_of(c)
+                .is_some_and(|s| s.at == c.options[0].at)
+        })
+        .collect();
+    let extra = local.conflicts.len().saturating_sub(CONFLICTS);
+    local.conflicts.drain(..extra);
+}
+
+/// Notes what changed here, adds what the others have, and writes the result.
+pub fn exchange(db: &mut Connection, remotes: &[Shared], now: &Now) -> AppResult<Outcome> {
+    let transaction = db.transaction()?;
+    let mut local = load(&transaction)?;
+    let history = enabled_history(&transaction)?;
+    // Deletions of lists this device has not met count before it names its own.
     for remote in remotes {
         for (uid, list) in &remote.lists {
             if list.deleted && !local.ids.contains_key(uid) {
@@ -266,24 +179,49 @@ pub fn exchange(db: &mut Connection, remotes: &[Shared], now: Now) -> AppResult<
             }
         }
     }
-    capture_lists(&transaction, &mut local, now.at)?;
-    if history {
-        capture_plays(&transaction, &mut local.shared)?;
-    }
     let first = local.shared.name.is_empty();
+    let mut twins = capture(&transaction, &mut local, now, history)?;
     if !first {
-        capture_settings(&transaction, &mut local, Some(now.at))?;
+        capture_settings(&transaction, &mut local, now, false)?;
     }
-    capture_resume(&mut local.shared, &now);
-    local.shared.name = now.name;
+    let nothing_new = !first && local.sent == fingerprint(&local.shared)?;
+    let mut found = Vec::new();
     for remote in remotes {
-        local.shared.merge(remote);
+        found.extend(local.shared.merge(remote));
     }
-    local.shared.trim();
+    note(&mut local, found);
     if first {
-        capture_settings(&transaction, &mut local, None)?;
+        capture_settings(&transaction, &mut local, now, true)?;
     }
-    let (changed, settings) = apply(&transaction, &mut local, history)?;
+    let (changed, settings) = apply(&transaction, &mut local, &mut twins, history)?;
+    // What just arrived is already on the server: sending it back would be a wasted write.
+    if nothing_new {
+        local.sent = fingerprint(&local.shared)?;
+    }
+    save(&transaction, &local)?;
+    transaction.commit()?;
+    Ok(Outcome {
+        upload: local.shared,
+        settings,
+        changed,
+    })
+}
+
+/// The user's answer to a clash. It counts as a new change, so no other device asks again.
+pub fn choose(db: &mut Connection, key: &str, option: usize, now: &Now) -> AppResult<Outcome> {
+    let transaction = db.transaction()?;
+    let mut local = load(&transaction)?;
+    let history = enabled_history(&transaction)?;
+    let mut twins = capture(&transaction, &mut local, now, history)?;
+    capture_settings(&transaction, &mut local, now, false)?;
+    note(&mut local, Vec::new());
+    let found = local.conflicts.iter().position(|c| c.key() == key);
+    if let Some(at) = found.filter(|_| option < 2) {
+        let conflict = local.conflicts.remove(at);
+        let value = &conflict.options[option].value;
+        local.shared.set(&conflict, value, &now.device, now.at);
+    }
+    let (changed, settings) = apply(&transaction, &mut local, &mut twins, history)?;
     save(&transaction, &local)?;
     transaction.commit()?;
     Ok(Outcome {

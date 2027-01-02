@@ -2,18 +2,18 @@ use super::*;
 use crate::library::playlists;
 use crate::model::{QueueItem, RepeatMode};
 use crate::player::{PlayQueue, Saved};
-use crate::sync::local::Outcome;
+use crate::sync::round::Round;
 use crate::sync::state::tests::song;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use crate::sync::testing::{database, group, stand_in, Mailbox};
 
-fn database(name: &str) -> Db {
-    let path = std::env::temp_dir().join(format!("meis-e2e-{name}-{}.db", now_ms()));
-    Db::open(&path).expect("db")
-}
-
-fn group(name: &str) -> Group {
-    let path = std::env::temp_dir().join(format!("meis-e2e-{name}-{}.bin", now_ms()));
-    Group::open(path).expect("group")
+fn now(session: &Session, resume: Option<Vec<Track>>) -> Now {
+    Now {
+        device: session.short().to_owned(),
+        name: session.short().to_owned(),
+        playing: resume.is_some(),
+        resume: resume.map(|t| (t, 61_000)),
+        at: now_ms(),
+    }
 }
 
 async fn turn(
@@ -21,83 +21,25 @@ async fn turn(
     client: &Client,
     session: &Session,
     resume: Option<Vec<Track>>,
-) -> (Outcome, Vec<Shared>) {
-    let now = Now {
-        name: session.device.clone(),
-        playing: resume.is_some(),
-        resume: resume.map(|t| (t, 61_000)),
-        at: now_ms(),
-    };
-    let (outcome, remotes, _) = round(db, client, session, &Copies::default(), now)
-        .await
-        .expect("round");
-    let sealed = session.seal(&outcome.upload).expect("seal");
-    client
-        .put(&session.keys, &session.device, sealed)
-        .await
-        .expect("put");
-    (outcome, remotes)
-}
-
-type Slots = Arc<Mutex<std::collections::BTreeMap<String, String>>>;
-
-/// The slot API of `party-server`, in memory.
-async fn stand_in() -> String {
-    use axum::extract::{Path, State};
-    use axum::routing::get;
-    let list = get(|State(slots): State<Slots>| async move {
-        let slots = lock(&slots);
-        let names: Vec<_> = slots
-            .keys()
-            .map(|d| serde_json::json!({ "device": d, "rev": 0 }))
-            .collect();
-        serde_json::json!({ "slots": names }).to_string()
-    });
-    let one =
-        get(
-            |State(slots): State<Slots>, Path((_, device)): Path<(String, String)>| async move {
-                lock(&slots).get(&device).cloned().unwrap_or_default()
-            },
-        )
-        .put(
-            |State(slots): State<Slots>,
-             Path((_, device)): Path<(String, String)>,
-             body: String| async move {
-                lock(&slots).insert(device, body);
-            },
-        )
-        .delete(
-            |State(slots): State<Slots>, Path((_, device)): Path<(String, String)>| async move {
-                lock(&slots).remove(&device);
-            },
-        );
-    let app = axum::Router::new()
-        .route("/vaults/{vault}/slots", list)
-        .route("/vaults/{vault}/slots/{device}", one)
-        .with_state(Slots::default());
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind");
-    let address = listener.local_addr().expect("address");
-    tokio::spawn(async move { axum::serve(listener, app).await });
-    format!("http://{address}")
+) -> AppResult<Round> {
+    round(db, client, session, &now(session, resume), false).await
 }
 
 #[tokio::test]
 async fn two_computers_meet_through_the_server() {
-    let mut client = Client::new(reqwest::Client::new());
-    client.base = stand_in().await;
-    two_computers(client).await;
+    let (client, mailbox) = stand_in().await;
+    two_computers(&client).await;
+    assert!(mailbox.copies().is_empty(), "leaving removes the copies");
 }
 
 /// Needs `npm run dev` in `party-server`.
 #[tokio::test]
 #[ignore = "needs a local sync server"]
 async fn two_computers_through_a_real_server() {
-    two_computers(Client::new(reqwest::Client::new())).await;
+    two_computers(&Client::new(reqwest::Client::new())).await;
 }
 
-async fn two_computers(client: Client) {
+async fn two_computers(client: &Client) {
     let (mut one, mut two) = (group("one"), group("two"));
     one.create().expect("create");
     two.join(&one.link().expect("link")).expect("join");
@@ -111,10 +53,12 @@ async fn two_computers(client: Client) {
     .await
     .expect("seed");
 
-    turn(&a, &client, &one, Some(vec![song("one"), song("two")])).await;
-    let (outcome, remotes) = turn(&b, &client, &two, None).await;
-    assert!(outcome.changed);
-    let resume = remotes[0].resume.as_ref().expect("resume");
+    let queue = Some(vec![song("one"), song("two")]);
+    turn(&a, client, &one, queue).await.expect("first");
+    // The first computer is off from here on.
+    let done = turn(&b, client, &two, None).await.expect("second");
+    assert!(done.outcome.changed);
+    let (_, resume) = b.call(offer).await.expect("offer").expect("shown");
     assert_eq!((resume.tracks.len(), resume.position_ms), (2, 61_000));
     let lists = b
         .call(|c| playlists::list(c, std::path::Path::new(".")))
@@ -123,8 +67,117 @@ async fn two_computers(client: Client) {
     assert!(lists.iter().any(|l| l.name == "Road" && l.tracks == 1));
     assert_eq!(b.call(crate::history::count).await.expect("count"), 1);
 
-    client.delete(&one.keys, &one.device).await.expect("delete");
-    client.delete(&two.keys, &two.device).await.expect("delete");
+    for session in [&one, &two] {
+        let at = now_ms();
+        client
+            .delete(&session.keys, &session.device, at)
+            .await
+            .expect("delete");
+    }
+}
+
+async fn joined() -> (Client, Mailbox, [(Db, Session); 2]) {
+    let (client, mailbox, both, _) = joined_by().await;
+    (client, mailbox, both)
+}
+
+async fn joined_by() -> (Client, Mailbox, [(Db, Session); 2], String) {
+    let (client, mailbox) = stand_in().await;
+    let (mut one, mut two) = (group("a"), group("b"));
+    one.create().expect("create");
+    let link = one.link().expect("link");
+    two.join(&link).expect("join");
+    let both = [
+        (database("a"), one.session().expect("one")),
+        (database("b"), two.session().expect("two")),
+    ];
+    for (db, session) in &both {
+        turn(db, &client, session, None).await.expect("join");
+    }
+    (client, mailbox, both, link)
+}
+
+#[tokio::test]
+async fn a_sync_is_one_request_and_an_unchanged_copy_does_not_travel() {
+    let (client, mailbox, [(a, one), (b, two)]) = joined().await;
+    // Joining: look first, then leave a copy.
+    assert_eq!(mailbox.taken(), (4, 2));
+    for _ in 0..3 {
+        turn(&a, &client, &one, None).await.expect("quiet");
+        assert_eq!(mailbox.taken(), (1, 0), "nothing of its own to leave");
+    }
+    a.call(|c| playlists::create(c, "New").map(|_| ()))
+        .await
+        .expect("create");
+    turn(&a, &client, &one, None).await.expect("change");
+    assert_eq!(mailbox.taken(), (1, 1));
+    let done = turn(&b, &client, &two, None).await.expect("bring");
+    assert!(done.outcome.changed);
+    assert_eq!(mailbox.taken(), (1, 0), "what arrived is not sent back");
+}
+
+#[tokio::test]
+async fn what_a_device_brought_survives_when_it_leaves() {
+    let (client, _, [(a, one), (b, two)], link) = joined_by().await;
+    b.call(|c| playlists::create(c, "Trip").map(|_| ()))
+        .await
+        .expect("create");
+    turn(&b, &client, &two, None).await.expect("leave a copy");
+    turn(&a, &client, &one, None).await.expect("bring");
+    client
+        .delete(&two.keys, &two.device, now_ms())
+        .await
+        .expect("leave");
+    turn(&a, &client, &one, None).await.expect("notice");
+    turn(&a, &client, &one, None).await.expect("leave it again");
+    let c = database("c");
+    let mut third = group("c");
+    third.join(&link).expect("join");
+    let third = third.session().expect("session");
+    turn(&c, &client, &third, None).await.expect("join");
+    let lists = c
+        .call(|c| playlists::list(c, std::path::Path::new(".")))
+        .await
+        .expect("lists");
+    assert!(lists.iter().any(|l| l.name == "Trip"));
+}
+
+#[tokio::test]
+async fn a_copy_the_server_lost_is_left_again() {
+    let (client, mailbox, [(a, one), _]) = joined().await;
+    turn(&a, &client, &one, None).await.expect("settle");
+    mailbox.expire();
+    turn(&a, &client, &one, None).await.expect("again");
+    assert_eq!(mailbox.copies().len(), 1);
+}
+
+#[tokio::test]
+async fn a_busy_server_is_left_alone() {
+    let (client, mailbox, [(a, one), _]) = joined().await;
+    mailbox.taken();
+    mailbox.refuse(true);
+    for _ in 0..5 {
+        assert!(turn(&a, &client, &one, None).await.is_err());
+    }
+    assert_eq!(mailbox.taken().0, 1, "asked once, then rested");
+}
+
+#[tokio::test]
+async fn a_removed_phone_cannot_read_what_comes_next() {
+    let (client, mailbox, [(_, one), (b, two)]) = joined().await;
+    let notice = Shared {
+        moved: [("staying".to_owned(), "box".to_owned())].into(),
+        ..Shared::default()
+    };
+    let none = BTreeMap::new();
+    let copy = one.seal(&notice).expect("seal");
+    client
+        .exchange(&one.keys, &one.device, &none, Some(copy), now_ms())
+        .await
+        .expect("notice");
+    let done = turn(&b, &client, &two, None).await.expect("read");
+    assert_eq!(done.moved, Some(notice.moved));
+    assert!(!mailbox.copies().is_empty());
 }
 
 #[test]
@@ -149,77 +202,4 @@ fn a_song_restored_at_startup_is_not_something_just_heard() {
         playing(&controller).map(|(t, at)| (t.len(), at)),
         Some((1, 5_000))
     );
-}
-
-/// One other device whose copy cannot always be read.
-async fn flaky(
-    sealed: String,
-    version: Arc<AtomicU64>,
-    reads: Arc<AtomicU64>,
-    down: Arc<AtomicBool>,
-) -> String {
-    use axum::http::StatusCode;
-    use axum::routing::get;
-    let list = get(move || async move {
-        let rev = version.load(Ordering::SeqCst);
-        serde_json::json!({ "slots": [{ "device": "other", "rev": rev }] }).to_string()
-    });
-    let one = get(move || async move {
-        reads.fetch_add(1, Ordering::SeqCst);
-        if down.load(Ordering::SeqCst) {
-            return (StatusCode::INTERNAL_SERVER_ERROR, String::new());
-        }
-        (StatusCode::OK, sealed)
-    });
-    let app = axum::Router::new()
-        .route("/vaults/{vault}/slots", list)
-        .route("/vaults/{vault}/slots/{device}", one);
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind");
-    let address = listener.local_addr().expect("address");
-    tokio::spawn(async move { axum::serve(listener, app).await });
-    format!("http://{address}")
-}
-
-#[tokio::test]
-async fn an_unchanged_copy_is_not_downloaded_and_a_cached_one_covers_a_failure() {
-    let mut group = group("flaky");
-    group.create().expect("create");
-    let session = group.session().expect("session");
-    let shared = Shared {
-        name: "other".to_owned(),
-        ..Shared::default()
-    };
-    let sealed = crate::sync::pack::seal(&session.keys.cipher, "other", &shared).expect("seal");
-    let (version, reads) = (Arc::new(AtomicU64::new(1)), Arc::new(AtomicU64::new(0)));
-    let down = Arc::new(AtomicBool::new(false));
-    let mut client = Client::new(reqwest::Client::new());
-    client.base = flaky(sealed, version.clone(), reads.clone(), down.clone()).await;
-    let (db, copies) = (database("flaky"), Copies::default());
-    let look = || {
-        let now = Now {
-            name: "pc".to_owned(),
-            resume: None,
-            playing: false,
-            at: now_ms(),
-        };
-        round(&db, &client, &session, &copies, now)
-    };
-
-    // Joining with a copy that cannot be read is refused.
-    down.store(true, Ordering::SeqCst);
-    assert!(look().await.is_err());
-    down.store(false, Ordering::SeqCst);
-    assert_eq!(look().await.expect("first").1.len(), 1);
-    assert_eq!(look().await.expect("again").1.len(), 1);
-    assert_eq!(
-        reads.load(Ordering::SeqCst),
-        2,
-        "unchanged: not asked again"
-    );
-    version.store(2, Ordering::SeqCst);
-    down.store(true, Ordering::SeqCst);
-    let (_, remotes, partial) = look().await.expect("held");
-    assert_eq!((remotes.len(), partial), (1, true));
 }

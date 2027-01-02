@@ -1,19 +1,17 @@
-//! Runs a round: read the others, merge, upload this device's copy.
+//! Keeps this device in step with its group and with what the player holds.
 
-use std::sync::Arc;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
-
-use serde::Serialize;
-use serde_json::Value;
-use ts_rs::TS;
 
 use super::client::Client;
 use super::group::{Group, Session};
-use super::local::{forget, Now};
+use super::local::{choose, forget, load, save, Now, Outcome};
 use super::offer::{dismiss, key, offer};
-use super::round::{round, Copies, Pending};
+use super::round::{news, round, Pending};
 use super::state::{Resume, Shared};
+use super::view::{clashes, ResumeOffer, SyncConflict, SyncStatus};
+use super::watch::{fingerprint, Watch};
 use crate::db::Db;
 use crate::error::AppResult;
 use crate::model::{PlayerStatus, Track};
@@ -22,34 +20,15 @@ use crate::player::{Controller, PlayerService};
 /// Songs carried to continue elsewhere.
 const AHEAD: usize = 50;
 
-#[derive(Debug, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct SyncStatus {
-    pub linked: bool,
-    pub synced: bool,
-    pub failed: bool,
-}
-
-#[derive(Debug, Clone, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct ResumeOffer {
-    pub device: String,
-    pub title: String,
-    pub artist: String,
-    pub position_ms: u32,
-}
-
 #[derive(Default)]
 struct Seen {
     offer: Option<(String, Resume)>,
     synced: bool,
     failed: bool,
+    /// The group changed its key and this device was not given the new one.
+    moved: bool,
     /// The offer answered while a round was in flight.
     answered: Option<String>,
-    /// What the server has from this device.
-    sent: Option<Shared>,
 }
 
 pub struct Engine {
@@ -59,15 +38,15 @@ pub struct Engine {
     group: Mutex<Group>,
     running: tokio::sync::Mutex<()>,
     seen: Mutex<Seen>,
-    copies: Copies,
+    watch: Mutex<Watch>,
     pub settings: Pending,
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn now_ms() -> i64 {
+pub(super) fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
@@ -99,17 +78,19 @@ impl Engine {
             group: Mutex::new(group),
             running: tokio::sync::Mutex::new(()),
             seen: Mutex::new(Seen::default()),
-            copies: Copies::default(),
+            watch: Mutex::new(Watch::default()),
             settings: Pending::default(),
         }
     }
 
     pub fn status(&self) -> SyncStatus {
+        let linked = lock(&self.group).linked();
         let seen = lock(&self.seen);
         SyncStatus {
-            linked: lock(&self.group).linked(),
+            linked,
             synced: seen.synced,
             failed: seen.failed,
+            moved: seen.moved,
         }
     }
 
@@ -131,94 +112,149 @@ impl Engine {
 
     pub async fn leave(&self) -> AppResult<()> {
         let _busy = self.running.lock().await;
+        self.part().await
+    }
+
+    async fn part(&self) -> AppResult<()> {
         let session = lock(&self.group).session();
         if let Ok(session) = session {
-            // Best effort: an unused vault expires on its own.
-            if let Err(error) = self.client.delete(&session.keys, &session.device).await {
-                tracing::warn!(
-                    code = error.code(),
-                    "could not remove this device from the server"
-                );
-            }
+            self.erase(&session, &session.device).await;
         }
         lock(&self.group).leave()?;
         self.fresh().await
     }
 
+    /// Best effort: an unused mailbox expires on its own.
+    async fn erase(&self, session: &Session, device: &str) {
+        if let Err(error) = self.client.delete(&session.keys, device, now_ms()).await {
+            tracing::warn!(
+                code = error.code(),
+                "could not remove a copy from the server"
+            );
+        }
+    }
+
     async fn fresh(&self) -> AppResult<()> {
         *lock(&self.seen) = Seen::default();
-        lock(&self.copies).clear();
         self.db.call(forget).await
     }
 
+    /// A device was removed: the group moves to a new key. `boxes` seals it for those who stay.
+    /// What was agreed so far is kept; only the mailbox is another one.
+    pub async fn renew(
+        &self,
+        boxes: impl FnOnce(&str) -> BTreeMap<String, String>,
+    ) -> AppResult<()> {
+        let _busy = self.running.lock().await;
+        let old = lock(&self.group).session();
+        let Ok(old) = old else { return Ok(()) };
+        // The last thing the others left in the old one is not lost.
+        if let Err(error) = round(&self.db, &self.client, &old, &self.now(&old), true).await {
+            tracing::warn!(
+                code = error.code(),
+                "could not read the mailbox before moving"
+            );
+        }
+        let link = lock(&self.group).renew()?;
+        let mut notice = Shared {
+            moved: boxes(&link),
+            ..Shared::default()
+        };
+        // Also read by the one that was removed: an empty notice would not look like one.
+        notice.moved.insert(String::new(), String::new());
+        let peers = self.db.call(|c| {
+            let mut local = load(c)?;
+            local.sent.clear();
+            let peers = std::mem::take(&mut local.peers);
+            save(c, &local)?;
+            Ok(peers)
+        });
+        let peers = peers.await?;
+        let copy = old.seal(&notice)?;
+        let none = BTreeMap::new();
+        self.client
+            .exchange(&old.keys, &old.device, &none, Some(copy), now_ms())
+            .await?;
+        for device in peers.keys() {
+            self.erase(&old, device).await;
+        }
+        Ok(())
+    }
+
+    fn now(&self, session: &Session) -> Now {
+        Now {
+            device: session.short().to_owned(),
+            name: std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".to_owned()),
+            resume: self.player.read(playing),
+            playing: self.sounding(),
+            at: now_ms(),
+        }
+    }
+
+    fn sounding(&self) -> bool {
+        self.player
+            .read(|c| c.state().status == PlayerStatus::Playing)
+    }
+
+    /// Whether it is time to sync. Only looks at this device.
+    pub async fn due(&self) -> AppResult<bool> {
+        if !lock(&self.group).linked() {
+            return Ok(false);
+        }
+        let lists = self.db.call(fingerprint).await?;
+        Ok(lock(&self.watch).look(now_ms(), &lists, self.sounding()))
+    }
+
+    pub fn opened(&self) -> bool {
+        lock(&self.group).linked() && lock(&self.watch).opened(now_ms())
+    }
+
+    /// Before closing: only if the server does not have the latest from here.
+    pub async fn unsent(&self) -> bool {
+        let session = lock(&self.group).session();
+        let Ok(session) = session else { return false };
+        let now = self.now(&session);
+        matches!(news(&self.db, &now).await, Ok(Some(_)))
+    }
+
     /// Returns what changed here, or `None` when this device is not in a group.
-    pub async fn run(&self) -> AppResult<Option<(bool, Vec<(String, Value)>)>> {
+    /// `asked`: by the user or by closing, which may go over the automatic allowance.
+    pub async fn run(&self, asked: bool) -> AppResult<Option<Outcome>> {
         let _busy = self.running.lock().await;
         let session = lock(&self.group).session();
         let Ok(session) = session else {
             return Ok(None);
         };
-        let done = self.sync(&session).await;
-        if done.is_err() {
-            lock(&self.seen).failed = true;
-        }
+        let done = self.sync(&session, asked).await;
+        let lists = self.db.call(fingerprint).await?;
+        lock(&self.watch).done(now_ms(), lists);
+        lock(&self.seen).failed = done.is_err();
         done.map(Some)
     }
 
-    async fn sync(&self, session: &Session) -> AppResult<(bool, Vec<(String, Value)>)> {
-        let now = Now {
-            name: std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".to_owned()),
-            resume: self.player.read(playing),
-            playing: self
-                .player
-                .read(|c| c.state().status == PlayerStatus::Playing),
-            at: now_ms(),
-        };
+    async fn sync(&self, session: &Session, asked: bool) -> AppResult<Outcome> {
         lock(&self.seen).answered = None;
-        let (outcome, remotes, partial) =
-            round(&self.db, &self.client, session, &self.copies, now).await?;
-        let shown = self.db.call(move |c| offer(c, &remotes)).await?;
-        let unchanged = {
-            let mut seen = lock(&self.seen);
-            // Answered while this round was reading: it must not come back.
-            let answered = seen.answered.clone();
-            seen.offer = shown.filter(|(d, r)| answered != Some(key(d, r)));
-            seen.sent.as_ref() == Some(&outcome.upload)
-        };
-        let uploaded = if unchanged {
-            Ok(())
-        } else {
-            self.upload(session, outcome.upload).await
-        };
-        // What already arrived is kept and applied even if the upload failed.
-        let mut seen = lock(&self.seen);
-        seen.failed = uploaded.is_err() || partial;
-        seen.synced |= uploaded.is_ok();
-        if let Err(error) = uploaded {
-            tracing::warn!(code = error.code(), "could not upload");
+        let now = self.now(session);
+        let done = round(&self.db, &self.client, session, &now, asked).await?;
+        if done.moved.is_some() {
+            // Only linked phones get the new key by themselves.
+            self.part().await?;
+            lock(&self.seen).moved = true;
+            return Ok(done.outcome);
         }
-        Ok((outcome.changed, outcome.settings))
-    }
-
-    async fn upload(&self, session: &Session, shared: Shared) -> AppResult<()> {
-        let sealed = session.seal(&shared)?;
-        self.client
-            .put(&session.keys, &session.device, sealed)
-            .await?;
-        lock(&self.seen).sent = Some(shared);
-        Ok(())
+        let shown = self.db.call(offer).await?;
+        let mut seen = lock(&self.seen);
+        // Answered while this round was reading: it must not come back.
+        let answered = seen.answered.clone();
+        seen.offer = shown.filter(|(d, r)| answered != Some(key(d, r)));
+        seen.synced = true;
+        Ok(done.outcome)
     }
 
     pub fn offer(&self) -> Option<ResumeOffer> {
         let seen = lock(&self.seen);
         let (device, resume) = seen.offer.as_ref()?;
-        let first = resume.tracks.first()?;
-        Some(ResumeOffer {
-            device: device.clone(),
-            title: first.title.clone(),
-            artist: first.artist_line(),
-            position_ms: resume.position_ms,
-        })
+        ResumeOffer::of(device, resume)
     }
 
     /// Continues what the offer shows; `play` false only dismisses it.
@@ -242,6 +278,19 @@ impl Engine {
         }
         let now = now_ms();
         self.db.call(move |c| dismiss(c, &answered, at, now)).await
+    }
+
+    pub async fn conflicts(&self) -> AppResult<Vec<SyncConflict>> {
+        self.db.call(|c| Ok(clashes(&load(c)?))).await
+    }
+
+    pub async fn choose(&self, conflict: String, option: usize) -> AppResult<Outcome> {
+        let _busy = self.running.lock().await;
+        let session = lock(&self.group).session()?;
+        let now = self.now(&session);
+        self.db
+            .call(move |c| choose(c, &conflict, option, &now))
+            .await
     }
 }
 

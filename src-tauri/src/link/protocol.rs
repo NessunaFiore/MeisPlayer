@@ -171,6 +171,10 @@ pub enum Message {
     ListDrop {
         id: i64,
     },
+    /// La clave del buzón, para igualarse también cuando este equipo esté apagado.
+    Mailbox {
+        key: String,
+    },
     /// Pide al teléfono abrir Wrapped.
     OpenWrapped {
         year: i32,

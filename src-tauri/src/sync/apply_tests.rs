@@ -1,6 +1,7 @@
 use crate::library::playlists;
 use crate::sync::local::tests::{database, round};
 use crate::sync::local::FAVORITES;
+use crate::sync::stamp::Stamp;
 use crate::sync::state::tests::song;
 
 #[test]
@@ -15,11 +16,12 @@ fn newer_song_details_arrive_without_losing_the_cover() {
     let mut better = song("one");
     better.title = "Corrected".to_owned();
     let item = list.items.get_mut("ytmusic:one").expect("item");
-    (item.at, item.track) = (50, Some(better));
+    item.stamp.touch("phone", 50);
+    item.track = Some(better);
     list.items.insert(
         "ytmusic:two".to_owned(),
         crate::sync::state::Item {
-            at: 50,
+            stamp: Stamp::new("phone", 50),
             removed: false,
             track: Some(song("two")),
         },
@@ -38,7 +40,7 @@ fn the_newest_details_win_whichever_list_is_written_last() {
         let mut track = song("one");
         track.title = title.to_owned();
         let item = crate::sync::state::Item {
-            at,
+            stamp: Stamp::new("phone", at),
             removed: false,
             track: Some(track),
         };

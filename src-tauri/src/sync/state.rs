@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::stamp::{settle, Choice, Conflict, Kind, Stamp};
 use crate::model::{Track, TrackRef};
 
 pub const PLAYS: usize = 2000;
@@ -16,6 +17,8 @@ pub const SKIPS: usize = 500;
 pub struct Shared {
     /// Name of the device that wrote this copy.
     pub name: String,
+    /// How each device calls itself, by its id in the stamps.
+    pub devices: BTreeMap<String, String>,
     /// Only the writer's own; never merged.
     pub resume: Option<Resume>,
     pub lists: BTreeMap<String, List>,
@@ -24,6 +27,9 @@ pub struct Shared {
     pub skips: BTreeMap<String, Play>,
     pub cleared_at: i64,
     pub settings: BTreeMap<String, Setting>,
+    /// Left behind when the group changes its secret: the new one, sealed for each linked phone.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub moved: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -43,7 +49,7 @@ pub struct Resume {
 #[serde(default, rename_all = "camelCase")]
 pub struct List {
     pub name: String,
-    pub named_at: i64,
+    pub named: Stamp,
     /// A list never comes back: its id is not reused.
     pub deleted: bool,
     pub items: BTreeMap<String, Item>,
@@ -53,7 +59,7 @@ pub struct List {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Item {
-    pub at: i64,
+    pub stamp: Stamp,
     pub removed: bool,
     pub track: Option<Track>,
 }
@@ -67,7 +73,7 @@ pub struct Play {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Setting {
-    pub at: i64,
+    pub stamp: Stamp,
     pub value: Value,
 }
 
@@ -95,7 +101,7 @@ impl List {
             .items
             .iter()
             .filter(|(id, item)| !item.removed && !self.order.contains(id))
-            .map(|(id, item)| (&item.at, id))
+            .map(|(id, item)| (&item.stamp.at, id))
             .collect();
         rest.sort();
         ids.extend(rest.into_iter().map(|(_, id)| id));
@@ -104,25 +110,45 @@ impl List {
             .collect()
     }
 
-    fn merge(&mut self, other: &List) {
+    fn merge(&mut self, uid: &str, other: &List) -> Vec<Conflict> {
+        let mut found = Vec::new();
         self.deleted |= other.deleted;
-        if (other.named_at, &other.name) > (self.named_at, &self.name) {
-            self.name.clone_from(&other.name);
-            self.named_at = other.named_at;
+        let was = Choice::of(self.name.as_str(), &self.named);
+        if settle(
+            (&mut self.name, &mut self.named),
+            (&other.name, &other.named),
+        ) {
+            let theirs = Choice::of(other.name.as_str(), &other.named);
+            found.push(Conflict::new(Kind::Name, uid, "", was, theirs));
         }
         if (other.ordered_at, &other.order) > (self.ordered_at, &self.order) {
             self.order.clone_from(&other.order);
             self.ordered_at = other.ordered_at;
         }
         for (id, theirs) in &other.items {
-            let newer = self
-                .items
-                .get(id)
-                .is_none_or(|mine| (theirs.at, theirs.removed) > (mine.at, mine.removed));
-            if newer {
+            let Some(mine) = self.items.get_mut(id) else {
                 self.items.insert(id.clone(), theirs.clone());
+                continue;
+            };
+            let was = Choice::of(!mine.removed, &mine.stamp);
+            if (theirs.stamp.at, &theirs.stamp.by) > (mine.stamp.at, &mine.stamp.by)
+                && theirs.track.is_some()
+            {
+                mine.track.clone_from(&theirs.track);
+            }
+            if settle(
+                (&mut mine.removed, &mut mine.stamp),
+                (&theirs.removed, &theirs.stamp),
+            ) {
+                let theirs = Choice::of(!theirs.removed, &theirs.stamp);
+                found.push(Conflict::new(Kind::Song, uid, id, was, theirs));
             }
         }
+        // Nothing to decide about a list that is gone.
+        if self.deleted {
+            found.clear();
+        }
+        found
     }
 }
 
@@ -145,13 +171,56 @@ impl Shared {
         }
     }
 
-    pub fn merge(&mut self, other: &Shared) {
-        for (id, list) in &other.lists {
-            match self.lists.get_mut(id) {
-                Some(mine) => mine.merge(list),
-                None => {
-                    self.lists.insert(id.clone(), list.clone());
+    /// The stamp of what a clash is about.
+    pub fn stamp_of(&self, conflict: &Conflict) -> Option<&Stamp> {
+        let list = self.lists.get(&conflict.list).filter(|l| !l.deleted);
+        match conflict.kind {
+            Kind::Name => list.map(|l| &l.named),
+            Kind::Song => list?.items.get(&conflict.id).map(|i| &i.stamp),
+            Kind::Setting => self.settings.get(&conflict.id).map(|s| &s.stamp),
+        }
+    }
+
+    /// Puts the chosen value as a change made now.
+    pub fn set(&mut self, conflict: &Conflict, value: &Value, by: &str, at: i64) {
+        let list = self.lists.get_mut(&conflict.list);
+        match conflict.kind {
+            Kind::Name => {
+                if let (Some(list), Some(name)) = (list, value.as_str()) {
+                    name.clone_into(&mut list.name);
+                    list.named.touch(by, at);
                 }
+            }
+            Kind::Song => {
+                if let Some(item) = list.and_then(|l| l.items.get_mut(&conflict.id)) {
+                    item.removed = value.as_bool() == Some(false);
+                    item.stamp.touch(by, at);
+                }
+            }
+            Kind::Setting => {
+                if let Some(setting) = self.settings.get_mut(&conflict.id) {
+                    setting.value.clone_from(value);
+                    setting.stamp.touch(by, at);
+                }
+            }
+        }
+    }
+
+    /// Adds what the other copy has. What both changed without seeing each other is returned.
+    pub fn merge(&mut self, other: &Shared) -> Vec<Conflict> {
+        let mut found = Vec::new();
+        for (uid, list) in &other.lists {
+            match self.lists.get_mut(uid) {
+                Some(mine) => found.extend(mine.merge(uid, list)),
+                None => {
+                    self.lists.insert(uid.clone(), list.clone());
+                }
+            }
+        }
+        for (id, name) in &other.devices {
+            let mine = self.devices.entry(id.clone()).or_default();
+            if *name > *mine {
+                mine.clone_from(name);
             }
         }
         self.cleared_at = self.cleared_at.max(other.cleared_at);
@@ -163,13 +232,22 @@ impl Shared {
         }
         self.trim();
         for (key, theirs) in &other.settings {
-            let newer = self.settings.get(key).is_none_or(|mine| {
-                (theirs.at, theirs.value.to_string()) > (mine.at, mine.value.to_string())
-            });
-            if newer {
+            let Some(mine) = self.settings.get_mut(key) else {
                 self.settings.insert(key.clone(), theirs.clone());
+                continue;
+            };
+            let was = Choice::of(mine.value.clone(), &mine.stamp);
+            let (mut text, other) = (mine.value.to_string(), theirs.value.to_string());
+            let clash = settle((&mut text, &mut mine.stamp), (&other, &theirs.stamp));
+            if text == other {
+                mine.value.clone_from(&theirs.value);
+            }
+            if clash {
+                let theirs = Choice::of(theirs.value.clone(), &theirs.stamp);
+                found.push(Conflict::new(Kind::Setting, "", key, was, theirs));
             }
         }
+        found
     }
 }
 

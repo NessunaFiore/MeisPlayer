@@ -153,6 +153,7 @@ impl AppState {
             reqwest::Client::new(),
             crate::sync::Group::open(data.sync())?,
         );
+        link.set_mailbox(sync.link().ok());
         Ok(Self {
             auto_renew: AtomicBool::new(settings.auto_renew_session),
             link,

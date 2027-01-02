@@ -23,7 +23,17 @@ pub async fn link_pair(state: State<'_, AppState>, on: bool) -> AppResult<()> {
 #[tauri::command]
 pub async fn link_forget(state: State<'_, AppState>, device: String) -> AppResult<()> {
     state.link.forget(&device)?;
-    state.db.call(move |c| forget(c, &device)).await
+    state.db.call(move |c| forget(c, &device)).await?;
+    // Quien se quita no debe poder leer lo que venga después.
+    let moved = state.sync.renew(|key| state.link.sealed_mailbox(key)).await;
+    state.link.set_mailbox(state.sync.link().ok());
+    if let Err(error) = moved {
+        tracing::warn!(
+            code = error.code(),
+            "el cambio de buzón no llegó al servidor"
+        );
+    }
+    Ok(())
 }
 
 /// Seguir en el teléfono.

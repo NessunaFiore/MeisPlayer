@@ -1,18 +1,16 @@
-//! One round against the server: read the other devices and merge.
+//! One sync against the server, which is one request: leave what changed here, bring what
+//! changed elsewhere and merge it.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, PoisonError};
 
-use super::client::Client;
+use super::client::{Client, Reply};
 use super::group::Session;
-use super::local::{exchange, load, Now, Outcome};
+use super::local::{exchange, fingerprint, load, prepare, save, Now, Outcome, Peer};
 use super::state::Shared;
+use super::watch::spend;
 use crate::db::Db;
-use crate::error::AppResult;
-
-/// The last copy read from each device, with its version on the server.
-pub type Copies = Mutex<HashMap<String, ((u64, i64), Shared)>>;
+use crate::error::{AppError, AppResult};
 
 /// Synced settings the running app has not picked up yet.
 #[derive(Default)]
@@ -29,54 +27,110 @@ impl Pending {
     }
 }
 
-/// Downloads only what changed. A device that fails does not stop the others.
-async fn others(
-    db: &Db,
-    client: &Client,
-    session: &Session,
-    copies: &Copies,
-) -> AppResult<(Vec<Shared>, bool)> {
-    let held = || copies.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut remotes = Vec::new();
-    let mut missing = None;
-    let mut partial = false;
-    for slot in client.devices(&session.keys).await? {
-        if slot.device == session.device {
-            continue;
+pub struct Round {
+    pub outcome: Outcome,
+    /// The group changed its secret; each box is for one linked phone.
+    pub moved: Option<BTreeMap<String, String>>,
+}
+
+/// What this device would upload now, if the server does not have it yet.
+pub async fn news(db: &Db, now: &Now) -> AppResult<Option<(Shared, String)>> {
+    let now = now.clone();
+    db.call(move |c| {
+        let shared = prepare(c, &now)?;
+        let print = fingerprint(&shared)?;
+        Ok((load(c)?.sent != print).then_some((shared, print)))
+    })
+    .await
+}
+
+struct Turn<'a> {
+    db: &'a Db,
+    client: &'a Client,
+    session: &'a Session,
+    now: &'a Now,
+    /// The user asked for it, or the app is closing.
+    asked: bool,
+}
+
+impl Turn<'_> {
+    async fn request(&self, upload: Option<(Shared, String)>) -> AppResult<Reply> {
+        let (at, asked) = (self.now.at, self.asked);
+        if self.client.resting(at) || !self.db.call(move |c| spend(c, at, asked)).await? {
+            return Err(AppError::RateLimited);
         }
-        let version = (slot.rev, slot.updated);
-        let cached = held().get(&slot.device).cloned();
-        if let Some((_, shared)) = cached.as_ref().filter(|c| c.0 == version && slot.rev > 0) {
-            remotes.push(shared.clone());
-            continue;
+        let seen = self
+            .db
+            .call(|c| {
+                let peers = load(c)?.peers;
+                Ok(peers.into_iter().map(|(d, p)| (d, p.rev)).collect())
+            })
+            .await?;
+        let (copy, print) = match upload {
+            Some((shared, print)) => (Some(self.session.seal(&shared)?), Some(print)),
+            None => (None, None),
+        };
+        let keys = &self.session.keys;
+        let reply = self
+            .client
+            .exchange(keys, &self.session.device, &seen, copy, at)
+            .await?;
+        // Expired or removed there: the next one leaves it again.
+        let sent = print.or_else(|| (reply.mine == 0).then(String::new));
+        if let Some(sent) = sent {
+            self.db
+                .call(move |c| {
+                    let mut local = load(c)?;
+                    local.sent = sent;
+                    save(c, &local)
+                })
+                .await?;
         }
-        match client.get(&session.keys, &slot.device).await {
-            Ok(Some(sealed)) => match session.unseal::<Shared>(&slot.device, &sealed) {
+        Ok(reply)
+    }
+
+    async fn merge(&self, reply: Reply) -> AppResult<Round> {
+        let present: Vec<String> = reply.slots.iter().map(|s| s.device.clone()).collect();
+        let mut remotes = Vec::new();
+        let mut peers = Vec::new();
+        for slot in reply.slots {
+            let Some(data) = slot.data else { continue };
+            match self.session.unseal::<Shared>(&slot.device, &data) {
                 Ok(shared) => {
-                    held().insert(slot.device, (version, shared.clone()));
+                    let peer = Peer {
+                        rev: slot.rev,
+                        name: shared.name.clone(),
+                        resume: shared.resume.clone(),
+                    };
+                    peers.push((slot.device, peer));
                     remotes.push(shared);
                 }
                 Err(error) => tracing::warn!(code = error.code(), "unreadable device copy"),
-            },
-            // Removed after it was listed.
-            Ok(None) => {}
-            Err(error) => {
-                tracing::warn!(code = error.code(), "could not read a device");
-                partial = true;
-                match cached {
-                    Some((_, shared)) => remotes.push(shared),
-                    None => missing = Some(error),
-                }
             }
         }
+        let moved = remotes
+            .iter_mut()
+            .find_map(|r| (!r.moved.is_empty()).then(|| std::mem::take(&mut r.moved)));
+        let now = self.now.clone();
+        let outcome = self
+            .db
+            .call(move |c| {
+                let outcome = exchange(c, &remotes, &now)?;
+                // After merging: if it stops in between, they are simply asked for again.
+                let mut local = load(c)?;
+                local.peers.extend(peers);
+                let known = local.peers.len();
+                local.peers.retain(|device, _| present.contains(device));
+                // What it brought was only in its copy: this one leaves it now.
+                if local.peers.len() < known {
+                    local.sent.clear();
+                }
+                save(c, &local)?;
+                Ok(outcome)
+            })
+            .await?;
+        Ok(Round { outcome, moved })
     }
-    // Joining without every copy could bring back what another device deleted.
-    if let Some(error) = missing {
-        if db.call(|c| Ok(load(c)?.shared.name.is_empty())).await? {
-            return Err(error);
-        }
-    }
-    Ok((remotes, partial))
 }
 
 /// Network and database, without the player: also what the end-to-end test drives.
@@ -84,26 +138,30 @@ pub async fn round(
     db: &Db,
     client: &Client,
     session: &Session,
-    copies: &Copies,
-    now: Now,
-) -> AppResult<(Outcome, Vec<Shared>, bool)> {
-    let (remotes, partial) = others(db, client, session, copies).await?;
-    let theirs = remotes.clone();
-    let outcome = db.call(move |c| exchange(c, &theirs, now)).await?;
-    Ok((outcome, remotes, partial))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::Pending;
-
-    #[test]
-    fn settings_that_failed_to_apply_are_retried_until_they_are() {
-        let pending = Pending::default();
-        assert!(!pending.needs(false));
-        assert!(pending.needs(true));
-        assert!(pending.needs(false), "not applied yet: again next round");
-        pending.done();
-        assert!(!pending.needs(false));
+    now: &Now,
+    asked: bool,
+) -> AppResult<Round> {
+    let turn = Turn {
+        db,
+        client,
+        session,
+        now,
+        asked,
+    };
+    let joining = db.call(|c| Ok(load(c)?.shared.name.is_empty())).await?;
+    // Joining reads before writing: what the others deleted must be known first.
+    let upload = if joining { None } else { news(db, now).await? };
+    let silent = upload.is_none();
+    let reply = turn.request(upload).await?;
+    let missing = reply.mine == 0;
+    let mut done = turn.merge(reply).await?;
+    if silent && missing && done.moved.is_none() {
+        let reply = turn.request(news(db, now).await?).await?;
+        let second = turn.merge(reply).await?;
+        done.outcome.changed |= second.outcome.changed;
+        done.outcome.settings.extend(second.outcome.settings);
+        done.outcome.upload = second.outcome.upload;
+        done.moved = second.moved;
     }
+    Ok(done)
 }

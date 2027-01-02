@@ -33,6 +33,11 @@ pub struct Session {
 }
 
 impl Session {
+    /// How this device signs its changes.
+    pub fn short(&self) -> &str {
+        self.device.get(..8).unwrap_or(&self.device)
+    }
+
     /// Seals what this device is going to upload.
     pub fn seal(&self, state: &impl Serialize) -> AppResult<String> {
         pack::seal(&self.keys.cipher, &self.device, state)
@@ -85,6 +90,12 @@ impl Group {
             return Err(AppError::InvalidInput("este equipo ya está sincronizado"));
         }
         self.save(Some(secret))
+    }
+
+    /// Same group, another key: the old one stops being enough. Returns the new link.
+    pub fn renew(&mut self) -> AppResult<String> {
+        self.save(Some(random()?))?;
+        self.link()
     }
 
     pub fn leave(&mut self) -> AppResult<()> {

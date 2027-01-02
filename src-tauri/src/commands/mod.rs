@@ -83,6 +83,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         sync::sync_now,
         sync::sync_offer,
         sync::sync_answer,
+        sync::sync_conflicts,
+        sync::sync_choose,
         sync::sync_create,
         sync::sync_join,
         sync::sync_link,

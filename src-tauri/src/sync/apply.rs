@@ -1,12 +1,13 @@
 //! Writes the merged state into the database.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::Value;
 
 use super::local::{Local, FAVORITES, SETTINGS};
-use super::state::{portable, List, PLAYS, SKIPS};
+use super::state::{List, PLAYS, SKIPS};
+use super::twins::Twins;
 use crate::error::AppResult;
 use crate::model::{SettingsPatch, Track};
 
@@ -40,36 +41,67 @@ pub fn tracks(db: &Connection, id: u32) -> AppResult<Vec<Track>> {
     rows.map(|row| Ok(serde_json::from_str(&row?)?)).collect()
 }
 
-/// Rewrites the songs only if they differ. Local files keep their place.
+/// The agreed songs, with this device's files in place of the songs they are. A file nobody else
+/// has keeps its place.
+fn arrange(
+    current: &[Track],
+    agreed: &[&Track],
+    newest: &BTreeMap<&str, (i64, &Track)>,
+    twins: &Twins,
+) -> Vec<Track> {
+    let mut used = vec![false; current.len()];
+    let mut result: Vec<Track> = Vec::with_capacity(agreed.len());
+    for song in agreed {
+        let file = current
+            .iter()
+            .position(|t| t.id != song.id && twins.id(t) == Some(&song.id));
+        let online = current.iter().position(|t| t.id == song.id);
+        let at = [file, online].into_iter().flatten().min();
+        if let Some(at) = at {
+            used[at] = true;
+        }
+        match at.filter(|at| Some(*at) == file) {
+            Some(at) => result.push(current[at].clone()),
+            None => result.push(
+                newest
+                    .get(song.id.as_str())
+                    .map_or(*song, |(_, n)| n)
+                    .clone(),
+            ),
+        }
+    }
+    for (position, track) in current.iter().enumerate() {
+        let gone = twins
+            .id(track)
+            .is_some_and(|id| !agreed.iter().any(|t| t.id == id));
+        if !used[position] && !gone {
+            result.insert(position.min(result.len()), track.clone());
+        }
+    }
+    result
+}
+
+/// Rewrites the songs only if they differ.
 fn fill(
     db: &Connection,
     id: u32,
     list: &List,
     newest: &BTreeMap<&str, (i64, &Track)>,
+    twins: &mut Twins,
+    stands: &mut BTreeMap<String, String>,
 ) -> AppResult<bool> {
     let current = tracks(db, id)?;
+    stands.extend(twins.pair(&current, list));
     let agreed: Vec<&Track> = list.live();
-    let mine: Vec<&str> = current
+    let mut seen = HashSet::new();
+    let mine = current
         .iter()
-        .filter(|t| portable(t).is_some())
-        .map(|t| t.id.as_str())
-        .collect();
-    if mine
-        .iter()
-        .copied()
-        .eq(agreed.iter().map(|t| t.id.as_str()))
-    {
+        .filter_map(|t| twins.id(t))
+        .filter(|id| seen.insert(*id));
+    if mine.eq(agreed.iter().map(|t| t.id.as_str())) {
         return Ok(false);
     }
-    let mut result: Vec<Track> = agreed
-        .into_iter()
-        .map(|t| newest.get(t.id.as_str()).map_or(t, |(_, n)| n).clone())
-        .collect();
-    for (position, track) in current.iter().enumerate() {
-        if portable(track).is_none() {
-            result.insert(position.min(result.len()), track.clone());
-        }
-    }
+    let result = arrange(&current, &agreed, newest, twins);
     db.execute("DELETE FROM playlist_items WHERE playlist_id = ?1", [id])?;
     for (position, track) in (0u32..).zip(&result) {
         db.execute(
@@ -97,14 +129,15 @@ fn newest(lists: &BTreeMap<String, List>) -> BTreeMap<&str, (i64, &Track)> {
         let Some(track) = item.track.as_ref().filter(|_| !item.removed) else {
             continue;
         };
-        if found.get(id.as_str()).is_none_or(|(at, _)| item.at > *at) {
-            found.insert(id, (item.at, track));
+        let at = item.stamp.at;
+        if found.get(id.as_str()).is_none_or(|(known, _)| at > *known) {
+            found.insert(id, (at, track));
         }
     }
     found
 }
 
-fn apply_lists(db: &Connection, local: &mut Local) -> AppResult<bool> {
+fn apply_lists(db: &Connection, local: &mut Local, twins: &mut Twins) -> AppResult<bool> {
     let mut changed = false;
     let newest = newest(&local.shared.lists);
     for (uid, list) in &local.shared.lists {
@@ -136,7 +169,7 @@ fn apply_lists(db: &Connection, local: &mut Local) -> AppResult<bool> {
             "UPDATE playlists SET name = ?2 WHERE id = ?1 AND system_kind IS NULL AND name <> ?2",
             params![id, list.name],
         )? > 0;
-        changed |= fill(db, id, list, &newest)?;
+        changed |= fill(db, id, list, &newest, twins, &mut local.stands)?;
     }
     Ok(changed)
 }
@@ -152,7 +185,10 @@ fn apply_plays(db: &Connection, local: &Local) -> AppResult<bool> {
             &format!("DELETE FROM {table} WHERE {column} <= ?1"),
             [shared.cleared_at],
         )? > 0;
-        let find = format!("SELECT 1 FROM {table} WHERE {column} = ?1 AND track_id = ?2");
+        let find = format!(
+            "SELECT 1 FROM {table} WHERE {column} = ?1
+             AND (track_id = ?2 OR track_id LIKE 'local:%')"
+        );
         for play in plays.values() {
             let known = db.query_row(&find, params![play.at, play.track.id], |_| Ok(()));
             if known.optional()?.is_some() {
@@ -222,9 +258,10 @@ fn apply_settings(db: &Connection, local: &mut Local) -> AppResult<Vec<(String, 
 pub fn apply(
     db: &Connection,
     local: &mut Local,
+    twins: &mut Twins,
     history: bool,
 ) -> AppResult<(bool, Vec<(String, Value)>)> {
-    let mut changed = apply_lists(db, local)?;
+    let mut changed = apply_lists(db, local, twins)?;
     if history {
         changed |= apply_plays(db, local)?;
     }
