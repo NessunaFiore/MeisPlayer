@@ -11,6 +11,10 @@ export function useResumeOffer() {
   return useQuery({ queryKey: ['sync', 'offer'], queryFn: sync.offer });
 }
 
+export function useSyncConflicts() {
+  return useQuery({ queryKey: ['sync', 'conflicts'], queryFn: sync.conflicts });
+}
+
 /** Mounted once: refreshes what a sync round may have changed. */
 export function useSyncEvents() {
   const client = useQueryClient();

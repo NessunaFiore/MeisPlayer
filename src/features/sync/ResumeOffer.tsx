@@ -3,8 +3,8 @@ import { Button } from '../../components/ui/Button/Button';
 import { useReport } from '../../hooks/useReport';
 import { useT } from '../../i18n';
 import { sync } from '../../services/ipc/sync';
-import { useResumeOffer, useSyncEvents } from '../../services/queries/sync';
-import styles from './ResumeOffer.module.css';
+import { useResumeOffer } from '../../services/queries/sync';
+import styles from './notices.module.css';
 
 const clock = (ms: number) => {
   const seconds = Math.floor(ms / 1000);
@@ -16,7 +16,6 @@ export function ResumeOffer() {
   const t = useT();
   const report = useReport();
   const client = useQueryClient();
-  useSyncEvents();
   const offer = useResumeOffer().data;
   if (!offer) return null;
   const answer = async (play: boolean) => {

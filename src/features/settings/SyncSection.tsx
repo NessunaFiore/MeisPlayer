@@ -53,6 +53,7 @@ export function SyncSection() {
       )}
       {linked === false && (
         <>
+          {status?.moved && <span>{t('sync.moved')}</span>}
           <Button variant="primary" onClick={() => void change(sync.create())}>{t('sync.create')}</Button>
           <Input type="password" aria-label={t('sync.paste')} placeholder={t('sync.paste')} value={pasted} onChange={(e) => setPasted(e.target.value)} />
           <Button disabled={!pasted.trim()} onClick={() => void change(sync.join(pasted))}>{t('sync.join')}</Button>

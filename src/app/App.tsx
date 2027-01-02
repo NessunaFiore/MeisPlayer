@@ -6,6 +6,7 @@ import { NewsDialog } from '../features/news/NewsDialog';
 import { LanguagePicker } from '../features/onboarding/LanguagePicker';
 import { useTheme } from '../hooks/useTheme';
 import { useSettings, useSettingsSync } from '../services/queries/settings';
+import { useSyncEvents } from '../services/queries/sync';
 import { NEWS, useNews } from '../stores/news';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Providers } from './providers';
@@ -19,6 +20,7 @@ function Root() {
   const settings = useSettings();
   const news = useNews((s) => s.seen !== NEWS);
   useSettingsSync();
+  useSyncEvents();
   useTheme(settings.data);
   const custom = !!settings.data && settings.data.skin !== 'standard';
   // Los temas personalizados no buscan versiones nuevas.
