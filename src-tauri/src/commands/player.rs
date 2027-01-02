@@ -51,7 +51,8 @@ pub async fn player_stop(state: State<'_, AppState>) -> AppResult<()> {
 
 #[tauri::command]
 pub async fn player_next(state: State<'_, AppState>) -> AppResult<()> {
-    steer(&state, (Action::Next, None), Controller::next)
+    state.next();
+    Ok(())
 }
 
 #[tauri::command]

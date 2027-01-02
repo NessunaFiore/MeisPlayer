@@ -24,6 +24,10 @@ const EXTEND_AFTER: [Duration; 3] = [
     Duration::from_secs(30),
 ];
 
+fn heard_after(duration_ms: Option<u32>) -> u32 {
+    duration_ms.map_or(30_000, |d| (d / 2).min(30_000))
+}
+
 pub struct PlayerService {
     controller: Mutex<Controller>,
     media: Arc<Media>,
@@ -107,12 +111,30 @@ impl PlayerService {
         }
     }
 
+    /// The user moves on. Leaving before it counts as heard is noted for recommendations.
+    pub fn skip(self: &Arc<Self>) {
+        let state = self.read(Controller::state);
+        let early = state.status == PlayerStatus::Playing
+            && state.position_ms < heard_after(state.duration_ms);
+        if let Some(item) = state.item.filter(|_| early) {
+            if self.history_enabled.load(Ordering::Relaxed) {
+                let db = self.db.clone();
+                tokio::spawn(async move {
+                    let saved = db.call(move |c| crate::history::skip(c, &item.track)).await;
+                    if let Err(error) = saved {
+                        tracing::warn!(code = error.code(), "skip not saved");
+                    }
+                });
+            }
+        }
+        self.apply(Controller::next);
+    }
+
     /// Cuenta como escuchada a los 30 s o a la mitad, una vez por carga.
     fn remember(&self, controller: &Controller) {
         let state = controller.state();
-        let half = state.duration_ms.map_or(u32::MAX, |d| d / 2);
         if state.status != PlayerStatus::Playing
-            || state.position_ms < half.min(30_000)
+            || state.position_ms < heard_after(state.duration_ms)
             || self.recorded.swap(controller.generation, Ordering::Relaxed) == controller.generation
         {
             return;
@@ -254,5 +276,17 @@ impl PlayerService {
                 .unwrap_or("source_unavailable");
             controller.failed(generation, code, self.in_room.load(Ordering::Relaxed))
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::heard_after;
+
+    #[test]
+    fn heard_at_thirty_seconds_or_half_of_a_short_song() {
+        assert_eq!(heard_after(None), 30_000);
+        assert_eq!(heard_after(Some(200_000)), 30_000);
+        assert_eq!(heard_after(Some(40_000)), 20_000);
     }
 }

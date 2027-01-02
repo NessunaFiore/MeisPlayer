@@ -10,6 +10,7 @@ import { PlayerBar } from '../features/player/PlayerBar';
 import { ProfilePrompt } from '../features/account/ProfilePrompt';
 import { PropertiesDialog } from '../features/library/PropertiesDialog';
 import { usePlayback } from '../features/player/usePlayback';
+import { ResumeOffer } from '../features/sync/ResumeOffer';
 import { useLibraryEvents } from '../services/queries/library';
 import { useLinkEvents } from '../services/queries/link';
 import { useOnlineEvents } from '../services/queries/online';
@@ -47,6 +48,7 @@ export function Shell() {
       </div>
       {!karaoke && <PlayerBar top={top} />}
       <Toaster />
+      <ResumeOffer />
       <ContextMenu />
       <ProfilePrompt />
       <PropertiesDialog />

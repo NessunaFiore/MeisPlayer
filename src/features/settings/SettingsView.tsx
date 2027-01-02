@@ -15,6 +15,7 @@ import { LANGUAGES } from './languages';
 import { PrivacySection } from './PrivacySection';
 import { SpotifySection } from './SpotifySection';
 import { StreamingSection } from './StreamingSection';
+import { SyncSection } from './SyncSection';
 import { CustomThemes } from './CustomThemes';
 import { ThemeSection } from './ThemeSection';
 import { useSaveSettings } from './useSaveSettings';
@@ -42,6 +43,7 @@ export function SettingsView() {
           <SpotifySection />
           <DiscordSection settings={settings.data} />
           <LinkSection settings={settings.data} />
+          <SyncSection />
           <StreamingSection settings={settings.data} />
           <IntegrationsSection settings={settings.data} />
           <PrivacySection settings={settings.data} />

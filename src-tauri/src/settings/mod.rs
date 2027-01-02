@@ -1,3 +1,3 @@
 mod store;
 
-pub use store::{load, patch};
+pub use store::{load, patch, write};
