@@ -1,10 +1,11 @@
 // Punto de encuentro de la party online y puente cifrado de vinculación de MeisPlayer.
+import { channelOf } from './channel.js';
+
 export { LinkRelay } from './link.js';
 export { Room } from './room.js';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROOM = /^\/rooms\/([A-HJ-NP-Z2-9]{8})$/;
-const LINK = /^\/link\/((?:pair-[a-f0-9]{32})|(?:pc-[A-Za-z0-9_-]{8,64}))$/;
 
 const random = (length) => [...crypto.getRandomValues(new Uint8Array(length))].map((b) => ALPHABET[b % 32]).join('');
 
@@ -30,7 +31,7 @@ export default {
       return env.ROOMS.getByName(code).fetch(request);
     }
 
-    const channel = LINK.exec(pathname)?.[1];
+    const channel = channelOf(pathname);
     if (channel) {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('websocket', { status: 426 });
       if (!(await env.LINK_CONNECTS.limit({ key: ip })).success) return new Response('fast', { status: 429 });
