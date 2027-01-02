@@ -36,6 +36,8 @@ pub struct Round {
     pub after: String,
     /// Something changed here after the copy was made.
     pub missed: bool,
+    /// The library does not fit in a copy: nothing of this device gets out.
+    pub too_big: bool,
 }
 
 /// What this device would upload now, if the server does not have it yet.
@@ -49,22 +51,31 @@ pub async fn news(db: &Db, now: &Now) -> AppResult<Option<(Shared, String)>> {
     .await
 }
 
+/// Whether something of this device would be lost if it went away now.
+pub async fn unsent(db: &Db, now: &Now) -> AppResult<bool> {
+    let now = now.clone();
+    db.call(move |c| {
+        let print = fingerprint(&prepare(c, &now)?)?;
+        let local = load(c)?;
+        Ok(![local.sent, local.settled].contains(&print))
+    })
+    .await
+}
+
 /// The server takes up to this much; a longer one would be refused every time.
 const LARGEST: usize = 1_000_000;
 
 /// The history is the first thing to stay behind when a library is huge.
-fn fitting(session: &Session, mut shared: Shared) -> AppResult<String> {
+/// `None` if not even the lists fit: then this device only receives.
+fn fitting(session: &Session, mut shared: Shared) -> AppResult<Option<String>> {
     let whole = session.seal(&shared)?;
     if whole.len() <= LARGEST {
-        return Ok(whole);
+        return Ok(Some(whole));
     }
     shared.plays.clear();
     shared.skips.clear();
     let lists = session.seal(&shared)?;
-    if lists.len() <= LARGEST {
-        return Ok(lists);
-    }
-    Err(AppError::InvalidInput("la biblioteca es demasiado grande"))
+    Ok((lists.len() <= LARGEST).then_some(lists))
 }
 
 struct Turn<'a> {
@@ -77,7 +88,7 @@ struct Turn<'a> {
 }
 
 impl Turn<'_> {
-    async fn request(&self, upload: Option<(Shared, String)>) -> AppResult<Reply> {
+    async fn request(&self, upload: Option<(Shared, String)>) -> AppResult<(Reply, bool)> {
         let (at, asked) = (self.now.at, self.asked);
         if self.client.resting(at) || !self.db.call(move |c| spend(c, at, asked)).await? {
             return Err(AppError::RateLimited);
@@ -90,9 +101,11 @@ impl Turn<'_> {
             })
             .await?;
         let (copy, print) = match upload {
-            Some((shared, print)) => (Some(fitting(self.session, shared)?), Some(print)),
+            Some((shared, print)) => (fitting(self.session, shared)?, Some(print)),
             None => (None, None),
         };
+        let too_big = print.is_some() && copy.is_none();
+        let print = print.filter(|_| !too_big);
         let keys = &self.session.keys;
         let reply = self
             .client
@@ -120,7 +133,7 @@ impl Turn<'_> {
                 })
                 .await?;
         }
-        Ok(reply)
+        Ok((reply, too_big))
     }
 
     async fn merge(&self, reply: Reply) -> AppResult<Round> {
@@ -158,10 +171,12 @@ impl Turn<'_> {
                 local.peers.retain(|device, _| present.contains(device));
                 // What it brought was only in its copy: this one leaves it now.
                 if local.peers.len() < known {
-                    local.sent.clear();
+                    local.unsend();
                 }
+                local.last = now.at;
+                local.lists = watch::fingerprint(c)?;
                 save(c, &local)?;
-                Ok((outcome, before, watch::fingerprint(c)?))
+                Ok((outcome, before, local.lists))
             })
             .await?;
         Ok(Round {
@@ -170,6 +185,7 @@ impl Turn<'_> {
             before,
             after,
             missed: false,
+            too_big: false,
         })
     }
 }
@@ -194,17 +210,19 @@ pub async fn round(
     // Joining reads before writing: what the others deleted must be known first.
     let upload = if joining { None } else { news(db, now).await? };
     let silent = upload.is_none();
-    let reply = turn.request(upload).await?;
+    let (reply, too_big) = turn.request(upload).await?;
     let missing = reply.mine == 0;
     let mut done = turn.merge(reply).await?;
     done.missed = done.before != start;
+    done.too_big = too_big;
     if silent && missing && done.moved.is_none() {
-        let reply = turn.request(news(db, now).await?).await?;
+        let (reply, too_big) = turn.request(news(db, now).await?).await?;
         let second = turn.merge(reply).await?;
         done.outcome.changed |= second.outcome.changed;
         done.outcome.settings.extend(second.outcome.settings);
         done.outcome.upload = second.outcome.upload;
         done.moved = second.moved;
+        done.too_big = too_big;
         // The second copy already had what the first one missed.
         done.missed = second.before != done.after;
         done.after = second.after;

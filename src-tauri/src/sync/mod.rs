@@ -19,6 +19,8 @@ mod lost_tests;
 mod offer;
 mod pack;
 mod place;
+#[cfg(test)]
+mod random_tests;
 mod round;
 mod seen;
 mod stamp;

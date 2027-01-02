@@ -85,7 +85,7 @@ fn the_latest_order_wins_and_newcomers_go_last() {
 fn a_deleted_list_stays_deleted() {
     let alive = list(&[("a", 9, false)], &["a"], 9);
     let mut gone = list(&[("a", 1, false)], &["a"], 1);
-    gone.lists.get_mut("u").expect("list").deleted = true;
+    gone.delete("u");
     assert!(both_ways(&alive, &gone).lists["u"].deleted);
 }
 

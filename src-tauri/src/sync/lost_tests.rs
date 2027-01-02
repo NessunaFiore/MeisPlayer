@@ -203,3 +203,59 @@ fn files_of_a_list_that_joins_another_are_kept() {
     assert_eq!(named(&a).len(), 1);
     assert!(named(&a)[0].ends_with(":2"), "{:?}", named(&a));
 }
+
+#[test]
+fn deleting_one_half_keeps_the_songs_of_the_other() {
+    // Several times: which id is the smaller one is random.
+    for _ in 0..12 {
+        let (mut a, mut b, mut c) = (database(), database(), database());
+        mix(&mut a, "Rock", &[]);
+        let from_a = exchange(&mut a, &[], &on("a", 1)).expect("a").upload;
+        exchange(&mut b, &[from_a], &on("b", 2)).expect("b");
+        mix(&mut c, "Rock", &["one", "two"]);
+        let from_c = exchange(&mut c, &[], &on("c", 3)).expect("c").upload;
+        exchange(&mut a, &[from_c], &on("a", 4)).expect("a");
+        b.execute("DELETE FROM playlists WHERE system_kind IS NULL", [])
+            .expect("delete");
+        let from_b = prepare(&mut b, &on("b", 5)).expect("b");
+        exchange(&mut a, &[from_b], &on("a", 6)).expect("a");
+        assert_eq!(named(&a), ["Rock:2"]);
+    }
+}
+
+#[test]
+fn a_list_renamed_on_both_by_the_live_link_is_not_repeated() {
+    for _ in 0..12 {
+        let (mut a, mut b) = (database(), database());
+        exchange(&mut a, &[], &on("a", 1)).expect("a");
+        exchange(&mut b, &[], &on("b", 2)).expect("b");
+        let (here, there) = (mix(&mut a, "Old", &["x"]), mix(&mut b, "Old", &["x"]));
+        let stale = prepare(&mut b, &on("b", 3)).expect("b");
+        playlists::rename(&mut a, here, "New").expect("rename");
+        playlists::rename(&mut b, there, "New").expect("rename");
+        let mut last = exchange(&mut a, &[stale], &on("a", 4)).expect("a").upload;
+        for at in [10, 20, 30] {
+            let from_b = exchange(&mut b, &[last], &on("b", at)).expect("b").upload;
+            last = exchange(&mut a, &[from_b], &on("a", at + 1))
+                .expect("a")
+                .upload;
+        }
+        assert_eq!(named(&a), ["New:1"]);
+        assert_eq!(named(&b), ["New:1"]);
+    }
+}
+
+#[test]
+fn what_is_deleted_out_of_the_group_is_not_deleted_for_the_group() {
+    let (mut a, mut b) = (database(), database());
+    mix(&mut a, "Gym", &["x"]);
+    let from_a = exchange(&mut a, &[], &on("a", 1)).expect("a").upload;
+    exchange(&mut b, std::slice::from_ref(&from_a), &on("b", 2)).expect("b");
+    set_aside(&mut b).expect("leave");
+    b.execute("DELETE FROM playlists WHERE system_kind IS NULL", [])
+        .expect("delete");
+    let from_b = exchange(&mut b, &[from_a], &on("b", 3)).expect("b").upload;
+    exchange(&mut a, &[from_b], &on("a", 4)).expect("a");
+    assert_eq!(named(&a), ["Gym:1"]);
+    assert_eq!(named(&b), ["Gym:1"]);
+}

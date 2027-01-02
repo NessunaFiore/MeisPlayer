@@ -10,7 +10,7 @@ use super::group::{Group, Session};
 use super::heard::playing;
 use super::local::{choose, load, save, set_aside, start_over, Now, Outcome};
 use super::offer::{dismiss, key, offer};
-use super::round::{news, round, Pending};
+use super::round::{round, unsent, Pending};
 use super::state::Resume;
 use super::view::{clashes, ResumeOffer, SyncConflict, SyncStatus};
 use super::watch::{fingerprint, Watch};
@@ -142,12 +142,15 @@ impl Engine {
         self.db
             .call(|c| {
                 let mut local = load(c)?;
-                local.sent.clear();
+                local.unsend();
                 local.peers.clear();
                 save(c, &local)
             })
             .await?;
-        tell(&self.group, &self.client).await
+        let told = tell(&self.db, &self.group, &self.client).await;
+        // Who comes back must find what was agreed in the new one.
+        lock(&self.watch).soon(now_ms());
+        told
     }
 
     fn now(&self, session: &Session) -> Now {
@@ -168,6 +171,15 @@ impl Engine {
     /// In a group, and with a theme that may use the internet.
     fn may(&self) -> bool {
         lock(&self.group).linked() && !crate::net::closed()
+    }
+
+    /// The app starts. Whether to sync already: not if it was closed a moment ago.
+    pub async fn begin(&self) -> AppResult<bool> {
+        let local = self.db.call(|c| load(c)).await?;
+        let mut watch = lock(&self.watch);
+        watch.restore(local.last, local.lists);
+        let owed = lock(&self.group).owed().is_some();
+        Ok(owed || local.last == 0 || watch.opened(now_ms()))
     }
 
     /// Whether it is time to sync. Only looks at this device.
@@ -191,26 +203,27 @@ impl Engine {
         let session = lock(&self.group).session();
         let Ok(session) = session else { return false };
         let now = self.now(&session);
-        matches!(news(&self.db, &now).await, Ok(Some(_)))
+        unsent(&self.db, &now).await.unwrap_or(false)
     }
 
     /// Returns what changed here, or `None` when this device is not in a group.
     /// `asked`: by the user or by closing, which may go over the automatic allowance.
     pub async fn run(&self, asked: bool) -> AppResult<Option<Outcome>> {
         let _busy = self.running.lock().await;
+        // Also after leaving: the old one is still open to the device that was removed.
+        if let Err(error) = tell(&self.db, &self.group, &self.client).await {
+            tracing::warn!(code = error.code(), "the old mailbox does not know yet");
+        }
         let session = lock(&self.group).session();
         let Ok(session) = session else {
             return Ok(None);
         };
-        if let Err(error) = tell(&self.group, &self.client).await {
-            tracing::warn!(code = error.code(), "the old mailbox does not know yet");
-        }
         let done = self.sync(&session, asked).await;
         if done.is_err() {
             let lists = self.db.call(fingerprint).await?;
             lock(&self.watch).done(now_ms(), lists);
+            lock(&self.seen).failed = true;
         }
-        lock(&self.seen).failed = done.is_err();
         done.map(Some)
     }
 
@@ -218,13 +231,7 @@ impl Engine {
         lock(&self.seen).answered = None;
         let now = self.now(session);
         let done = round(&self.db, &self.client, session, &now, asked).await?;
-        {
-            let mut watch = lock(&self.watch);
-            watch.done(now_ms(), done.after);
-            if done.missed {
-                watch.missed(now_ms());
-            }
-        }
+        lock(&self.watch).merged(now_ms(), done.after, done.missed);
         if done.moved.is_some() {
             // Only linked phones get the new key by themselves.
             self.part().await?;
@@ -237,6 +244,7 @@ impl Engine {
         let answered = seen.answered.clone();
         seen.offer = shown.filter(|(d, r)| answered != Some(key(d, r)));
         seen.synced = true;
+        seen.failed = done.too_big;
         Ok(done.outcome)
     }
 

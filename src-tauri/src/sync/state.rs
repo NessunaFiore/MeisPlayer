@@ -1,6 +1,6 @@
 //! What devices share, and how two copies become one.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -55,8 +55,11 @@ pub struct List {
     /// Where it was imported from.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
-    /// A list never comes back: its id is not reused.
+    /// Every id it goes by was deleted. An id is not reused.
     pub deleted: bool,
+    /// The ids it goes by that someone deleted: a deletion only reaches what that device knew.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub ends: BTreeSet<String>,
     /// Turned out to be the same list as this other one, which has everything now.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub into: Option<String>,
@@ -118,20 +121,9 @@ impl List {
             .collect()
     }
 
-    /// Nothing else is kept of it, so every device ends up with the same.
-    pub fn delete(&mut self) {
-        *self = List {
-            deleted: true,
-            ..List::default()
-        };
-    }
-
     pub(super) fn merge(&mut self, uid: &str, other: &List) -> Vec<Conflict> {
         let mut found = Vec::new();
-        if self.deleted || other.deleted {
-            self.delete();
-            return found;
-        }
+        self.ends.extend(other.ends.iter().cloned());
         self.source = [self.source.take(), other.source.clone()]
             .into_iter()
             .flatten()

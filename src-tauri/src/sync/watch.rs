@@ -74,9 +74,23 @@ impl Watch {
 }
 
 impl Watch {
-    /// Something changed here while the sync was on its way: it goes in the next one.
-    pub fn missed(&mut self, now: i64) {
-        self.changed = Some(now + AFTER_CHANGE);
+    /// The app starts: what the last sync left, possibly before it was closed.
+    pub fn restore(&mut self, last: i64, lists: String) {
+        if last > 0 && self.last.is_none() {
+            self.last = Some(last);
+            self.lists = Some(lists);
+        }
+    }
+
+    /// Without waiting: others need what is here.
+    pub fn soon(&mut self, now: i64) {
+        self.changed = Some(now);
+    }
+
+    /// `missed`: something changed here while the sync was on its way. It goes in the next one.
+    pub fn merged(&mut self, now: i64, lists: String, missed: bool) {
+        self.done(now, lists);
+        self.changed = missed.then_some(now + AFTER_CHANGE);
     }
 }
 

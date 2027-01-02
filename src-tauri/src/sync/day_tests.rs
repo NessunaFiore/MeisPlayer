@@ -4,7 +4,7 @@ use super::client::Client;
 use super::engine::now_ms;
 use super::group::Session;
 use super::local::Now;
-use super::round::{news, round};
+use super::round::{round, unsent};
 use super::state::tests::song;
 use super::testing::{database, group, stand_in, Mailbox};
 use super::watch::{fingerprint, Watch, DAY};
@@ -86,7 +86,7 @@ impl Device {
                 }
             }
             let last = self.now(until, false, position);
-            if matches!(news(&self.db, &last).await, Ok(Some(_))) {
+            if unsent(&self.db, &last).await.expect("unsent") {
                 self.sync(client, &last, true).await;
             }
         }

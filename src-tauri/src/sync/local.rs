@@ -47,6 +47,12 @@ pub struct Local {
     pub peers: BTreeMap<String, Peer>,
     /// Fingerprint of the last copy the server took from this device.
     pub sent: String,
+    /// Fingerprint of a copy with nothing of this device the server does not have: what came from
+    /// the others goes back with the next sync, but is no reason for one.
+    pub settled: String,
+    /// When the last sync was, and how the lists were then.
+    pub last: i64,
+    pub lists: String,
     /// Waiting for the user to choose.
     pub conflicts: Vec<Conflict>,
     /// Day (UTC) and requests made in it.
@@ -55,6 +61,14 @@ pub struct Local {
     pub rest: i64,
     /// In a group now. After leaving, what was agreed is kept in case it comes back.
     pub active: bool,
+}
+
+impl Local {
+    /// The next sync leaves a copy again.
+    pub fn unsend(&mut self) {
+        self.sent.clear();
+        self.settled.clear();
+    }
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -111,7 +125,7 @@ pub fn save(db: &Connection, local: &Local) -> AppResult<()> {
 pub fn set_aside(db: &mut Connection) -> AppResult<()> {
     let mut local = load(db)?;
     local.active = false;
-    local.sent.clear();
+    local.unsend();
     local.peers.clear();
     local.conflicts.clear();
     save(db, &local)
@@ -134,6 +148,9 @@ fn afresh(local: &Local) -> Local {
 /// The user cleared the history: tell the other devices. `at` is in seconds.
 pub fn forget_history(db: &mut Connection, at: i64) -> AppResult<()> {
     let mut local = load(db)?;
+    if !local.active {
+        return Ok(());
+    }
     local.shared.cleared_at = local.shared.cleared_at.max(at);
     local.shared.plays.clear();
     local.shared.skips.clear();
@@ -163,7 +180,8 @@ pub fn prepare(db: &mut Connection, now: &Now) -> AppResult<Shared> {
     let transaction = db.transaction()?;
     let mut local = load(&transaction)?;
     let history = enabled_history(&transaction)?;
-    capture(&transaction, &mut local, now, history)?;
+    let outside = !local.active;
+    capture(&transaction, &mut local, now, history, outside)?;
     capture_settings(&transaction, &mut local, now, false)?;
     save(&transaction, &local)?;
     transaction.commit()?;
@@ -210,11 +228,12 @@ pub fn exchange(db: &mut Connection, remotes: &[Shared], now: &Now) -> AppResult
             .unwrap_or_default();
     }
     local.active = true;
-    let mut twins = capture(&transaction, &mut local, now, history)?;
+    let mut twins = capture(&transaction, &mut local, now, history, back)?;
     if !first {
         capture_settings(&transaction, &mut local, now, false)?;
     }
-    let nothing_new = !first && local.sent == fingerprint(&local.shared)?;
+    let print = fingerprint(&local.shared)?;
+    let nothing_new = !first && [&local.sent, &local.settled].contains(&&print);
     let mut found = Vec::new();
     for remote in remotes {
         let twins = twins_of(&local, remote);
@@ -222,15 +241,15 @@ pub fn exchange(db: &mut Connection, remotes: &[Shared], now: &Now) -> AppResult
         for (theirs, mine) in twins {
             local.shared.unite(&theirs, &mine);
         }
+        local.shared.tidy();
     }
     note(&mut local, found);
     if first {
         capture_settings(&transaction, &mut local, now, true)?;
     }
     let (changed, settings) = apply(&transaction, &mut local, &mut twins, history)?;
-    // What just arrived is already on the server: sending it back would be a wasted write.
     if nothing_new {
-        local.sent = fingerprint(&local.shared)?;
+        local.settled = fingerprint(&local.shared)?;
     }
     save(&transaction, &local)?;
     transaction.commit()?;
@@ -246,7 +265,7 @@ pub fn choose(db: &mut Connection, key: &str, option: usize, now: &Now) -> AppRe
     let transaction = db.transaction()?;
     let mut local = load(&transaction)?;
     let history = enabled_history(&transaction)?;
-    let mut twins = capture(&transaction, &mut local, now, history)?;
+    let mut twins = capture(&transaction, &mut local, now, history, false)?;
     capture_settings(&transaction, &mut local, now, false)?;
     note(&mut local, Vec::new());
     let found = local.conflicts.iter().position(|c| c.key() == key);

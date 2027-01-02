@@ -103,6 +103,11 @@ async fn a_sync_is_one_request_and_an_unchanged_copy_does_not_travel() {
     let (client, mailbox, [(a, one), (b, two)]) = joined().await;
     // Joining: look first, then leave a copy.
     assert_eq!(mailbox.taken(), (4, 2));
+    // What the other brought goes back once, with a sync that happens anyway.
+    for uploads in [0, 1] {
+        turn(&a, &client, &one, None).await.expect("settle");
+        assert_eq!(mailbox.taken(), (1, uploads));
+    }
     for _ in 0..3 {
         turn(&a, &client, &one, None).await.expect("quiet");
         assert_eq!(mailbox.taken(), (1, 0), "nothing of its own to leave");
@@ -114,7 +119,9 @@ async fn a_sync_is_one_request_and_an_unchanged_copy_does_not_travel() {
     assert_eq!(mailbox.taken(), (1, 1));
     let done = turn(&b, &client, &two, None).await.expect("bring");
     assert!(done.outcome.changed);
-    assert_eq!(mailbox.taken(), (1, 0), "what arrived is not sent back");
+    assert_eq!(mailbox.taken().0, 1);
+    let pending = unsent(&b, &now(&two, None)).await.expect("unsent");
+    assert!(!pending, "what arrived is no reason for another request");
 }
 
 #[tokio::test]
@@ -203,4 +210,31 @@ fn a_song_restored_at_startup_is_not_something_just_heard() {
         playing(&controller).map(|(t, at)| (t.len(), at)),
         Some((1, 5_000))
     );
+}
+
+#[tokio::test]
+async fn a_library_that_does_not_fit_still_receives() {
+    let (client, mailbox, [(a, one), (b, two)]) = joined().await;
+    a.call(|c| {
+        let id = playlists::create(c, "Huge")?;
+        // A copy travels compressed: repeated titles would fit.
+        let title = || -> String { (0..400).map(|_| fastrand::alphanumeric()).collect() };
+        let songs = (0..2_500).map(|_| song(&title()));
+        playlists::add(c, id, songs.collect())
+    })
+    .await
+    .expect("huge");
+    b.call(|c| playlists::create(c, "Trip").map(|_| ()))
+        .await
+        .expect("create");
+    turn(&b, &client, &two, None).await.expect("leave a copy");
+    mailbox.taken();
+    let done = turn(&a, &client, &one, None).await.expect("receive");
+    assert!(done.too_big, "the user has to know");
+    assert_eq!(mailbox.taken(), (1, 0));
+    let lists = a
+        .call(|c| playlists::list(c, std::path::Path::new(".")))
+        .await
+        .expect("lists");
+    assert!(lists.iter().any(|l| l.name == "Trip"));
 }

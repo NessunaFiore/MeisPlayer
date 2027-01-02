@@ -16,11 +16,13 @@ use crate::model::Track;
 
 type Found = (u32, String, Option<String>, Option<String>);
 
+/// `outside`: what was removed here while out of the group is not a decision for the group.
 fn capture_lists(
     db: &Connection,
     local: &mut Local,
     twins: &mut Twins,
     now: &Now,
+    outside: bool,
 ) -> AppResult<()> {
     let mut statement =
         db.prepare("SELECT id, name, system_kind, ytmusic_playlist_id FROM playlists ORDER BY id")?;
@@ -37,8 +39,8 @@ fn capture_lists(
         .collect();
     for uid in gone {
         local.ids.remove(&uid);
-        if let Some(list) = local.shared.lists.get_mut(&uid) {
-            list.delete();
+        if !outside {
+            local.shared.delete(&uid);
         }
     }
     for (id, name, kind, remote) in found {
@@ -85,6 +87,11 @@ fn capture_lists(
                     list.items.insert(track.id, item);
                 }
             }
+        }
+        if outside {
+            let new = ids.into_iter().filter(|id| !before.contains(id));
+            list.order = before.iter().cloned().chain(new).collect();
+            continue;
         }
         for gone in before.iter().filter(|id| !seen.contains(*id)) {
             if let Some(item) = list.items.get_mut(gone) {
@@ -162,9 +169,15 @@ fn capture_resume(shared: &mut Shared, twins: &Twins, now: &Now) {
 }
 
 /// Everything except the settings, which depend on whether it is the first time.
-pub fn capture(db: &Connection, local: &mut Local, now: &Now, history: bool) -> AppResult<Twins> {
+pub fn capture(
+    db: &Connection,
+    local: &mut Local,
+    now: &Now,
+    history: bool,
+    outside: bool,
+) -> AppResult<Twins> {
     let mut twins = Twins::load(db, &local.stands)?;
-    capture_lists(db, local, &mut twins, now)?;
+    capture_lists(db, local, &mut twins, now, outside)?;
     if history {
         capture_plays(db, &mut local.shared, &twins)?;
     }
