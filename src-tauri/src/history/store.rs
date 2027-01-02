@@ -57,7 +57,8 @@ pub fn year_summary(
     let mut statement = connection.prepare(
         "SELECT track, COUNT(*) AS plays
          FROM play_history
-         WHERE CAST(strftime('%Y', played_at, 'unixepoch', 'localtime') AS INTEGER) = ?1
+         WHERE NOT received
+           AND CAST(strftime('%Y', played_at, 'unixepoch', 'localtime') AS INTEGER) = ?1
            AND (?2 = 0 OR (((CAST(strftime('%m', played_at, 'unixepoch', 'localtime') AS INTEGER) - 1) / 3) + 1) = ?2)
          GROUP BY track_id
          ORDER BY plays DESC, MAX(id) DESC

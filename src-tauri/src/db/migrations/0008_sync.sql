@@ -7,3 +7,5 @@ CREATE TABLE skips(
   track TEXT NOT NULL,
   skipped_at INTEGER NOT NULL
 );
+-- Heard on another device: it counts for recommendations, not as something played here.
+ALTER TABLE play_history ADD COLUMN received INTEGER NOT NULL DEFAULT 0;

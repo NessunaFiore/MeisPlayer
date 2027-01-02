@@ -198,7 +198,7 @@ fn apply_plays(db: &Connection, local: &Local) -> AppResult<bool> {
             if table == "play_history" {
                 let artist = play.track.artists.first().cloned().unwrap_or_default();
                 db.execute(
-                    "INSERT INTO play_history(track_id, artist, track, played_at) VALUES(?1, ?2, ?3, ?4)",
+                    "INSERT INTO play_history(track_id, artist, track, played_at, received) VALUES(?1, ?2, ?3, ?4, 1)",
                     params![play.track.id, artist, json, play.at],
                 )?;
             } else {

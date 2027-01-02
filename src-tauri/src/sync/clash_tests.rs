@@ -152,3 +152,69 @@ fn a_downloaded_file_travels_as_the_song_it_came_from() {
     round(&mut a, 200, &[first]);
     assert_eq!(ids(&mut a, fav), [downloaded.id]);
 }
+
+#[test]
+fn what_was_heard_elsewhere_is_not_sent_to_the_phone_as_heard_here() {
+    let (mut a, mut b) = (database(), database());
+    crate::history::record(&mut a, &song("one")).expect("record");
+    let from_a = round(&mut a, 100, &[]).upload;
+    round(&mut b, 200, &[from_a]);
+    assert_eq!(crate::history::count(&mut b).expect("count"), 1);
+    let (year, _) = crate::history::current_year_and_month(&mut b).expect("year");
+    let summary = |db: &mut rusqlite::Connection| {
+        crate::history::year_summary(db, year, 0)
+            .expect("summary")
+            .len()
+    };
+    assert_eq!((summary(&mut a), summary(&mut b)), (1, 0));
+}
+
+/// Writes what the Android app checks itself against:
+/// `MEIS_VECTORS=<folder> cargo test vectors_for_android -- --ignored`.
+#[test]
+#[ignore = "writes files for the Android tests"]
+fn vectors_for_android() {
+    let folder = std::path::PathBuf::from(std::env::var("MEIS_VECTORS").expect("folder"));
+    let (mut a, mut b) = (database(), database());
+    let at = |device: &str, at| now_on(device, at);
+    let go = |db: &mut rusqlite::Connection, device: &str, time, remotes: &[_]| {
+        super::local::exchange(db, remotes, &at(device, time))
+            .expect("exchange")
+            .upload
+    };
+    let fav = playlists::favorites_id(&mut a).expect("id");
+    playlists::add(&mut a, fav, vec![song("one"), song("two")]).expect("add");
+    let list = playlists::create(&mut a, "Road").expect("create");
+    playlists::add(&mut a, list, vec![song("three")]).expect("add");
+    let theme = |name: &str| {
+        serde_json::from_value(serde_json::json!({ "theme": name, "lyricsOnline": name == "cafe" }))
+            .expect("patch")
+    };
+    crate::settings::patch(&mut a, theme("cafe")).expect("patch");
+    crate::history::record(&mut a, &song("one")).expect("record");
+    let first = go(&mut a, "aaaaaaaa", 1_000, &[]);
+    let joined = go(&mut b, "bbbbbbbb", 2_000, &[first]);
+    go(&mut a, "aaaaaaaa", 3_000, &[joined]);
+    let there = playlists::list(&mut b, std::path::Path::new(".")).expect("list");
+    let there = there.iter().find(|l| !l.favorites).expect("Road").id;
+    playlists::rename(&mut a, list, "Trip").expect("rename");
+    playlists::rename(&mut b, there, "Drive").expect("rename");
+    playlists::remove(&mut a, fav, "ytmusic:two").expect("remove");
+    playlists::add(&mut a, list, vec![song("four")]).expect("add");
+    playlists::add(&mut b, there, vec![song("five")]).expect("add");
+    crate::settings::patch(&mut a, theme("light")).expect("patch");
+    crate::settings::patch(&mut b, theme("rosa")).expect("patch");
+    let mine = go(&mut a, "aaaaaaaa", 5_000, &[]);
+    let theirs = go(&mut b, "bbbbbbbb", 4_000, &[]);
+    let mut merged = mine.clone();
+    let conflicts = merged.merge(&theirs);
+    assert_eq!(conflicts.len(), 2, "{conflicts:?}");
+    let write = |name: &str, json: String| {
+        std::fs::write(folder.join(name), json).expect("write");
+    };
+    write("mine.json", serde_json::to_string(&mine).expect("json"));
+    write("theirs.json", serde_json::to_string(&theirs).expect("json"));
+    write("merged.json", serde_json::to_string(&merged).expect("json"));
+    let conflicts = serde_json::to_string(&conflicts).expect("json");
+    write("conflicts.json", conflicts);
+}

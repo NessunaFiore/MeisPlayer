@@ -201,7 +201,7 @@ impl Hub {
             .finder
             .db
             .call(|c| {
-                let sql = "SELECT MAX(played_at) FROM play_history";
+                let sql = "SELECT MAX(played_at) FROM play_history WHERE NOT received";
                 Ok(c.query_row(sql, [], |row| row.get(0))?)
             })
             .await?;
