@@ -1,4 +1,4 @@
 /* Blanco con sombra: se distingue sobre cualquier escritorio. */
-.keys { position: absolute; top: 0; z-index: 9; display: flex; gap: var(--space-1); }
+.keys { position: absolute; z-index: 9; display: flex; gap: var(--space-1); }
 .keys button { display: grid; place-items: center; width: 30px; height: 28px; color: var(--color-record-text); filter: drop-shadow(0 1px 2px var(--color-record)); }
 .keys button:hover { color: var(--color-accent); }

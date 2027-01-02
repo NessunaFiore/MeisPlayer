@@ -18,19 +18,19 @@ export function DeckControls({ discs, onDiscs, songs, onSongs, playing, mine, on
   const t = useT();
   return (
     <>
-      <button type="button" className={styles.button} style={place(932, 60, 182, 44)} aria-expanded={discs} onClick={onDiscs}>
+      <button type="button" className={styles.button} style={place(932, 100, 182, 44)} aria-expanded={discs} onClick={onDiscs}>
         <span>{t('vinyl.catalog')}</span>
       </button>
-      <button type="button" className={styles.button} style={place(932, 112, 182, 44)} aria-expanded={songs} onClick={onSongs}>
+      <button type="button" className={styles.button} style={place(932, 152, 182, 44)} aria-expanded={songs} onClick={onSongs}>
         <span>{t('library.songs')}</span>
       </button>
-      <button type="button" className={styles.button} style={place(932, 186, 54, 54)} disabled={!mine} aria-label={t('player.previous')} onClick={() => onStep(-1)}>
+      <button type="button" className={styles.button} style={place(932, 226, 54, 54)} disabled={!mine} aria-label={t('player.previous')} onClick={() => onStep(-1)}>
         <SkipBack size={18} fill="currentColor" aria-hidden />
       </button>
-      <button type="button" className={`${styles.button} ${styles.play}`} style={place(990, 180, 66, 66)} aria-label={t(playing ? 'player.pause' : 'player.play')} onClick={onToggle}>
+      <button type="button" className={`${styles.button} ${styles.play}`} style={place(990, 220, 66, 66)} aria-label={t(playing ? 'player.pause' : 'player.play')} onClick={onToggle}>
         {playing ? <Pause size={26} fill="currentColor" aria-hidden /> : <Play size={26} fill="currentColor" aria-hidden />}
       </button>
-      <button type="button" className={styles.button} style={place(1060, 186, 54, 54)} disabled={!mine} aria-label={t('player.next')} onClick={() => onStep(1)}>
+      <button type="button" className={styles.button} style={place(1060, 226, 54, 54)} disabled={!mine} aria-label={t('player.next')} onClick={() => onStep(1)}>
         <SkipForward size={18} fill="currentColor" aria-hidden />
       </button>
     </>

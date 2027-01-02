@@ -6,12 +6,10 @@ import { Catalog } from './Catalog';
 import { DeckControls } from './DeckControls';
 import { DeckKnobs } from './DeckKnobs';
 import deck from './deck.module.css';
-import { CATALOG_WIDTH, INSERT_HEIGHT, KEYS_HEIGHT, KEYS_LEFT, STAGE_PX } from './layout';
+import { CATALOG_WIDTH, INSERT_HEIGHT, KEYS, STAGE_PX } from './layout';
 import { Record } from './Record';
 import { usePanel } from './usePanel';
 import { useVinylSounds } from './useVinylSounds';
-
-const FIRST = { width: STAGE_PX.width, height: STAGE_PX.height + KEYS_HEIGHT };
 
 /** La app entera como tocadiscos. Solo reproduce la biblioteca local; de internet, solo la letra y Discord. */
 export function VinylApp() {
@@ -19,15 +17,15 @@ export function VinylApp() {
   const discs = usePanel(1200);
   const sheet = usePanel(480);
   const shelf = discs.mounted || sheet.mounted;
-  const height = (discs.mounted && sheet.mounted ? INSERT_HEIGHT : STAGE_PX.height) + KEYS_HEIGHT;
+  const height = discs.mounted && sheet.mounted ? INSERT_HEIGHT : STAGE_PX.height;
   useVinylSounds(status, mine);
-  useWindowSize({ width: STAGE_PX.width + (shelf ? CATALOG_WIDTH : 0), height }, FIRST);
+  useWindowSize({ width: STAGE_PX.width + (shelf ? CATALOG_WIDTH : 0), height }, STAGE_PX);
 
   return (
-    <div className={deck.app} style={{ height, paddingTop: KEYS_HEIGHT }}>
-      <WindowKeys left={KEYS_LEFT} />
+    <div className={deck.app} style={{ height }}>
       <main className={deck.stage} style={STAGE_PX}>
         <Record index={Math.max(index, 0)} cover={current?.coverUrl ?? null} title={current?.title ?? ''} artist={current?.artists.join(', ') ?? ''} playing={playing} />
+        <WindowKeys at={KEYS} />
         <DeckControls
           discs={discs.open}
           onDiscs={discs.toggle}

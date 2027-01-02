@@ -6,7 +6,7 @@ import { player, queue } from '../../services/ipc/player';
 import { useSongs } from '../../services/queries/library';
 import { usePlayer } from '../../stores/player';
 import { usePlayback } from '../player/usePlayback';
-import { latestLocalIndex } from './latestLocal';
+import { startLocal } from './start';
 
 /** Lo común de los temas personalizados: solo suena la biblioteca del equipo. */
 export function useLocalMusic() {
@@ -15,7 +15,8 @@ export function useLocalMusic() {
   usePlayback();
   const songs = useSongs().data;
   const history = useQuery({ queryKey: ['download-history'], queryFn: downloads.history, staleTime: 60_000 });
-  const positioned = useRef(false);
+  const settled = useRef(false);
+  const settling = useRef(false);
   const item = usePlayer((s) => s.player.item);
   const status = usePlayer((s) => s.player.status);
   const queueItems = usePlayer((s) => s.queue.items);
@@ -30,28 +31,16 @@ export function useLocalMusic() {
     document.documentElement.dataset.frameless = '';
   }, []);
 
-  // Al entrar se posiciona en la última canción descargada de la biblioteca local.
+  // Al entrar, y si llega alguna canción de Explorar: aquí solo suena la biblioteca del equipo.
+  const online = queueItems.some((i) => i.track.ref.kind !== 'local') || (item !== null && item.track.ref.kind !== 'local');
   useEffect(() => {
-    if (positioned.current || songs === undefined || history.isPending) return;
-    positioned.current = true;
-    if (list.length === 0) return;
-    void queue.load(list, latestLocalIndex(list, history.data ?? []));
-  }, [songs, list, history.isPending, history.data]);
-
-  // Nunca se reproducen pistas de Explorar: si entra alguna no local, se reemplaza por biblioteca local.
-  useEffect(() => {
-    if (!positioned.current) return;
-    const hasRemote = queueItems.some((i) => i.track.ref.kind !== 'local') || (item !== null && item.track.ref.kind !== 'local');
-    if (!hasRemote) return;
-    const localQueue = queueItems.filter((i) => i.track.ref.kind === 'local').map((i) => i.track);
-    if (localQueue.length > 0) {
-      void queue.load(localQueue, 0);
-    } else if (list.length > 0) {
-      void queue.load(list, latestLocalIndex(list, history.data ?? []));
-    } else {
-      void queue.clear();
-    }
-  }, [queueItems, item, list, history.data]);
+    if (songs === undefined || history.isPending || settling.current || (settled.current && !online)) return;
+    settled.current = true;
+    settling.current = true;
+    void startLocal(list, history.data ?? []).finally(() => {
+      settling.current = false;
+    });
+  }, [songs, list, history.isPending, history.data, online]);
 
   const toggle = () => void (mine ? player.toggle() : list.length && queue.replace(list, 0));
   const step = (by: number) => void (by > 0 ? player.next() : player.previous());

@@ -11,7 +11,7 @@ pub const LABELS: [&str; 2] = ["main", "vinyl"];
 const fn frameless(skin: Skin) -> Option<(f64, f64)> {
     match skin {
         Skin::Standard => None,
-        Skin::Vinyl => Some((680.0, 528.0)),
+        Skin::Vinyl => Some((680.0, 498.0)),
         Skin::Cd => Some((944.0, 556.0)),
     }
 }
