@@ -1,5 +1,6 @@
 import deckUrl from '../../assets/vinyl/deck.webp';
 import discUrl from '../../assets/vinyl/disc.webp';
+import { coverSource } from '../../services/covers';
 import styles from './deck.module.css';
 import { place } from './layout';
 import { DiscTint } from './DiscTint';
@@ -18,7 +19,7 @@ export function Record({ index, cover, title, artist, playing }: Props) {
         <div className={styles.spin} data-playing={playing}>
           <img className={styles.disc} src={discUrl} alt="" draggable={false} data-drag />
           <DiscTint cover={cover} />
-          {cover && <img className={styles.label} src={cover} alt="" draggable={false} />}
+          {cover && <img className={styles.label} src={coverSource(cover)} alt="" draggable={false} />}
         </div>
       </div>
       <span className={styles.spindle} style={place(446, 396, 28, 28)} aria-hidden />

@@ -41,6 +41,23 @@ describe('startLocal', () => {
     expect(queue.add).toHaveBeenCalledWith([c, a]);
   });
 
+  it('keeps the songs saved for offline', async () => {
+    saved(online, [online, b, song('z', 'youtube')]);
+    await startLocal([a, b], [], [online]);
+    expect(vi.mocked(queue.remove).mock.calls).toEqual([['q-z']]);
+    expect(queue.load).not.toHaveBeenCalled();
+  });
+
+  it('follows a lone offline song with its list, and uses it without a library', async () => {
+    const other = song('w', 'youtube');
+    saved(online, [online]);
+    await startLocal([a, b], [], [online, other]);
+    expect(queue.add).toHaveBeenCalledWith([other]);
+    saved(null, []);
+    await startLocal([], [], [online]);
+    expect(queue.load).toHaveBeenCalledWith([online], 0);
+  });
+
   it('starts over when the last song was online or there is none', async () => {
     saved(online, [online]);
     await startLocal([a, b], []);

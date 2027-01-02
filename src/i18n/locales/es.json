@@ -238,7 +238,7 @@
   "theme.vinyl": "Vinilo",
   "theme.vinylOnly": "(solo reproduce canciones ya descargadas de tu biblioteca)",
   "settings.customThemes": "Temas personalizados",
-  "settings.skinOffline": "Solo reproducen tu biblioteca descargada. La letra y Discord siguen funcionando; Explorar, la party, la vinculación y las actualizaciones vuelven con la vista normal.",
+  "settings.skinOffline": "Solo reproducen tu biblioteca descargada y la playlist «Sin conexión». La letra y Discord siguen funcionando; Explorar, la party, la vinculación y las actualizaciones vuelven con la vista normal.",
   "settings.skinHint": "La app se cerrará y volverá a abrirse.",
   "downloads.spotify": "Spotify",
   "downloads.empty": "Pega un enlace para ver aquí las canciones con su portada.",

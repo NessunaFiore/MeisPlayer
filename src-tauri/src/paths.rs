@@ -46,6 +46,11 @@ impl DataDir {
         self.0.join("playlist_covers")
     }
 
+    /// Portadas de «Sin conexión» para los temas sin internet.
+    pub fn web_covers(&self) -> PathBuf {
+        self.0.join("web_covers")
+    }
+
     /// Caché de herramientas (yt-dlp y Deno).
     pub fn downloads_temp(&self) -> PathBuf {
         self.root().join("tmp").join("downloads")

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { coverSource } from '../services/covers';
 import { dominantColor } from './dominant';
 
 const SIDE = 32;
@@ -21,7 +22,7 @@ function read(cover: string, done: (color: string | null) => void): () => void {
     done(dominantColor(context.getImageData(0, 0, SIDE, SIDE).data));
   };
   image.onerror = () => done(null);
-  image.src = cover;
+  image.src = coverSource(cover);
   return () => {
     image.onload = image.onerror = null;
   };

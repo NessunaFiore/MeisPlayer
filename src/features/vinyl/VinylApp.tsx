@@ -13,7 +13,7 @@ import { useVinylSounds } from './useVinylSounds';
 
 /** La app entera como tocadiscos. Solo reproduce la biblioteca local; de internet, solo la letra y Discord. */
 export function VinylApp() {
-  const { list, index, current, mine, playing, status, toggle, step } = useLocalMusic();
+  const { list, pool, index, current, mine, playing, status, toggle, step } = useLocalMusic();
   const discs = usePanel(1200);
   const sheet = usePanel(480);
   const shelf = discs.mounted || sheet.mounted;
@@ -38,7 +38,7 @@ export function VinylApp() {
         />
         <DeckKnobs />
       </main>
-      {shelf && <Catalog songs={list} current={current} discs={discs} sheet={sheet} />}
+      {shelf && <Catalog songs={list} sleeves={pool} current={current} discs={discs} sheet={sheet} />}
       <Toaster />
     </div>
   );

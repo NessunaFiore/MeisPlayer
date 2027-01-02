@@ -238,7 +238,7 @@
   "theme.vinyl": "Vinile",
   "theme.vinylOnly": "(riproduce solo i brani già scaricati nella tua libreria)",
   "settings.customThemes": "Temi personalizzati",
-  "settings.skinOffline": "Riproducono solo la tua libreria scaricata. Testi e Discord continuano a funzionare; Esplora, party, collegamento dei dispositivi e aggiornamenti tornano con la vista normale.",
+  "settings.skinOffline": "Riproducono solo la tua libreria scaricata e la playlist «Senza connessione». Testi e Discord continuano a funzionare; Esplora, party, collegamento dei dispositivi e aggiornamenti tornano con la vista normale.",
   "settings.skinHint": "L'app si chiuderà e si riaprirà.",
   "downloads.spotify": "Spotify",
   "downloads.empty": "Incolla un link per vedere qui i brani con copertina.",

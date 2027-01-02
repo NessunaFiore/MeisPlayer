@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import discUrl from '../../assets/vinyl/disc.webp';
+import { coverSource } from '../../services/covers';
 import type { Track } from '../../types/generated/Track';
 import { DiscTint } from './DiscTint';
 import type { Source } from './source';
@@ -14,13 +15,13 @@ function Disc({ cover }: { cover: string | null }) {
     <span className={styles.disc}>
       <img src={discUrl} alt="" draggable={false} />
       <DiscTint cover={cover} />
-      {cover && <img className={styles.label} src={cover} alt="" draggable={false} />}
+      {cover && <img className={styles.label} src={coverSource(cover)} alt="" draggable={false} />}
     </span>
   );
 }
 
 function Face({ cover }: { cover: string | null }) {
-  return <span className={styles.face}>{cover && <img src={cover} alt="" draggable={false} />}</span>;
+  return <span className={styles.face}>{cover && <img src={coverSource(cover)} alt="" draggable={false} />}</span>;
 }
 
 /** Cuatro fundas en profundidad; el disco solo sale de la que se ha elegido. */

@@ -238,7 +238,7 @@
   "theme.vinyl": "Vinyl",
   "theme.vinylOnly": "(only plays songs already downloaded in your library)",
   "settings.customThemes": "Custom themes",
-  "settings.skinOffline": "They only play your downloaded library. Lyrics and Discord keep working; Explore, party, device linking and updates come back with the normal view.",
+  "settings.skinOffline": "They only play your downloaded library and the “Offline” playlist. Lyrics and Discord keep working; Explore, party, device linking and updates come back with the normal view.",
   "settings.skinHint": "The app will close and open again.",
   "downloads.spotify": "Spotify",
   "downloads.empty": "Paste a link to see the songs and their covers here.",

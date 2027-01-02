@@ -2,7 +2,7 @@
 
 mod artists;
 mod audio;
-mod cache;
+pub mod cache;
 mod downloads;
 mod explore;
 mod history;

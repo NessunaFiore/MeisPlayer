@@ -22,9 +22,21 @@ fn locate(state: &AppState, path: &str) -> Option<PathBuf> {
     plain.then(|| dir.join(name))
 }
 
+/// `/web?u=<dirección>`: la copia guardada de una portada de internet.
+fn saved(state: &AppState, request: &Request<Vec<u8>>) -> Option<PathBuf> {
+    let asked = reqwest::Url::parse(&request.uri().to_string()).ok()?;
+    let (_, url) = asked.query_pairs().find(|(name, _)| name == "u")?;
+    Some(crate::library::web_covers::file(&state.web_covers, &url))
+}
+
 pub fn serve(state: &AppState, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let path = request.uri().path().trim_start_matches('/');
-    let found = locate(state, path).and_then(|file| std::fs::read(file).ok());
+    let file = if path == "web" {
+        saved(state, request)
+    } else {
+        locate(state, path)
+    };
+    let found = file.and_then(|file| std::fs::read(file).ok());
     let status = if found.is_some() {
         StatusCode::OK
     } else {

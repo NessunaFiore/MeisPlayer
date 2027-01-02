@@ -1,4 +1,5 @@
 import { dominantColor } from '../../../hooks/dominant';
+import { coverSource } from '../../../services/covers';
 import { PAPER, PEN, PRINT, discTone, readable, type DiscTone } from '../../../styles/disc';
 import type { Scene, Skin } from './Scene';
 
@@ -107,7 +108,7 @@ function majority(image: HTMLImageElement): string | null {
 
 /** Prepara la portada, su interior difuminado, el disco impreso y el color de la contraportada. */
 export async function artwork(scene: Scene, look: Look): Promise<Artwork> {
-  const image = look.mixed || !look.cover ? null : await load(look.cover);
+  const image = look.mixed || !look.cover ? null : await load(coverSource(look.cover));
   const tone = discTone(image && majority(image));
   const inside = sheet(256, (g, side) => {
     flat(PRINT.blank)(g, side);

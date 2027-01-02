@@ -73,6 +73,7 @@ pub fn run() {
                     refresh_account(&handle).await;
                 }
             });
+            tauri::async_runtime::spawn(crate::commands::cache::keep_covers(app.handle().clone()));
             tauri::async_runtime::spawn(renew::run(app.handle().clone()));
             tauri::async_runtime::spawn(crate::commands::sync::keep_synced(app.handle().clone()));
             tracing::info!(version = env!("CARGO_PKG_VERSION"), "inicio");
