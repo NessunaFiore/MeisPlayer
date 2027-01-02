@@ -5,7 +5,8 @@ export { Vault } from './vault-object.js';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROOM = /^\/rooms\/([A-HJ-NP-Z2-9]{8})$/;
-const LINK = /^\/link\/((?:pair-[a-f0-9]{32})|(?:pc-[A-Za-z0-9_-]{8,64}))$/;
+// El identificador de la PC es base64: puede llevar «+» y «/».
+const LINK = /^\/link\/((?:pair-[a-f0-9]{32})|(?:pc-[A-Za-z0-9+/_-]{8,64}))$/;
 const VAULT = /^\/vaults\/([0-9a-f]{32})\/slots(?:\/[a-z0-9-]{16,32})?$/;
 const BEARER = /^Bearer [0-9a-f]{64}$/;
 
