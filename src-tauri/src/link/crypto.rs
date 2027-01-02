@@ -99,8 +99,11 @@ fn cipher(key: &Key) -> AppResult<LessSafeKey> {
 
 /// Base64 de nonce, texto cifrado y etiqueta.
 pub fn seal(key: &Key, side: &str, message: &impl Serialize) -> AppResult<String> {
+    seal_bytes(key, side, serde_json::to_vec(message)?)
+}
+
+pub fn seal_bytes(key: &Key, side: &str, mut data: Vec<u8>) -> AppResult<String> {
     let nonce: [u8; NONCE_LEN] = random()?;
-    let mut data = serde_json::to_vec(message)?;
     cipher(key)?
         .seal_in_place_append_tag(
             Nonce::assume_unique_for_key(nonce),
@@ -114,6 +117,10 @@ pub fn seal(key: &Key, side: &str, message: &impl Serialize) -> AppResult<String
 }
 
 pub fn open<T: DeserializeOwned>(key: &Key, side: &str, sealed: &str) -> AppResult<T> {
+    Ok(serde_json::from_slice(&open_bytes(key, side, sealed)?)?)
+}
+
+pub fn open_bytes(key: &Key, side: &str, sealed: &str) -> AppResult<Vec<u8>> {
     let mut bytes = decode(sealed)?;
     if bytes.len() < NONCE_LEN {
         return Err(BAD);
@@ -123,7 +130,7 @@ pub fn open<T: DeserializeOwned>(key: &Key, side: &str, sealed: &str) -> AppResu
     let plain = cipher(key)?
         .open_in_place(nonce, Aad::from(side.as_bytes()), &mut data)
         .map_err(|_| BAD)?;
-    Ok(serde_json::from_slice(plain)?)
+    Ok(plain.to_vec())
 }
 
 #[cfg(test)]

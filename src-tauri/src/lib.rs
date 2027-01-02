@@ -26,6 +26,7 @@ mod session;
 mod settings;
 mod spotify;
 mod streaming;
+mod sync;
 mod update;
 mod ytdlp;
 

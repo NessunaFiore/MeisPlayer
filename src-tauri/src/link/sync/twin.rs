@@ -35,7 +35,25 @@ fn settle<'a>(before: &str, pc: &'a str, phone: &'a str) -> &'a str {
     }
 }
 
+/// Los dos le cambiaron el nombre, cada uno a otro distinto.
+fn both_renamed(list: &PcList, info: &ListInfo, row: &Row) -> bool {
+    !list.favorites && info.name != list.name && ![&info.name, &list.name].contains(&&row.name)
+}
+
 impl ListSync {
+    /// Con el buzón activado, elige el usuario. Si no llega a saberse, decide el PC como siempre.
+    pub(super) async fn awaits_name(
+        &self,
+        session: &mut Session,
+        list: &PcList,
+        info: &ListInfo,
+        row: &Row,
+    ) -> AppResult<bool> {
+        let clash = both_renamed(list, info, row)
+            && self.finder.db.call(|c| crate::sync::in_group(c)).await?;
+        Ok(session.wait_for_name(list.id, clash))
+    }
+
     fn travelling(&self, track: &Track) -> LinkTrack {
         let mut song = outgoing(track);
         // Un archivo bajado con la app sabe de qué canción en línea salió.

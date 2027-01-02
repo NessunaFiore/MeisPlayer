@@ -1,11 +1,14 @@
-// Punto de encuentro de la party online y puente cifrado de vinculación de MeisPlayer.
+// Punto de encuentro de la party online, puente cifrado de vinculación y buzón cifrado entre equipos.
 import { channelOf } from './channel.js';
 
 export { LinkRelay } from './link.js';
 export { Room } from './room.js';
+export { Vault } from './vault-object.js';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROOM = /^\/rooms\/([A-HJ-NP-Z2-9]{8})$/;
+const VAULT = /^\/vaults\/([0-9a-f]{32})\/slots(?:\/[a-z0-9-]{16,32})?$/;
+const BEARER = /^Bearer [0-9a-f]{64}$/;
 
 const random = (length) => [...crypto.getRandomValues(new Uint8Array(length))].map((b) => ALPHABET[b % 32]).join('');
 
@@ -38,6 +41,17 @@ export default {
       return env.LINKS.getByName(channel).fetch(request);
     }
 
+    const vault = VAULT.exec(pathname)?.[1];
+    if (vault) {
+      if (!BEARER.test(request.headers.get('Authorization') ?? '')) return new Response('auth', { status: 401 });
+      if (!(await env.SYNCS.limit({ key: ip })).success) return new Response('fast', { status: 429 });
+      try {
+        return await env.VAULTS.getByName(vault).fetch(request);
+      } catch {
+        // Out of daily quota, or a passing failure: the apps wait instead of insisting.
+        return new Response('busy', { status: 503 });
+      }
+    }
     if (pathname === '/') return new Response('MeisPlayer Party');
     return new Response('missing', { status: 404 });
   },

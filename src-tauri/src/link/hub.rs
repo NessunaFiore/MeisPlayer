@@ -30,6 +30,8 @@ pub(super) struct Inner {
     pub(super) address: Option<String>,
     /// Dirección de la party abierta aquí.
     pub(super) party: Option<String>,
+    /// Clave del buzón, para los teléfonos vinculados.
+    pub(super) mailbox: Option<String>,
 }
 
 pub struct Hub {
@@ -61,6 +63,7 @@ impl Hub {
                 tasks: Vec::new(),
                 address: None,
                 party: None,
+                mailbox: None,
             }),
             switching: tokio::sync::Mutex::new(()),
             finder,
@@ -253,6 +256,7 @@ impl Hub {
         };
         if first {
             self.sync_wrapped(device.to_owned());
+            self.tell_mailbox(device);
         }
         self.obey(device, message);
         self.review();

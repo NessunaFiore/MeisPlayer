@@ -8,6 +8,11 @@ use crate::player::transport::Move;
 const MAX_ERROR_SKIPS: u8 = 3;
 
 impl Controller {
+    /// Audio was loaded in this session; a queue restored at startup has not been.
+    pub fn started(&self) -> bool {
+        self.loaded
+    }
+
     /// El motor de audio se (re)conectó: hay que volver a darle la pista.
     pub fn ready(&mut self) -> Vec<Effect> {
         let autoplay = matches!(self.status, PlayerStatus::Playing | PlayerStatus::Loading);

@@ -92,8 +92,11 @@ fn artist(name: String) -> Entry {
 }
 
 pub fn sections(connection: &mut Connection) -> AppResult<Vec<Section>> {
-    let recent = tracks(connection, "max(id) DESC")?;
-    let frequent = tracks(connection, "count(*) DESC, max(id) DESC")?;
+    let recent = tracks(connection, "max(played_at) DESC, max(id) DESC")?;
+    let frequent = tracks(
+        connection,
+        "count(*) DESC, max(played_at) DESC, max(id) DESC",
+    )?;
     let all = [
         section(ARTISTS, top_artists(connection)?),
         section(

@@ -39,6 +39,7 @@ pub struct AppState {
     pub artists: Arc<crate::artists::Photos>,
     pub auto_renew: AtomicBool,
     pub link: Arc<Hub>,
+    pub sync: crate::sync::Engine,
     pub party: Arc<crate::party::Party>,
     pub online: Arc<crate::online::Online>,
 }
@@ -146,9 +147,17 @@ impl AppState {
             link.clone(),
             sink.clone(),
         );
+        let sync = crate::sync::Engine::new(
+            db.clone(),
+            player.clone(),
+            crate::net::client().build()?,
+            crate::sync::Group::open(data.sync())?,
+        );
+        link.set_mailbox(sync.link().ok());
         Ok(Self {
             auto_renew: AtomicBool::new(settings.auto_renew_session),
             link,
+            sync,
             party,
             online,
             updates,
@@ -178,7 +187,7 @@ impl AppState {
 
     pub fn next(&self) {
         if !self.link.steer(crate::link::Action::Next, None) {
-            self.player.apply(Controller::next);
+            self.player.skip();
         }
     }
 

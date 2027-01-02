@@ -27,7 +27,15 @@ pub fn load(connection: &mut Connection) -> AppResult<Settings> {
     Ok(serde_json::from_value(Value::Object(map))?)
 }
 
-pub fn patch(connection: &mut Connection, mut changes: SettingsPatch) -> AppResult<Settings> {
+pub fn patch(connection: &mut Connection, changes: SettingsPatch) -> AppResult<Settings> {
+    let transaction = connection.transaction()?;
+    write(&transaction, changes)?;
+    transaction.commit()?;
+    load(connection)
+}
+
+/// Validates and saves without a transaction of its own, for callers that already hold one.
+pub fn write(connection: &Connection, mut changes: SettingsPatch) -> AppResult<()> {
     changes.cache_limit_mb = changes.cache_limit_mb.map(crate::cache::clamp_limit_mb);
     for color in [&changes.custom_primary, &changes.custom_secondary]
         .into_iter()
@@ -37,19 +45,17 @@ pub fn patch(connection: &mut Connection, mut changes: SettingsPatch) -> AppResu
             return Err(AppError::InvalidInput("color"));
         }
     }
-    let transaction = connection.transaction()?;
     for (key, value) in to_map(&changes)? {
         if value.is_null() {
             continue;
         }
-        transaction.execute(
+        connection.execute(
             "INSERT INTO settings(key, value) VALUES(?1, ?2)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             params![key, value.to_string()],
         )?;
     }
-    transaction.commit()?;
-    load(connection)
+    Ok(())
 }
 
 fn to_map<T: serde::Serialize>(value: &T) -> AppResult<Map<String, Value>> {

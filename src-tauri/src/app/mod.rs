@@ -74,6 +74,7 @@ pub fn run() {
                 }
             });
             tauri::async_runtime::spawn(renew::run(app.handle().clone()));
+            tauri::async_runtime::spawn(crate::commands::sync::keep_synced(app.handle().clone()));
             tracing::info!(version = env!("CARGO_PKG_VERSION"), "inicio");
             Ok(())
         })
@@ -93,6 +94,9 @@ pub fn run() {
                     }
                 }
             }
+            if matches!(event, WindowEvent::Focused(true)) {
+                crate::commands::sync::window_opened(window.app_handle());
+            }
             if matches!(event, WindowEvent::Destroyed) {
                 if window::LABELS.contains(&window.label()) {
                     window.app_handle().exit(0);
@@ -107,7 +111,10 @@ pub fn run() {
         Ok(app) => app.run(|handle, event| {
             if let RunEvent::Exit = event {
                 let state = handle.state::<AppState>();
-                tauri::async_runtime::block_on(state.player.flush());
+                tauri::async_runtime::block_on(async {
+                    state.player.flush().await;
+                    crate::commands::sync::before_closing(&state).await;
+                });
             }
         }),
         Err(error) => {

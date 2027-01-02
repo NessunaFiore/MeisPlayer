@@ -246,3 +246,36 @@ async fn swapping_a_song_for_its_file_keeps_it() {
     assert_eq!(desk.songs("A").await, "a b");
     assert_eq!(phone.list("A").len(), 2);
 }
+
+#[tokio::test]
+async fn a_name_changed_on_both_waits_for_the_user_when_there_is_a_mailbox() {
+    for group in [false, true] {
+        let mut desk = Desk::new(if group { "nombre-buzon" } else { "nombre" });
+        let mut phone = Phone::new();
+        let id = desk
+            .db
+            .call(|c| playlists::create(c, "Antes"))
+            .await
+            .expect("crear");
+        desk.talk(&mut phone, true).await;
+        desk.db
+            .call(move |c| {
+                if group {
+                    let sql = "INSERT INTO sync_state(id, state) VALUES(1, '{\"active\":true}')";
+                    c.execute(sql, [])?;
+                }
+                playlists::rename(c, id, "PC")
+            })
+            .await
+            .expect("renombrar");
+        let list = phone.lists.iter_mut().find(|l| l.1 == "Antes");
+        "Teléfono".clone_into(&mut list.expect("lista").1);
+        desk.talk(&mut phone, false).await;
+        let waiting = phone.lists.iter().any(|l| l.1 == "Teléfono");
+        assert_eq!(waiting, group, "sin buzón decide el PC, como siempre");
+        // Nadie lo resolvió a tiempo: el PC, como siempre.
+        desk.session.waited_enough();
+        desk.talk(&mut phone, false).await;
+        assert!(phone.lists.iter().any(|l| l.1 == "PC"));
+    }
+}

@@ -19,6 +19,7 @@ mod session;
 mod settings;
 mod spotify;
 mod spotify_import;
+pub mod sync;
 mod system;
 mod system_integration;
 mod update;
@@ -78,6 +79,17 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         explore::explore_artist,
         explore::explore_mix,
         explore::queue_start_radio,
+        sync::sync_status,
+        sync::sync_now,
+        sync::sync_offer,
+        sync::sync_answer,
+        sync::sync_conflicts,
+        sync::sync_choose,
+        sync::sync_create,
+        sync::sync_join,
+        sync::sync_link,
+        sync::sync_qr,
+        sync::sync_leave,
         playlists::account_playlists,
         playlists::playlist_import,
         playlists::playlists_list,

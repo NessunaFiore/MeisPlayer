@@ -53,6 +53,7 @@ impl Hub {
             | Message::State { .. }
             | Message::Upcoming { .. }
             | Message::WrappedSync { .. }
+            | Message::Mailbox { .. }
             | Message::OpenWrapped { .. } => {}
         }
     }

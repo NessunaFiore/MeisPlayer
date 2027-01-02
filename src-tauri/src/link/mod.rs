@@ -5,14 +5,15 @@
 
 mod bring;
 mod connection;
-mod crypto;
+pub(crate) mod crypto;
 mod discovery;
 mod hub;
+mod mailbox;
 mod orders;
 mod outlet;
 mod pairing;
 mod protocol;
-mod qr;
+pub(crate) mod qr;
 mod relay;
 mod resume;
 mod server;

@@ -92,6 +92,11 @@ impl DataDir {
         self.0.join("links.bin")
     }
 
+    /// Grupo de sincronización y su secreto, cifrados.
+    pub fn sync(&self) -> PathBuf {
+        self.0.join("sync.bin")
+    }
+
     pub fn logs(&self) -> PathBuf {
         self.0.join("logs")
     }

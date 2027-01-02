@@ -13,6 +13,12 @@ use crate::error::{AppError, AppResult};
 /// Lo único que se abre con la salida cerrada: letras y portadas para Discord.
 const ALLOWED: [&str; 2] = ["lrclib.net", "itunes.apple.com"];
 
+/// Party online, puente y buzón. Al compilar con `MEIS_SERVER` se prueba contra uno propio.
+pub const SERVER: &str = match option_env!("MEIS_SERVER") {
+    Some(server) => server,
+    None => "https://meisplayer-party.raiversawada.workers.dev",
+};
+
 static CLOSED: AtomicBool = AtomicBool::new(false);
 
 /// Se decide al arrancar: cambiar de tema reabre la app.
