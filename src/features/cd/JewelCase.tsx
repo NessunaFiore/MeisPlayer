@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CoverImage } from '../../components/ui/CoverImage/CoverImage';
 import { useT } from '../../i18n';
-import { useCdPrefs } from '../../stores/cdPrefs';
-import { useToasts } from '../../stores/toast';
 import { discTone } from '../../styles/disc';
 import type { Track } from '../../types/generated/Track';
 import { BackCover } from './BackCover';
@@ -95,14 +93,6 @@ export function JewelCase({ disc, itemId, playing, open, near, onOpened, ...shel
   }, [stage, itemId, look]);
 
   useEffect(() => void stage?.setOpen(open, latest.current.disc), [stage, open]);
-
-  // Nada en pantalla indica que la caja se abre: se cuenta una sola vez.
-  useEffect(() => {
-    const { hinted, hint } = useCdPrefs.getState();
-    if (!stage || !open || hinted) return;
-    hint();
-    useToasts.getState().push('info', 'cd.handle');
-  }, [stage, open]);
 
   const turn = () => {
     if (stage) {

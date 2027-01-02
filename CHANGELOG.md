@@ -1,5 +1,20 @@
 # Cambios
 
+## 7.0.1
+- Tema CD: la caja se gira hacia los lados arrastrándola, con un poco de inclinación. Con el costado a la vista, pulsar el borde la abre; dentro, pulsar el disco lo saca para verlo por los dos lados. La ventana se ensancha mientras está abierta.
+- Tema CD: el disco tiene el centro transparente con sus anillos, la banda de espejo y los reflejos de color de un disco real por detrás. La contraportada es la portada difuminada, más o menos marcada según lo que permita leer los textos.
+- Temas CD y Vinilo: volver, minimizar y cerrar quedan dentro del walkman y del tocadiscos.
+- Temas CD y Vinilo, y ventana flotante: un clic muy rápido en el fondo ya no deja la ventana sin poder moverse hasta reiniciar. El arrastre es propio (`app/drag.rs`, `windowDrag.ts`) y las zonas se marcan con `data-drag`.
+- Temas CD y Vinilo: al abrirlos siguen con la canción descargada que sonaba, en su punto y con su cola. Antes empezaban siempre en la última descarga.
+- Tema CD: al cambiar de modo ya no sale un mensaje; se lee en la pantalla. En aleatorio, al acabar las canciones del disco se pone otro al azar.
+- Vinculación: al dar play a lo que el teléfono dejó en pausa, se ve cargando y, si el teléfono no contesta en 2,5 s, sigue aquí con lo último que se sabía. Antes los clics no hacían nada durante 15 s o más (`link/bring.rs`). Lo que se pausa desde aquí sigue en el teléfono al reanudarlo durante 3 horas; si se pausa en el propio teléfono, sigue aquí. Pasar de canción en pausa desde el otro dispositivo la cambia en los dos sin que empiece a sonar.
+- Temas CD y Vinilo: se abren siempre con su tamaño. Tras ocultar la caja del CD, Vinilo salía cortado, sin sus botones (`app/window.rs`, `useWindowSize.ts`).
+- Temas CD y Vinilo: avisan si no hay canciones descargadas o si falla un archivo, y la biblioteca se actualiza sola al terminar de revisar las carpetas. «Mis discos» ya no se detiene con bibliotecas muy grandes.
+- Temas CD y Vinilo: la lista «Sin conexión» aparece entre las listas y sus canciones ya no se quitan de la cola. Siguen sin usar internet: sus portadas se guardan con la vista normal (`library/web_covers.rs`).
+- Servidor: el puente por internet acepta todos los identificadores de PC. Rechazaba los que llevan «/» o «+», cerca del 32 %, y salía «Sin conexión». No hace falta actualizar las apps.
+- Tus equipos: listas, favoritos, historial, algunos ajustes y por dónde iba la música se mantienen iguales entre PC y teléfonos aunque los demás estén apagados, con un buzón cifrado (`src-tauri/src/sync/`, `party-server/src/vault.js`). Se activa en Configuración. Necesita el servidor nuevo desplegado. Hecho por Luis Perez.
+- «Playlists» en lugar de «Listas» en toda la app, igual que en Android.
+
 ## 7.0.0
 - Nuevo tema CD: un walkman con pantalla, cinco colores y la caja del disco en 3D. Al cambiar de canción la caja se abre y sale el disco. Tocar la portada la gira: detrás están las canciones del disco, la cola, la biblioteca y la letra, con el color de la portada. Las listas son discos grabados en casa. La caja se puede ocultar.
 - Al abrir la app tras actualizarla sale una ventana con las novedades, una sola vez.

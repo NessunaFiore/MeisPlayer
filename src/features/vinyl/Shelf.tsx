@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useMemo, useState, type KeyboardEvent } from 'react';
 import { useT } from '../../i18n';
 import { player, queue } from '../../services/ipc/player';
 import { usePlayer } from '../../stores/player';
@@ -27,7 +27,12 @@ export function Shelf({ songs, current, front, onStep, below, leaving, onGone }:
   const source = useSource();
   const [pushed] = useState(below);
   const selected = front !== undefined && front.id === current?.id;
-  const upcoming = selected ? upcomingIds.flatMap((id) => items.find((i) => i.itemId === id)?.track ?? []) : [];
+  // Con índice: buscar una a una en bibliotecas grandes detenía la ventana.
+  const upcoming = useMemo(() => {
+    if (!selected) return [];
+    const byId = new Map(items.map((i) => [i.itemId, i.track]));
+    return upcomingIds.flatMap((id) => byId.get(id) ?? []);
+  }, [selected, items, upcomingIds]);
   const pick = (track: Track) =>
     void (track.id === current?.id ? player.toggle() : queue.replace(songs, songs.findIndex((s) => s.id === track.id)));
   const keys = (event: KeyboardEvent) => {

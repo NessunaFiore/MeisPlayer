@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { playlists } from '../../services/ipc/explore';
 import { queue } from '../../services/ipc/player';
 import { useT } from '../../i18n';
+import { useToasts } from '../../stores/toast';
 import { useOffline } from '../skins/useOffline';
 import { TrackList } from './TrackList';
 
@@ -13,6 +14,7 @@ export function PlaylistRows({ search }: { search: string }) {
   const play = async (id: number) => {
     const tracks = (await playlists.tracks(id)).filter((track) => track.ref.kind === 'local');
     if (tracks.length > 0) await queue.replace(tracks, 0);
+    else useToasts.getState().push('info', 'skins.noneInList');
   };
   const saved = {
     key: 'offline',

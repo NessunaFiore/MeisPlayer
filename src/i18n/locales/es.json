@@ -209,6 +209,8 @@
   "toast.downloadPartial": "Descarga terminada: {done} completadas y {failed} con error",
   "spotify.how": "Cómo conseguir las claves, paso a paso",
   "toast.exported": "Playlist exportada",
+  "skins.noSongs": "No tienes canciones descargadas.",
+  "skins.noneInList": "Esta playlist no tiene canciones descargadas.",
   "vinyl.catalog": "Mis discos",
   "vinyl.home": "Vista normal",
   "vinyl.playing": "Sonando",
