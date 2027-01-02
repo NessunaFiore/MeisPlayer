@@ -6,6 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::client::Client;
 use super::group::{Group, Session};
+use super::heard::playing;
 use super::local::{choose, forget, load, save, Now, Outcome};
 use super::offer::{dismiss, key, offer};
 use super::round::{news, round, Pending};
@@ -14,11 +15,8 @@ use super::view::{clashes, ResumeOffer, SyncConflict, SyncStatus};
 use super::watch::{fingerprint, Watch};
 use crate::db::Db;
 use crate::error::AppResult;
-use crate::model::{PlayerStatus, Track};
-use crate::player::{Controller, PlayerService};
-
-/// Songs carried to continue elsewhere.
-const AHEAD: usize = 50;
+use crate::model::PlayerStatus;
+use crate::player::PlayerService;
 
 #[derive(Default)]
 struct Seen {
@@ -50,23 +48,6 @@ pub(super) fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
-}
-
-fn playing(controller: &Controller) -> Option<(Vec<Track>, u32)> {
-    if !controller.started() {
-        return None;
-    }
-    let current = controller.state().item?;
-    let queue = controller.snapshot();
-    let after = queue
-        .upcoming_ids
-        .iter()
-        .filter_map(|id| queue.items.iter().find(|i| i.item_id == *id));
-    let tracks = std::iter::once(&current).chain(after).take(AHEAD);
-    Some((
-        tracks.map(|i| i.track.clone()).collect(),
-        controller.position().0,
-    ))
 }
 
 impl Engine {
@@ -196,9 +177,14 @@ impl Engine {
             .read(|c| c.state().status == PlayerStatus::Playing)
     }
 
+    /// In a group, and with a theme that may use the internet.
+    fn may(&self) -> bool {
+        lock(&self.group).linked() && !crate::net::closed()
+    }
+
     /// Whether it is time to sync. Only looks at this device.
     pub async fn due(&self) -> AppResult<bool> {
-        if !lock(&self.group).linked() {
+        if !self.may() {
             return Ok(false);
         }
         let lists = self.db.call(fingerprint).await?;
@@ -206,11 +192,14 @@ impl Engine {
     }
 
     pub fn opened(&self) -> bool {
-        lock(&self.group).linked() && lock(&self.watch).opened(now_ms())
+        self.may() && lock(&self.watch).opened(now_ms())
     }
 
     /// Before closing: only if the server does not have the latest from here.
     pub async fn unsent(&self) -> bool {
+        if !self.may() {
+            return false;
+        }
         let session = lock(&self.group).session();
         let Ok(session) = session else { return false };
         let now = self.now(&session);

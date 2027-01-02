@@ -12,10 +12,10 @@ use super::watch::DAY;
 use crate::error::{AppError, AppResult};
 
 /// Same host as the online party. A debug build talks to `wrangler dev` so nothing leaves the machine.
-const SERVER: &str = if cfg!(debug_assertions) {
+const SERVER: &str = if cfg!(debug_assertions) && option_env!("MEIS_SERVER").is_none() {
     "http://127.0.0.1:8787"
 } else {
-    "https://meisplayer-party.raiversawada.workers.dev"
+    crate::net::SERVER
 };
 
 /// A stalled request would hold up every later round.

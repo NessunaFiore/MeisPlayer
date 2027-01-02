@@ -5,8 +5,11 @@ mod capture;
 #[cfg(test)]
 mod clash_tests;
 mod client;
+#[cfg(test)]
+mod day_tests;
 mod engine;
 mod group;
+mod heard;
 mod keys;
 mod local;
 mod offer;

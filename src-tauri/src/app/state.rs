@@ -150,7 +150,7 @@ impl AppState {
         let sync = crate::sync::Engine::new(
             db.clone(),
             player.clone(),
-            reqwest::Client::new(),
+            crate::net::client().build()?,
             crate::sync::Group::open(data.sync())?,
         );
         link.set_mailbox(sync.link().ok());

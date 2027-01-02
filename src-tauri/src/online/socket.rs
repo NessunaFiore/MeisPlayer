@@ -11,7 +11,7 @@ use tokio_tungstenite::WebSocketStream;
 
 use crate::error::{AppError, AppResult};
 
-const SERVER: &str = "https://meisplayer-party.raiversawada.workers.dev";
+use crate::net::SERVER;
 /// Una cola llena ocupa unos 200 KB.
 const BIGGEST: usize = 1 << 20;
 

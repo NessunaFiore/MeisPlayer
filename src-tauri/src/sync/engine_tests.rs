@@ -1,7 +1,7 @@
 use super::*;
 use crate::library::playlists;
-use crate::model::{QueueItem, RepeatMode};
-use crate::player::{PlayQueue, Saved};
+use crate::model::{QueueItem, RepeatMode, Track};
+use crate::player::{Controller, PlayQueue, Saved};
 use crate::sync::round::Round;
 use crate::sync::state::tests::song;
 use crate::sync::testing::{database, group, stand_in, Mailbox};

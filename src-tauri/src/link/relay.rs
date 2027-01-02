@@ -20,7 +20,7 @@ use super::hub::Hub;
 use super::protocol::PairRequest;
 use crate::error::{AppError, AppResult};
 
-const SERVER: &str = "https://meisplayer-party.raiversawada.workers.dev";
+use crate::net::SERVER;
 const MAX_FRAME: usize = 512 * 1024;
 const PING_EVERY: Duration = Duration::from_secs(45);
 
