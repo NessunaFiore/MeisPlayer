@@ -19,7 +19,7 @@ export function VinylApp() {
   const shelf = discs.mounted || sheet.mounted;
   const height = discs.mounted && sheet.mounted ? INSERT_HEIGHT : STAGE_PX.height;
   useVinylSounds(status, mine);
-  useWindowSize({ width: STAGE_PX.width + (shelf ? CATALOG_WIDTH : 0), height }, STAGE_PX);
+  useWindowSize({ width: STAGE_PX.width + (shelf ? CATALOG_WIDTH : 0), height });
 
   return (
     <div className={deck.app} style={{ height }}>

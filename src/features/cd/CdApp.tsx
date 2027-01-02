@@ -28,7 +28,7 @@ export function CdApp() {
   const { albums, lists, disc, put, surprise, beside, step: stepDisc } = useDiscs(list, current);
   const number = useMemo(() => (disc?.tracks.findIndex((t) => t.id === current?.id) ?? -1) + 1, [disc, current]);
   const skip = (by: 1 | -1) => (by > 0 && lastInShuffle(usePlayer.getState().queue) ? surprise() : step(by));
-  useWindowSize(open ? (opened ? SPREAD : WHOLE) : ALONE, WHOLE);
+  useWindowSize(open ? (opened ? SPREAD : WHOLE) : ALONE);
 
   return (
     <div className={styles.app} style={SPREAD} data-drag>

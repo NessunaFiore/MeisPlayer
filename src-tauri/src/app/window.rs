@@ -1,6 +1,6 @@
 //! La ventana principal se crea según la apariencia elegida.
 
-use tauri::{App, Manager, WebviewWindow, WebviewWindowBuilder};
+use tauri::{App, LogicalSize, Manager, WebviewWindow, WebviewWindowBuilder};
 
 use crate::model::Skin;
 
@@ -40,6 +40,11 @@ pub fn open(app: &App, skin: Skin) -> tauri::Result<()> {
     let window = WebviewWindowBuilder::from_config(app.handle(), &config)?
         .title(crate::channel::NAME)
         .build()?;
+    // Los temas comparten el recuerdo de la ventana: de él solo vale la posición.
+    // Con el tamaño que dejó otro tema, los botones podían quedar fuera.
+    if let Some((width, height)) = frameless(skin) {
+        window.set_size(LogicalSize::new(width, height))?;
+    }
     ensure_visible(&window);
     Ok(())
 }
