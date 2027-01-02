@@ -173,13 +173,14 @@ impl Engine {
         lock(&self.group).linked() && !crate::net::closed()
     }
 
-    /// The app starts. Whether to sync already: not if it was closed a moment ago.
+    /// The app starts. Whether to sync already: not if it was closed seconds ago.
     pub async fn begin(&self) -> AppResult<bool> {
         let local = self.db.call(|c| load(c)).await?;
         let mut watch = lock(&self.watch);
-        watch.restore(local.last, local.lists);
+        // A clock set back must not stop it for hours.
+        watch.restore(local.last.min(now_ms()), local.lists);
         let owed = lock(&self.group).owed().is_some();
-        Ok(owed || local.last == 0 || watch.opened(now_ms()))
+        Ok(owed || watch.started(now_ms()))
     }
 
     /// Whether it is time to sync. Only looks at this device.

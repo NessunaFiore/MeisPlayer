@@ -55,7 +55,7 @@ async fn apply_settings(app: &AppHandle, state: &AppState) -> AppResult<()> {
 
 /// On opening, and then only when something here asks for it.
 pub async fn keep_synced(app: AppHandle) {
-    tokio::time::sleep(Duration::from_secs(5)).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
     let mut due = app.state::<AppState>().sync.begin().await.unwrap_or(true);
     loop {
         if due {

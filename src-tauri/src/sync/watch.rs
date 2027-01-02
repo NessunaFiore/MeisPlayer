@@ -11,12 +11,16 @@ const MINUTE: i64 = 60 * SECOND;
 pub const DAY: i64 = 24 * 60 * MINUTE;
 
 /// Several changes in a row travel together.
-const QUIET: i64 = 8 * SECOND;
+const QUIET: i64 = 5 * SECOND;
 const PAUSED: i64 = 3 * SECOND;
 /// Time between two syncs, by what asks for the second one.
-const AFTER_CHANGE: i64 = MINUTE;
+/// After a change it starts short, so that closing right away loses nothing, and doubles while
+/// the changes do not stop.
+const AFTER_CHANGE: i64 = 15 * SECOND;
+const AT_MOST: i64 = 5 * MINUTE;
 const AFTER_PAUSE: i64 = 5 * MINUTE;
 const AFTER_OPEN: i64 = 5 * MINUTE;
+const AFTER_START: i64 = 15 * SECOND;
 
 /// Requests in a day, and how many more when the user asks or the app closes.
 pub const DAILY: u32 = 30;
@@ -29,6 +33,8 @@ pub struct Watch {
     changed: Option<i64>,
     paused: Option<i64>,
     last: Option<i64>,
+    /// How many times in a row the wait doubled.
+    streak: u32,
 }
 
 impl Watch {
@@ -36,11 +42,15 @@ impl Watch {
         self.last.map_or(i64::MIN, |last| last + gap)
     }
 
+    fn gap(&self) -> i64 {
+        (AFTER_CHANGE << self.streak).min(AT_MOST)
+    }
+
     /// `lists` is the fingerprint of what is synced here. Returns whether it is time.
     pub fn look(&mut self, now: i64, lists: &str, playing: bool) -> bool {
         match &self.lists {
             Some(known) if known != lists => {
-                self.changed = Some((now + QUIET).max(self.rested(AFTER_CHANGE)));
+                self.changed = Some((now + QUIET).max(self.rested(self.gap())));
                 self.lists = Some(lists.to_owned());
             }
             Some(_) => {}
@@ -64,8 +74,17 @@ impl Watch {
         self.last.is_some() && self.rested(AFTER_OPEN) <= now
     }
 
+    /// The app starts: the others may have left something while it was closed.
+    pub fn started(&self, now: i64) -> bool {
+        self.rested(AFTER_START) <= now
+    }
+
     /// What a sync just left here is not a change of the user.
     pub fn done(&mut self, now: i64, lists: String) {
+        self.streak = match self.last {
+            Some(last) if now - last < 2 * self.gap() => (self.streak + 1).min(5),
+            _ => 0,
+        };
         self.lists = Some(lists);
         self.last = Some(now);
         self.changed = None;
@@ -90,7 +109,7 @@ impl Watch {
     /// `missed`: something changed here while the sync was on its way. It goes in the next one.
     pub fn merged(&mut self, now: i64, lists: String, missed: bool) {
         self.done(now, lists);
-        self.changed = missed.then_some(now + AFTER_CHANGE);
+        self.changed = missed.then_some(now + self.gap());
     }
 }
 
@@ -163,13 +182,41 @@ mod tests {
         let start = 10 * MINUTE;
         assert!(!watch.look(start, "b", false));
         assert!(!watch.look(start + 6 * SECOND, "c", false));
-        assert!(!watch.look(start + 12 * SECOND, "c", false));
-        assert!(watch.look(start + 15 * SECOND, "c", false));
-        watch.done(start + 15 * SECOND, "c".to_owned());
+        assert!(!watch.look(start + 9 * SECOND, "c", false));
+        assert!(watch.look(start + 12 * SECOND, "c", false));
+        watch.done(start + 12 * SECOND, "c".to_owned());
         // The next one right away waits for its turn.
-        assert!(!watch.look(start + 20 * SECOND, "d", false));
-        assert!(!watch.look(start + 40 * SECOND, "d", false));
-        assert!(watch.look(start + 76 * SECOND, "d", false));
+        assert!(!watch.look(start + 15 * SECOND, "d", false));
+        assert!(!watch.look(start + 24 * SECOND, "d", false));
+        assert!(watch.look(start + 27 * SECOND, "d", false));
+    }
+
+    #[test]
+    fn changing_things_without_stopping_waits_more_each_time() {
+        let mut watch = Watch::default();
+        let mut syncs = 0;
+        // Half an hour adding a song every nine seconds.
+        for s in (0..30 * 60).step_by(3) {
+            let lists = (s / 9).to_string();
+            if watch.look(s * SECOND, &lists, false) {
+                watch.done(s * SECOND, lists);
+                syncs += 1;
+            }
+        }
+        assert!((5..=11).contains(&syncs), "{syncs}");
+        // Something on its own, later, goes at once.
+        let later = 60 * MINUTE;
+        watch.look(later, "x", false);
+        assert!(watch.look(later + 6 * SECOND, "x", false));
+    }
+
+    #[test]
+    fn starting_always_asks_unless_it_was_seconds_ago() {
+        let mut watch = Watch::default();
+        assert!(watch.started(0));
+        watch.restore(10 * MINUTE, String::new());
+        assert!(!watch.started(10 * MINUTE + 5 * SECOND));
+        assert!(watch.started(10 * MINUTE + 20 * SECOND));
     }
 
     #[test]
